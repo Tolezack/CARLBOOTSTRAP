@@ -45,11 +45,19 @@ jobs:
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
         working-directory: upstream
-        env:
-          JAVA_HOME: ${{ env.JAVA_HOME }}
         run: |
-          chmod +x ./gradlew
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          set -euo pipefail
+          test -f gradlew || { echo "ERROR: gradlew missing"; exit 1; }
+          test -f gradle/wrapper/gradle-wrapper.jar || { echo "ERROR: gradle-wrapper.jar missing"; exit 1; }
+          python3 - <<'PYFIX'
+          from pathlib import Path
+          path = Path('gradlew')
+          raw = path.read_bytes()
+          print('gradlew shebang:', repr(raw.split(b'\n', 1)[0]))
+          path.write_bytes(raw.replace(b'\r\n', b'\n'))
+          print('Converted CRLF to LF if necessary')
+          PYFIX
+          bash ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
       - name: Check output (APK plus native host)
         run: |
