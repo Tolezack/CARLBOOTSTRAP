@@ -1,34 +1,39 @@
-# CARLBOOTSTRAP — piloto .NET ARM64 sem Box64
+# CARLBOOTSTRAP — acesso aos arquivos do Vintage Story (Android)
 
-**Este é um construtor de APK experimental, não um APK pronto**. Mantém intacto o seu CARLBOOTSTRAP Godot. Usa código-fonte de terceiros apenas durante a compilação no GitHub Actions; NÃO contém os arquivos do projeto dnbootstrap nem o Vintage Story.
+Esta correção é para **o APK piloto do GitHub Actions**, não para o projeto Godot.
+Ela utiliza o `FolderProvider` já existente no dnbootstrap, que apresenta os
+arquivos privados do app por meio do Storage Access Framework (SAF) do Android.
 
-## Como testar no Galaxy A16 5G com pouca internet
+## Instalação no GitHub
 
-1. Faça um repositório GitHub **privado** com o conteúdo desta pasta `CARLBOOTSTRAP_ARM64_BUILD` (incluindo a pasta `.github`).
-2. Abra **Actions** → **Build CARLBOOTSTRAP ARM64 (dnbootstrap pilot)** → **Run workflow**.
-3. O servidor do GitHub vai baixar dependências e compilar; o celular só baixa o APK final.
-4. Se a compilação terminar com sucesso, baixe o artefato **CARLBOOTSTRAP-ARM64-APK** e extraia o `CARLBOOTSTRAP-ARM64-piloto.apk`.
-5. Instale no celular. É um **aplicativo separado** (`org.carlbootstrap.arm64test`), apesar de se chamar CARLBOOTSTRAP na tela.
-6. Importe seu Vintage Story **1.21.6 Linux tar.gz completo**, com `assets`; teste a abertura. O primeiro boot pode ser lento.
-7. Se travar, procure o log interno do APK piloto pelo gerenciador de arquivos integrado ou `adb logcat`; veja `UPSTREAM_COMMIT.txt` para saber a versão compilada.
+1. Abra seu repositório `CARLBOOTSTRAP`.
+2. Atualize `.github/workflows/android-arm64.yml` com este arquivo.
+3. Envie `tools/enable_file_access.py` para `tools/` no mesmo repositório.
+4. **Não apague** `tools/prepare_upstream.py` nem `tools/verify_apk.py`.
+5. Faça commit e execute **Actions → Build CARLBOOTSTRAP ARM64 → Run workflow**.
+6. Instale o novo APK **como atualização do APK piloto**, sem desinstalar o anterior. A atualização requer a mesma assinatura. Se o Android exigir desinstalação, não faça isso sem salvar seus dados.
 
-**Sem promessa de FPS ou funcionamento.** O fork do dnbootstrap usa uma Activity/SurfaceView própria, GLFW Android, OpenAL e um runtime .NET ARM64 adaptado. Ele **não** pode simplesmente ser colado dentro do antigo `.aar` do Godot. O objetivo do piloto é provar o motor sem Box64 primeiro.
+## Como usar no celular
 
-## Arquivos
+O Android terá um segundo atalho chamado **CARLBOOTSTRAP Arquivos**. Ao abrir,
+toque em **Abrir jogo / assets / DLLs** ou **Abrir dados / Mods / saves**.
+Os arquivos são os mesmos usados pela versão do jogo que já está instalada.
 
-- `.github/workflows/android-arm64.yml`: compila no GitHub (NDK/Gradle remotos).
-- `tools/prepare_upstream.py`: altera identificador, rótulo e robustez do carregador, após clonar o código externo.
-- `tools/verify_apk.py`: confirma binários ARM64 e arquivos do runtime no APK.
-- `DISCLAIMER.txt`: direitos, limites e identificação separada do aplicativo.
+Pastas reais (privadas ao APK):
+- `<getFilesDir()>/vs/vintagestory/` — jogo, pasta `assets` e DLLs.
+- `<getFilesDir()>/home/.config/VintagestoryData/` — dados, mods, saves.
 
-## Direito autoral e licença
+Como esses arquivos são expostos via SAF, eles **não** viram uma pasta pública
+`Documents/CARLBOOTSTRAP` ou `Download`. Se o gerenciador Samsung não abrir,
+use um gerenciador que suporte SAF, ou escolha CARLBOOTSTRAP no menu lateral do
+seletor de arquivos do Android. Nem todo gerenciador permite escrita via SAF.
 
-O código original do **CARLBOOTSTRAP Godot** continua sob MIT. O dnbootstrap de terceiros não exibiu licença explícita nos repositórios consultados; logo, **este pacote não declara o código dele como MIT** nem o redistribui. Para lançar publicamente uma versão conjunta open source, é preciso autorização/licença dos autores e revisão das licenças do GLFW modificado, runtime .NET e bibliotecas.
+**Faça backup antes de editar e feche o jogo durante as alterações**. DLLs x86-64
+nativas e mods compilados para PC podem não ser compatíveis com o motor ARM64.
 
-Fontes: https://github.com/Temder/dnbootstrap e https://github.com/VSMobile/dnbootstrap
+## Compatibilidade
 
-## Diferença importante
-
-Esse pacote ainda não integra a Activity nativa dentro do APK Godot. O botão experimental no Godot **tenta abrir o APK piloto**, se estiver instalado, por deep link `carlbootstrap-arm64://launch`. Assim podemos preservar sua instalação do jogo no launcher Godot enquanto validamos o motor nativo. O APK piloto precisará importar o arquivo `.tar.gz` de novo.
-
-O projeto fonte upstream pode mudar e causar falhas de compilação: o script para com erro claro caso as partes esperadas mudem. Nenhum APK foi compilado nem executado aqui.
+Patch de código-fonte não contém o jogo comercial nem o código externo de
+dnbootstrap. Somente testes estáticos foram executados; não foi gerado um APK
+neste ambiente. Conserva `applicationId=org.carlbootstrap.arm64test` definido
+no construtor anterior. Altera somente a autoridade SAF para um nome único.
