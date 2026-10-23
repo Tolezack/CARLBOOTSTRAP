@@ -1,32 +1,33 @@
-# CARLBOOTSTRAP — otimização experimental (A16 5G)
+# CARLBOOTSTRAP — configurações e teste .NET 10
 
-Este ZIP é um **patch do projeto GitHub Actions**, não um APK pronto e não contém os arquivos comerciais do Vintage Story nem fontes do dnbootstrap. Mantém o nome CARLBOOTSTRAP.
+Patch do CARLBOOTSTRAP Android baseado no `Temder/dnbootstrap`, destinado à compilação pelo GitHub Actions. **Este ZIP não contém APK, Vintage Story, nem runtime .NET 10 portado.** Mantém o identificador de pacote que já estava definido pelo `tools/prepare_upstream.py` e os recursos anteriores de importação de pasta.
 
-## Mudanças
+## Menu incluído
 
-- Compila o **iniciador nativo** e a biblioteca GLFW usando `-O2`, ainda dentro do APK debug-assinado, com os logs disponíveis. O jogo em C#/.NET **não é recompilado** pelo Gradle.
-- Botão **Resolução interna** no menu CARLBOOTSTRAP, com **100% (padrão)**, 85% e 75%. Só muda o tamanho do buffer de renderização do `SurfaceView`; os controles ocupam a tela inteira. Reinicie o jogo depois de escolher.
-- 85% significa cerca de 72% dos pixels; 75% significa cerca de 56% dos pixels de 100%, se a mudança for aplicada. Os ganhos reais de FPS dependem da GPU, driver, shaders, CPU e resolução.
-- As pastas de importação `vs/` e de mods/saves do patch anterior continuam disponíveis.
+- **Configurações: tela / gráficos / .NET** aparece no menu do CARLBOOTSTRAP.
+- **Janela/tela:** alternar barras do Android (tela cheia) e área do recorte da câmera. Efeito na próxima abertura do jogo.
+- **Qualidade/resolução interna:** 100%, 85% ou 75%. O launcher altera o tamanho do buffer `SurfaceView` (patch de desempenho anterior). Redução de pixels pode melhorar FPS ou alterar a nitidez; não conserta shaders incompatíveis.
+- **Motor gráfico:** o único backend efetivamente presente nesta compilação é **OpenGL via ANGLE**. Vulkan via ANGLE e Zink aparecem como **não integrados** e não podem ser selecionados. Exigiriam compilação nativa dos backends e mudanças no host EGL/GLFW. Não são "opções falsas" que mudam só uma preferência.
+- **Runtime:** lê `vs/vintagestory/Vintagestory.runtimeconfig.json`, exibe .NET 8 vs .NET 10, identifica `libhostfxr.so`/`libcoreclr.so` com cabeçalho ELF ARM64. A verificação ELF **não comprova** que o runtime seja compatível com Android/Bionic.
+- **.NET 10 experimental:** aceita escolher um `.tgz` **somente se o usuário já tiver um port Android ARM64/Bionic confiável**. Extrai com limites de tamanho, rejeita links e caminhos inseguros, guarda separado em `files/dotnet-runtime10` e preserva .NET 8 em `files/dotnet-runtime`. Se um jogo exige .NET 10 e esse runtime não existe, o menu impede um lançamento que certamente falharia. Caso exista, o host tenta usar esse diretório no lugar do antigo; sem garantias de inicialização ou renderização.
 
-## Instalação
+**Não use pacotes `linux-arm64`, `linux-x64` nem o .NET 10 Debian/Ubuntu**: Android usa libc Bionic, e o dnbootstrap depende de bibliotecas nativas próprias. A versão 1.22.7 também pode exigir alterações adicionais de GLFW, ANGLE, assets e dependências C# além do runtime. A atualização **não constitui suporte completo nem testado** à versão 1.22.7.
 
-Envie os arquivos do ZIP para a **raiz** do repositório CARLBOOTSTRAP, mantendo `.github/workflows/android-arm64.yml` e `tools/`. Faça commit e execute **Actions > Build CARLBOOTSTRAP ARM64 > Run workflow**. Baixe o APK em Artifacts se o job concluir. Recomenda-se manter backup dos saves e da pasta de mods.
+## Compilar via GitHub
 
-**Não é garantido que a nova versão do APK possa atualizar a instalada:** a assinatura debug do GitHub pode mudar. Evite desinstalar sem backup.
+1. Extraia o ZIP e copie `.github/workflows/android-arm64.yml` e os arquivos de `tools/` para a raiz do repositório CARLBOOTSTRAP. Não envie o ZIP fechado.
+2. Faça commit na branch principal e execute `Actions → Build CARLBOOTSTRAP ARM64 (dnbootstrap pilot) → Run workflow`.
+3. Se a compilação ficar verde, baixe o artefato gerado em *Artifacts* e instale o APK no Galaxy A16 5G.
+4. Entre em **Configurações: tela / gráficos / .NET**. Primeiro teste **100%** e depois **85%** no mesmo mundo. Para 1.22.7, o menu fará o diagnóstico de .NET 10 e avisará caso falte runtime Android.
 
-## Testes sugeridos
+**Cuidado com os saves:** compile com o mesmo identificador e assinatura caso queira atualizar preservando os arquivos. Não desinstale o aplicativo antes de salvar os dados. O GitHub pode usar certificados de depuração diferentes.
 
-1. Abra um mesmo mundo em 100%, anote FPS por 1 minuto, teste os botões/toque/GUI e veja o céu.
-2. Feche completamente o jogo. Altere para 85%; repita no mesmo lugar.
-3. Se estiver estável, teste 75%. Compare suavidade, travamentos, nitidez e bugs de interface.
-4. Caso apareçam telas pretas, travamentos ou toque deslocado, volte para 100% e envie `logcat`/log do jogo.
+## Testes feitos
 
-Para a GPU Mali-G68 do Galaxy A16, também teste desligar God Rays, SSAO e nuvens volumétricas e reduzir distância de visão. **Não há números de FPS prometidos**.
+- Sintaxe Python do patch e parse YAML.
+- Aplicação das substituições em fixture dos arquivos Java do dnbootstrap já modificados pelos patches anteriores.
+- Integridade do ZIP.
 
-## Limitações
+Ainda **não compilado no Android e não testado no seu Galaxy A16 5G**. A versão 1.21.6 continua sendo o caminho validado pelo usuário; .NET 10 é experimental.
 
-- Build e interface foram revisados estaticamente; não houve compilação Android nem teste em aparelho.
-- O benefício do `-O2` para o host e GLFW pode ser pequeno. O maior potencial vem de reduzir os pixels gráficos, sem garantia.
-- A escala de `SurfaceView` é experimental e pode afetar interface ou mouse: por isso o valor padrão permanece em 100%.
-- O projeto upstream não expôs uma licença explícita na última inspeção. Confira permissões antes de redistribuir a implementação de terceiros.
+Código original escrito para o CARLBOOTSTRAP; componentes upstream mantêm suas próprias condições de licença. Código do dnbootstrap é obtido pelo workflow e não vem incluído neste ZIP.

@@ -1,0 +1,10 @@
+CARLBOOTSTRAP — Status de compatibilidade
+
+Vintage Story 1.21.6 / .NET 8: caminho atual baseado em dnbootstrap, já testado pelo usuário.
+Vintage Story 1.22.7 / .NET 10: DETECÇÃO + CAMINHO EXPERIMENTAL de runtime ARM64; NÃO validado.
+OpenGL via ANGLE: backend existente.
+Vulkan/ANGLE: NÃO incluído.
+Mesa Zink/Vulkan: NÃO incluído.
+
+Um runtime .NET 10 Linux ARM64 não substitui o runtime Android ARM64/Bionic necessário.
+Não inclui jogo, .NET10 portado, shaders novos ou binários Zink/Vulkan.
