@@ -1,0 +1,15 @@
+CARLBOOTSTRAP ARM64 — TESTE PRIVADO EXPERIMENTAL
+
+Este construtor NAO distribui arquivos do Vintage Story, do .NET ou do dnbootstrap.
+O workflow baixa o codigo-fonte dnbootstrap de terceiros diretamente do GitHub
+para compilacao experimental privada. O upstream consultado nao exibia uma
+licenca explicita: NAO redistribua binarios derivados publicamente sem
+esclarecer a permissao com seus autores.
+
+Para testar no celular: instale o APK piloto, selecione novamente o tar.gz
+completo de Vintage Story 1.21.6. Ele tem identificador separado do APK Godot:
+org.carlbootstrap.arm64test (preserva instalacao anterior).
+
+Performance e compatibilidade do Galaxy A16 5G nao estao garantidas.
+Nao use o runtime Linux x64 ja baixado no launcher Godot: este motor requer
+um runtime .NET recompilado para Android ARM64.
