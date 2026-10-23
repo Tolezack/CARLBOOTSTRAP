@@ -31,7 +31,7 @@ def patch(root):
         '''        final String[] ids={"angle_gl","angle_vulkan","zink"};
         String[] names=new String[ids.length];
         for(int n=0;n<ids.length;n++) names[n]=CarlGraphicsPackages.display(ids[n])
-                +(CarlGraphicsPackages.bundled(this,ids[n])?" (bibliotecas no APK)":" (instalar)");
+                +(CarlGraphicsPackages.bundled(this,ids[n])?" (bibliotecas detectadas)":" (ver repositório)");
         new AlertDialog.Builder(this).setTitle("Motor gráfico")
                 .setItems(names,(d,which)->CarlGraphicsPackages.choose(this,ids[which]))
                 .setNegativeButton("Fechar",null).show();''')

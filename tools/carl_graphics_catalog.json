@@ -1,8 +1,18 @@
 {
   "schema": 1,
-  "description": "Fill only after publishing AND testing a signed CARLBOOTSTRAP APK containing a real compatible backend. url must be HTTPS, sha256 the complete APK.",
+  "description": "Local, signed CARLBOOTSTRAP APK updates only. Third-party ANGLE/Zink APKs are NOT interchangeable. No installable compatible release is currently published.",
   "packages": {
-    "angle_vulkan": {"url": "", "sha256": "", "status": "not-published"},
-    "zink": {"url": "", "sha256": "", "status": "not-published"}
+    "angle_vulkan": {
+      "url": "",
+      "sha256": "",
+      "status": "integration-pending",
+      "source": "https://github.com/google/angle"
+    },
+    "zink": {
+      "url": "",
+      "sha256": "",
+      "status": "integration-pending",
+      "source": "https://github.com/GoyDevv/IronizedZink/releases"
+    }
   }
 }
