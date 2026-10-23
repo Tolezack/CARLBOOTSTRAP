@@ -42,9 +42,9 @@ jobs:
         shell: bash
         run: python3 tools/prepare_upstream.py upstream
 
-      - name: Enable editable game folders via Android SAF
+      - name: Add CARLBOOTSTRAP folder-import menu (SAF)
         shell: bash
-        run: python3 tools/enable_file_access.py upstream
+        run: python3 tools/patch_folder_menu.py upstream
 
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
