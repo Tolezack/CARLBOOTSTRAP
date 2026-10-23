@@ -50,6 +50,10 @@ jobs:
         shell: bash
         run: python3 tools/patch_performance.py upstream
 
+      - name: "CARLBOOTSTRAP: Game settings and optional .NET 10 runtime"
+        shell: bash
+        run: python3 tools/patch_settings.py upstream
+
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
         working-directory: upstream
