@@ -46,6 +46,10 @@ jobs:
         shell: bash
         run: python3 tools/patch_folder_menu.py upstream
 
+      - name: "CARLBOOTSTRAP: optional GPU resolution and native compile optimizations"
+        shell: bash
+        run: python3 tools/patch_performance.py upstream
+
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
         working-directory: upstream
