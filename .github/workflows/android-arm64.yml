@@ -54,6 +54,18 @@ jobs:
         shell: bash
         run: python3 tools/patch_settings.py upstream
 
+      - name: "CARLBOOTSTRAP: independent instances and save directories"
+        shell: bash
+        run: python3 tools/patch_instances.py upstream
+
+      - name: "CARLBOOTSTRAP: actual pixel sizes and custom resolution"
+        shell: bash
+        run: python3 tools/patch_resolution_custom.py upstream
+
+      - name: "CARLBOOTSTRAP: verified graphics backend update installer"
+        shell: bash
+        run: python3 tools/patch_graphics_installer.py upstream
+
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
         working-directory: upstream
