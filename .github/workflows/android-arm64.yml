@@ -66,6 +66,10 @@ jobs:
         shell: bash
         run: python3 tools/patch_graphics_installer.py upstream
 
+      - name: "CARLBOOTSTRAP: opt-in real FPS and system telemetry HUD"
+        shell: bash
+        run: python3 tools/patch_telemetry.py upstream
+
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
         working-directory: upstream
