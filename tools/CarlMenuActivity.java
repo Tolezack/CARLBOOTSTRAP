@@ -16,6 +16,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.EditText;
 import android.widget.Toast;
 import android.graphics.Color;
 
@@ -44,6 +45,7 @@ public final class CarlMenuActivity extends Activity {
     private static final int MAX_FILES = 50000;
 
     private TextView status;
+    private TextView instanceLabel;
     private Button cancelButton;
     private volatile boolean cancelled;
     private volatile boolean busy;
@@ -58,6 +60,8 @@ public final class CarlMenuActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        try { CarlInstances.migrate(getFilesDir()); }
+        catch (IOException e) { Toast.makeText(this, "Migração de instâncias: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
         ScrollView scroll = new ScrollView(this);
         LinearLayout column = new LinearLayout(this);
         column.setBackgroundColor(Color.rgb(21, 26, 31));
@@ -66,15 +70,19 @@ public final class CarlMenuActivity extends Activity {
         scroll.addView(column);
         addText(column, "CARLBOOTSTRAP", 25, Color.WHITE);
         addText(column, "Vintage Story • .NET ARM64 • arquivos editáveis", 14, Color.LTGRAY);
+        instanceLabel = addText(column, "", 16, 0xff63dfbf);
+        addButton(column, "ESCOLHER INSTÂNCIA", this::chooseInstance);
+        addButton(column, "NOVA INSTÂNCIA (.tar.gz)", this::newInstance);
+        addButton(column, "APAGAR INSTÂNCIA NÃO ATIVA", this::deleteInstance);
         addButton(column, "JOGAR / INSTALAR .tar.gz", () -> {
             if (!busy) startActivity(new Intent(this, AssetsCheckActivity.class));
         });
         addButton(column, "IMPORTAR PASTA MODIFICADA PARA vs/", this::chooseFolder);
         addButton(column, "IMPORTAR ARQUIVOS (DLL, texturas...)", this::chooseFileDestination);
         addButton(column, "ABRIR ARQUIVOS DO JOGO", () -> openInternalFolder(
-                new File(getFilesDir(), "vs/vintagestory")));
+                CarlInstances.gameDir(this)));
         addButton(column, "ABRIR MODS / SAVES", () -> openInternalFolder(
-                new File(getFilesDir(), "home/.config/VintagestoryData")));
+                new File(CarlInstances.dataHome(this), ".config/VintagestoryData")));
         addText(column, "A pasta de origem pode estar em Documentos/CARLBOOTSTRAP. "
                 + "Selecione 'vintagestory', 'assets', 'Lib' ou 'vs'. "
                 + "Arquivos com o mesmo nome serão substituídos; os outros serão preservados. "
@@ -83,6 +91,76 @@ public final class CarlMenuActivity extends Activity {
         cancelButton = addButton(column, "CANCELAR CÓPIA", () -> cancelled = true);
         cancelButton.setVisibility(View.GONE);
         setContentView(scroll);
+        refreshInstanceLabel();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (instanceLabel != null) refreshInstanceLabel();
+    }
+    private void refreshInstanceLabel() {
+        File base=getFilesDir(); String id=CarlInstances.active(base);
+        String name=CarlInstances.name(base,id);
+        File game=CarlInstances.gameDir(base);
+        instanceLabel.setText("Instância ativa: " + name + " (" + id + ")\n"
+                + (new File(game,"Vintagestory.dll").isFile() ? "Arquivos encontrados" : "Sem jogo — importe um .tar.gz"));
+    }
+    private void chooseInstance() {
+        if(busy) return;
+        List<String> ids = CarlInstances.ids(getFilesDir());
+        if(ids.isEmpty()) { message("Crie uma instância primeiro"); return; }
+        String[] labels = new String[ids.size()];
+        for(int i=0; i<ids.size(); i++) labels[i]=CarlInstances.name(getFilesDir(), ids.get(i));
+        new AlertDialog.Builder(this).setTitle("Escolher instalação")
+                .setItems(labels, (d, n) -> {
+                    try {
+                        CarlInstances.select(getFilesDir(),ids.get(n));
+                        refreshInstanceLabel();
+                        status.setText("Instância selecionada: " + labels[n]);
+                    } catch(IOException e) { message(e.getMessage()); }
+                }).setNegativeButton("Cancelar",null).show();
+    }
+    private void newInstance() {
+        if(busy) return;
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("Ex.: Vintage Story modificado");
+        new AlertDialog.Builder(this).setTitle("Nova instância")
+                .setMessage("A instalação atual será preservada. Escolha um nome e depois importe seu .tar.gz.")
+                .setView(input).setNegativeButton("Cancelar",null)
+                .setPositiveButton("Criar",(d,n)->{
+                    try {
+                        CarlInstances.create(getFilesDir(),input.getText().toString());
+                        refreshInstanceLabel();
+                        startActivity(new Intent(this,AssetsCheckActivity.class));
+                    } catch(IOException e){message(e.getMessage());}
+                }).show();
+    }
+    private void deleteInstance() {
+        if (busy) return;
+        List<String> ids = new ArrayList<>();
+        for (String id: CarlInstances.ids(getFilesDir()))
+            if(!id.equals("default") && !id.equals(CarlInstances.active(getFilesDir()))) ids.add(id);
+        if(ids.isEmpty()){ message("Não há outras instâncias para apagar");return; }
+        String[] labels=new String[ids.size()];
+        for(int i=0;i<ids.size();i++) labels[i]=CarlInstances.name(getFilesDir(),ids.get(i));
+        new AlertDialog.Builder(this).setTitle("Excluir instância")
+                .setItems(labels,(dialog,which)->{
+                    String id=ids.get(which);
+                    new AlertDialog.Builder(this)
+                            .setTitle("Apagar '"+labels[which]+"'?")
+                            .setMessage("Isso apaga os arquivos e os saves SOMENTE dessa instância. Não é reversível.")
+                            .setNegativeButton("Cancelar",null)
+                            .setPositiveButton("Apagar",(dd,ww)->{
+                                // Potentially thousands of files: do not block the UI thread.
+                                new Thread(()->{
+                                    String err=null;
+                                    try{CarlInstances.remove(getFilesDir(),id);}catch(IOException e){err=e.getMessage();}
+                                    final String result=err==null?"Instância apagada":err;
+                                    runOnUiThread(()->{message(result);refreshInstanceLabel();});
+                                },"CarlDeleteInstance").start();
+                            }).show();
+                }).setNegativeButton("Cancelar",null).show();
     }
 
     private TextView addText(LinearLayout col, String value, int sp, int color) {
@@ -168,7 +246,7 @@ public final class CarlMenuActivity extends Activity {
             }
             startCopy(() -> {
                 if (Build.VERSION.SDK_INT < 26) throw new IOException("Android 8+ necessário");
-                File dest = new File(new File(getFilesDir(), "vs/vintagestory"), fileSubfolder);
+                File dest = new File(CarlInstances.gameDir(this), fileSubfolder);
                 for (Uri uri : sources) {
                     String name = queryColumn(uri, OpenableColumns.DISPLAY_NAME);
                     copyOne(uri, dest, name);
@@ -181,14 +259,14 @@ public final class CarlMenuActivity extends Activity {
     private File locateTarget(Uri root, String id, String name) throws IOException {
         if (name == null) throw new IOException("Pasta sem nome");
         File files = getFilesDir();
-        File vs = new File(files, "vs");
+        File vs = CarlInstances.vsRoot(files);
         File game = new File(vs, "vintagestory");
         if (name.equalsIgnoreCase("vs")) return vs;
         if (name.equalsIgnoreCase("vintagestory")) return game;
         if (name.equalsIgnoreCase("assets")) return new File(game, "assets");
         if (name.equalsIgnoreCase("Lib")) return new File(game, "Lib");
         if (name.equalsIgnoreCase("Mods")) return new File(game, "Mods");
-        if (hasChild(root, id, "vs", true)) return files;
+        if (hasChild(root, id, "vs", true)) return CarlInstances.vsRoot(files).getParentFile();
         if (hasChild(root, id, "Vintagestory.dll", false)
                 || hasChild(root, id, "assets", true)) return game;
         return null;
@@ -271,9 +349,9 @@ public final class CarlMenuActivity extends Activity {
     }
 
     private void markGameIfComplete() throws IOException {
-        File game = new File(getFilesDir(), "vs/vintagestory");
+        File game = CarlInstances.gameDir(this);
         if (new File(game, "Vintagestory.dll").isFile() && new File(game, "assets").isDirectory()) {
-            File vs = new File(getFilesDir(), "vs");
+            File vs = CarlInstances.vsRoot(this);
             IOUtil.markComponentInstalled(vs);
         }
     }

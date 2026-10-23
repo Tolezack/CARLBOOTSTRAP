@@ -54,6 +54,7 @@ public final class CarlSettingsActivity extends Activity {
         scroll.addView(col); setContentView(scroll);
         text(col, "CARLBOOTSTRAP", 25, Color.WHITE);
         text(col, "Configurações • as alterações gráficas valem na próxima inicialização", 14, Color.LTGRAY);
+        text(col, "Instância: " + CarlInstances.name(getFilesDir(), CarlInstances.active(getFilesDir())), 14, 0xff63dfbf);
         text(col, "JANELA E TELA", 18, 0xff63dfbf);
         button(col, "Tela cheia / barras do Android", () -> {
             boolean next = !pref().getBoolean("fullscreen", true);

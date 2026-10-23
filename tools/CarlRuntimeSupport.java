@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets;
 /** CARLBOOTSTRAP owned code: diagnostics and optional separate Android ARM64 .NET 10 root. */
 public final class CarlRuntimeSupport {
     private CarlRuntimeSupport() { }
-    public static File gameDir(Context c) { return new File(c.getFilesDir(), "vs/vintagestory"); }
+    public static File gameDir(Context c) { return CarlInstances.gameDir(c); }
     public static int requiredMajor(File gameDir) {
         File json = new File(gameDir, "Vintagestory.runtimeconfig.json");
         if (!json.isFile()) return -1;

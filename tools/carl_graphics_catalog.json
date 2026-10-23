@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "description": "Fill only after publishing AND testing a signed CARLBOOTSTRAP APK containing a real compatible backend. url must be HTTPS, sha256 the complete APK.",
+  "packages": {
+    "angle_vulkan": {"url": "", "sha256": "", "status": "not-published"},
+    "zink": {"url": "", "sha256": "", "status": "not-published"}
+  }
+}
