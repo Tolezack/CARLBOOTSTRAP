@@ -58,6 +58,10 @@ jobs:
         shell: bash
         run: python3 tools/patch_instances.py upstream
 
+      - name: "CARLBOOTSTRAP: test safe TAR extraction paths"
+        shell: bash
+        run: python3 tools/test_tar_paths.py
+
       - name: "CARLBOOTSTRAP: actual pixel sizes and custom resolution"
         shell: bash
         run: python3 tools/patch_resolution_custom.py upstream
