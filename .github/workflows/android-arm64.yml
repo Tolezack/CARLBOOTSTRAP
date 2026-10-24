@@ -70,6 +70,10 @@ jobs:
         shell: bash
         run: python3 tools/patch_telemetry.py upstream
 
+      - name: "CARLBOOTSTRAP: fix instance import, unpack errors and .NET10 launch"
+        shell: bash
+        run: python3 tools/patch_instance_install_fix.py upstream
+
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
         working-directory: upstream
