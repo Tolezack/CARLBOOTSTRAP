@@ -26,14 +26,23 @@ def patch(root):
     once(check, 'import android.content.Intent;', 'import android.content.Intent;\nimport java.io.IOException;')
     starter=src/'DotnetStarter.java'
     once(starter, 'File homeDir = new File(appDirs.base, "home");', 'File homeDir = CarlInstances.dataHome(appDirs.base);\n        if (!homeDir.isDirectory() && !homeDir.mkdirs()) throw new IOException("Cannot create instance HOME");')
-    # Correct archive path traversal. Do not follow links from tar into private directories.
+    # Permit legitimate TAR root directory entries without weakening traversal protection.
     io=src/'io/IOUtil.java'
     once(io, '                File destination = new File(targetDir, entry.getName());',
-         '''                if (!(entry.isFile() || entry.isDirectory())) throw new IOException("Unsupported tar link/device");
-                File destination = new File(targetDir, entry.getName());
-                String rootPath = targetDir.getCanonicalPath() + File.separator;
-                if (!destination.getCanonicalPath().startsWith(rootPath))
-                    throw new IOException("Unsafe tar entry: " + entry.getName());''')
+         '''                // Reject TAR links, devices and FIFOs until handled explicitly.
+                if (!(entry.isFile() || entry.isDirectory()))
+                    throw new IOException("Unsupported tar link/device: " + entry.getName());
+                File root = targetDir.getCanonicalFile();
+                File destination = new File(targetDir, entry.getName()).getCanonicalFile();
+                boolean atRoot = destination.equals(root);
+                boolean insideRoot = destination.getPath().startsWith(root.getPath() + File.separator);
+                // An archive entry "." or "./" names the extraction root itself.
+                if (!insideRoot && !(atRoot && entry.isDirectory()))
+                    throw new IOException("Unsafe tar entry: " + entry.getName());
+                if (atRoot) {
+                    tryMkdirs(root);
+                    continue;
+                }''')
     main=src/'MainActivity.java'
     once(main, 'new File(getFilesDir(), "home/.config/VintagestoryData/Mods")',
          'new File(CarlInstances.dataHome(this), ".config/VintagestoryData/Mods")')
