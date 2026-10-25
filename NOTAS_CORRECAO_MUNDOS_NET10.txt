@@ -1,0 +1,27 @@
+CARLBOOTSTRAP — Vintage Story 1.22.x — abertura/criação de mundos (.NET 10 Android)
+
+Erro original exibido pelo jogo:
+    Exception: Operation is not supported on this platform.
+    System.Runtime.GCSettings.set_LargeObjectHeapCompactionMode
+    Vintagestory.Server.ServerSystemUnloadChunks.OnServerTick
+
+O pacote adiciona tools/CarlWorldCompat.java e tools/patch_android_gc_world.py.
+O workflow copia a classe para o upstream Android. Ao executar uma instância
+com runtime .NET 10, o CARLBOOTSTRAP examina as DLLs Vintagestory*.dll na pasta
+daquela instância e em Lib. Identifica pela tabela de metadados CLI o método
+GCSettings.set_LargeObjectHeapCompactionMode e substitui APENAS a chamada IL
+'do método OnServerTick' por um pop seguido de quatro nop (mesmo tamanho).
+Assim o pedido de compactação LOH não é executado no Android; o descarregamento
+de chunks restante continua intocado.
+
+A primeira alteração cria uma cópia *.carlbootstrap-original da DLL modificada.
+Não altera mundos, saves, modelos ou texturas. A alteração é específica para
+instâncias .NET 10, e não afeta o caminho de execução .NET 8.
+
+Limitações:
+- Implementação baseada nos metadados e IL de assemblies CLI; a correção real
+  ainda depende de a instalação 1.22.7 possuir a chamada IL esperada.
+- Pacote não inclui o jogo, runtime .NET, DLLs comerciais ou APK compilado.
+- O erro posterior Gtk.Application / libdl.so.2 (ShowMessageBox durante atlas)
+  é um problema INDEPENDENTE; não está resolvido por este patch.
+- Antes de usar, faça backup dos mundos e da instância.
