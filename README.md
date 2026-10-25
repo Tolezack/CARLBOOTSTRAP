@@ -79,3 +79,26 @@ O patch agora escreve `\n\n` corretamente no código Java e valida o trecho gera
 Para quem já usou o pacote anterior, basta substituir
 `tools/patch_dotnet10_crash.py` no repositório e executar o workflow novamente.
 A compilação final e a execução no Galaxy A16 5G ainda precisam de validação.
+
+
+## 25/10/2026 — correção experimental do novo SIGSEGV
+
+O `logcat_crash` mais recente mostrou que o processo `:game` cai no
+`libcoreclr.so` .NET 10.0.13 em `pc=0x197e78`, exatamente igual ao crash
+anterior. O carregamento hostfxr foi concluído e agora a falha parece
+ocorrer durante `hostfxr_run_app`, *antes de confirmar o menu do jogo*.
+
+Este pacote adiciona `android:allowNativeHeapPointerTagging="false"` no
+`<application>` do Manifest durante a compilação, como tentativa específica
+de compatibilidade do CoreCLR/Bionic ARM64 com tagged pointers em Android 16.
+
+**Não é uma correção comprovada.** O atributo desativa uma proteção de
+segurança contra uso indevido de ponteiros e é uma compatibilidade transitória
+que o Android pretende remover no futuro. Destinado somente a um build de
+teste privado; não recomendamos distribuir publicamente o aplicativo com
+esta opção. Se persistir o mesmo `pc=0x197e78`, será necessário simbolizar
+`libcoreclr.so` 10.0.13 e identificar uma correção nativa no runtime.
+
+Mantém a instância, o runtime Bionic, a API hostfxr e o processo separado.
+Não inclui binários do .NET nem do Vintage Story. Não há confirmação de
+execução do jogo em dispositivo físico nesta alteração.

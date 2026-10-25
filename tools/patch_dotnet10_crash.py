@@ -200,6 +200,13 @@ cleanup:
     once(manifest, '<activity android:name=".MainActivity" android:exported="true"',
          '<activity android:name=".MainActivity" android:process=":game" android:exported="true"')
 
+    # Experimental Bionic/Android ARM64 compatibility option. Crash traces show
+    # invalid tagged-looking native pointers during CoreCLR startup. This
+    # disables native heap pointer tagging app-wide; it is NOT a proven fix
+    # and Android documents that this escape hatch is temporary.
+    once(manifest, '<application',
+         '<application android:allowNativeHeapPointerTagging="false"')
+
     # Instead of fatal error forcing the game process to exit, allow returning to menu.
     once(main,
          '''        }catch (Throwable t) {
