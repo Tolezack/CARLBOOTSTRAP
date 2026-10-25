@@ -1,3 +1,39 @@
+## Correção de inicialização .NET 10 — 25/10/2026
+
+Esta revisão endereça o logcat de 12:56:43 (`SIGSEGV` em `libcoreclr.so`) após
+importar o runtime Bionic ARM64 10.0.13. O log mostra que o carregamento de
+`hostfxr` avançou em relação ao erro anterior (`libdl.so.2` ausente), mas o
+CoreCLR caiu durante a inicialização. **Não é possível provar a causa final do
+SIGSEGV apenas pelo backtrace não simbolizado.**
+
+Alterações tentadas sem criar programa .NET de teste separado:
+
+- .NET 10 usa a API documentada `hostfxr_initialize_for_dotnet_command_line`
+  com caminho absoluto de `Vintagestory.dll`, `hostfxr_run_app` e `hostfxr_close`.
+  Não passa mais `<runtime>/dotnet.dll` como caminho fictício de aplicativo.
+- A inicialização antiga do .NET 8 é mantida para a versão 1.21.6.
+- O `MainActivity` do jogo usa o processo Android `:game`, protegendo o menu
+  de um possível novo SIGSEGV. Há retorno numérico da hospedagem, logcat e
+  `carl_host_trace.txt` em `files/` para erros não fatais.
+- Importação de runtime .NET 10 exige hostfxr, hostpolicy e coreclr ARM64 na
+  **mesma versão**, rejeitando sinais claros de dependências de glibc.
+- A importação de instâncias, arquivos e os controles do menu são preservados.
+
+Este é um **patch experimental para tentar iniciar a versão 1.22.7**. Não é
+APK compilado, não inclui os dados comerciais do jogo e não comprova que o
+runtime Bionic da Microsoft ou o Vintage Story 1.22.7 funcione integralmente
+no Android. O backtrace do aparelho aponta para CoreCLR; se ele continuar
+falhando, será preciso simbolizar a falha de runtime (`libcoreclr.so`,
+BuildId, símbolos .NET) e possivelmente corrigir a implementação Bionic.
+
+Para usar: substitua no repositório GitHub os arquivos do ZIP (inclusive a
+pasta `tools` e o workflow) e execute o GitHub Actions. **Faça backup dos saves
+antes de instalar** e evite desinstalar o aplicativo: a assinatura de APK Debug
+pode mudar entre builds do GitHub Actions. Se voltar a cair, o `logcat_crash`
+terá um novo backtrace que permitirá comparar a função que falha.
+
+---
+
 # CARLBOOTSTRAP — configurações e teste .NET 10
 
 Patch do CARLBOOTSTRAP Android baseado no `Temder/dnbootstrap`, destinado à compilação pelo GitHub Actions. **Este ZIP não contém APK, Vintage Story, nem runtime .NET 10 portado.** Mantém o identificador de pacote que já estava definido pelo `tools/prepare_upstream.py` e os recursos anteriores de importação de pasta.
