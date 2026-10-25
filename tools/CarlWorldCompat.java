@@ -22,51 +22,75 @@ public final class CarlWorldCompat {
     private static final String TAG = "CARLBOOTSTRAP";
     private CarlWorldCompat() {}
 
-    public static int patchGameAssemblies(File gameDir) throws IOException {
-        if (!gameDir.isDirectory()) throw new IOException("Vintage Story installation is missing: " + gameDir);
-        List<File> candidates = new ArrayList<>();
-        gather(candidates, gameDir);
-        gather(candidates, new File(gameDir, "Lib"));
-        int patched = 0;
-        for (File f : candidates) {
-            if (f.length() < 1024 || f.length() > 150_000_000) continue;
-            byte[] original = Files.readAllBytes(f.toPath());
-            byte[] modified = original.clone();
-            int count;
-            try {
-                count = patchAssembly(modified);
-            } catch (IllegalArgumentException malformed) {
-                Log.w(TAG, "Managed assembly scan skipped: " + f.getName() + ": " + malformed.getMessage());
-                continue;
-            }
-            if (count == 0) continue;
+public static int patchGameAssemblies(File gameDir) throws IOException {
+    Log.i(TAG, "WORLD-COMPAT v2: scanning " + gameDir.getAbsolutePath());
+    if (!gameDir.isDirectory()) throw new IOException("Game installation missing: " + gameDir);
+    List<File> candidates = new ArrayList<>();
+    gather(candidates, gameDir, 0);
+    Log.i(TAG, "WORLD-COMPAT v2: found " + candidates.size() + " game assemblies");
+    if (candidates.isEmpty()) throw new IOException("WORLD-COMPAT v2: no Vintagestory*.dll found under " + gameDir);
+    int patched = 0;
+    int previouslyPatched = 0;
+    for (File f : candidates) {
+        Log.i(TAG, "WORLD-COMPAT v2: checking " + f.getAbsolutePath());
+        if (f.length() < 1024 || f.length() > 150_000_000) {
+            Log.w(TAG, "WORLD-COMPAT v2: skipped size: " + f.getName());
+            continue;
+        }
+        byte[] original = Files.readAllBytes(f.toPath());
+        byte[] modified = original.clone();
+        int count;
+        try {
+            count = patchAssembly(modified);
+        } catch (IllegalArgumentException malformed) {
+            Log.w(TAG, "WORLD-COMPAT v2: metadata parser skipped " + f.getName() + ": " + malformed.getMessage());
+            continue;
+        }
+        if (count == 0) {
             File backup = new File(f.getAbsolutePath() + ".carlbootstrap-original");
-            if (!backup.exists()) {
-                Files.copy(f.toPath(), backup.toPath());
+            if (backup.isFile()) {
+                previouslyPatched++;
+                Log.i(TAG, "WORLD-COMPAT v2: backup exists for " + f.getName()
+                    + "; previous modification may be active");
             }
-            File tmp = new File(f.getAbsolutePath() + ".carlbootstrap-tmp");
-            Files.write(tmp.toPath(), modified);
-            try {
-                Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            } finally {
-                Files.deleteIfExists(tmp.toPath());
-            }
-            patched += count;
-            Log.i(TAG, "Android .NET 10 GC compatibility: patched " + count + " call(s) in " + f.getName());
+            continue;
         }
-        Log.i(TAG, "Vintage Story .NET 10 GC compatibility: " + patched + " unsafe LOH setter call(s) disabled");
-        return patched;
+        File backup = new File(f.getAbsolutePath() + ".carlbootstrap-original");
+        if (!backup.exists()) Files.copy(f.toPath(), backup.toPath());
+        File tmp = new File(f.getAbsolutePath() + ".carlbootstrap-tmp");
+        Files.write(tmp.toPath(), modified);
+        try {
+            Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(tmp.toPath());
+        }
+        patched += count;
+        Log.i(TAG, "WORLD-COMPAT v2: disabled " + count + " LOH GC setter(s) in " + f.getName());
     }
+    Log.i(TAG, "WORLD-COMPAT v2 RESULT: changed=" + patched + ", backups=" + previouslyPatched
+        + ", scanned=" + candidates.size());
+    if (patched == 0 && previouslyPatched == 0) {
+        throw new IOException("WORLD-COMPAT v2: no supported GCSettings LOH call found. "
+            + "The game DLLs may have a different IL layout. See Logcat WORLD-COMPAT v2. "
+            + "No game files were modified; please provide the Vintagestory.Server DLL for analysis.");
+    }
+    return patched;
+}
 
-    private static void gather(List<File> out, File dir) {
-        if (!dir.isDirectory()) return;
-        File[] items = dir.listFiles();
-        if (items == null) return;
-        for (File f : items) {
-            String n = f.getName().toLowerCase(java.util.Locale.ROOT);
-            if (f.isFile() && n.startsWith("vintagestory") && n.endsWith(".dll")) out.add(f);
+private static void gather(List<File> out, File dir, int depth) {
+    if (depth > 4 || !dir.isDirectory() || Files.isSymbolicLink(dir.toPath())) return;
+    File[] items = dir.listFiles();
+    if (items == null) return;
+    for (File f : items) {
+        if (Files.isSymbolicLink(f.toPath())) continue;
+        String n = f.getName().toLowerCase(java.util.Locale.ROOT);
+        if (f.isFile() && n.startsWith("vintagestory") && n.endsWith(".dll")) out.add(f);
+        if (f.isDirectory() && depth < 4 && !n.equals("assets") && !n.equals("mods")
+                && !n.equals("saves") && !n.equals("worlddata")) {
+            gather(out, f, depth + 1);
         }
     }
+}
 
     private static int u1(byte[] a, int p) { check(a, p, 1); return a[p] & 255; }
     private static int u2(byte[] a, int p) { return u1(a,p) | (u1(a,p+1)<<8); }

@@ -20,13 +20,18 @@ def patch(root: Path):
     anchor = '        int carlExitCode = MainActivity.runDotnet(selectedRuntime.getAbsolutePath(),'
     if text.count(anchor) != 1:
         raise RuntimeError('Could not uniquely locate native game launch in DotnetStarter.java')
-    update = '''        // Work around Vintage Story 1.22.x calls to an unsupported Android
-        // .NET GC compact-once setter. Original game assembly is backed up.
-        if (selectedRuntime.getName().contains("runtime10")) {
+    # Clear, unconditional marker proves this exact APK was built with the patch.
+    update = '''        android.util.Log.i("CARLBOOTSTRAP",
+                "WORLD-COMPAT v2 IN LAUNCHER: runtime=" + selectedRuntime.getName()
+                + " game=" + trueVsDir.getAbsolutePath());
+        if (selectedRuntime.getName().contains("runtime10")
+                || CarlRuntimeSupport.requiredMajor(trueVsDir) >= 10) {
             try {
-                CarlWorldCompat.patchGameAssemblies(trueVsDir);
+                int fixed = CarlWorldCompat.patchGameAssemblies(trueVsDir);
+                android.util.Log.i("CARLBOOTSTRAP", "WORLD-COMPAT v2 PATCHED " + fixed);
             } catch (java.io.IOException e) {
-                throw new IOException("Vintage Story Android GC workaround failed: " + e.getMessage(), e);
+                android.util.Log.e("CARLBOOTSTRAP", "WORLD-COMPAT v2 ERROR", e);
+                throw new IOException("WORLD-COMPAT v2: " + e.getMessage(), e);
             }
         }
 ''' + anchor
