@@ -1,0 +1,13 @@
+CARLBOOTSTRAP - correcao de build SkiaSharp 119
+
+O erro de 25/10/2026, HTTP 404 em patch_skiasharp119.py, foi causado
+pelo uso indevido de um endpoint NuGet ".nupkg.sha512" nao documentado.
+
+O patch atualizado usa apenas o .nupkg oficial via HTTPS, verifica o CRC
+do ZIP, o manifesto NuGet (id e versao), e a arquitetura ELF ARM64 da
+biblioteca nativa. Imprime SHA512 para auditoria. Se quiser obrigar a
+comparacao contra um hash independente ja conhecido, configure a variavel
+CARL_SKIA119_SHA512 com o SHA512 hexadecimal esperado.
+
+O build de GitHub Actions ainda precisa ser validado pelo usuario;
+a verificacao local nao executa a compilacao Android ou o jogo.

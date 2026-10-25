@@ -9,8 +9,9 @@ This deliberately does not include commercial game files. 1.21.x uses a
 separate older managed SkiaSharp and might require a version-specific loader.
 """
 import argparse
-import base64
 import hashlib
+import os
+import xml.etree.ElementTree as ET
 import io
 import pathlib
 import shutil
@@ -30,21 +31,43 @@ def get(url: str) -> bytes:
 
 
 def package_bytes(local_file: pathlib.Path | None):
-    if local_file:
-        return local_file.read_bytes()
-    contents = get(ROOT_URL + '.nupkg')
-    b64sha = get(ROOT_URL + '.nupkg.sha512').strip()
-    expected = base64.b64decode(b64sha, validate=True)
-    if hashlib.sha512(contents).digest() != expected:
-        raise RuntimeError('NuGet package SHA512 mismatch; refusing library installation')
+    # Official NuGet V3 PackageBaseAddress documents .nupkg and .nuspec,
+    # NOT a .nupkg.sha512 URL. Requesting that nonexistent sidecar caused
+    # an HTTP 404 in GitHub Actions before the Gradle build even started.
+    contents = local_file.read_bytes() if local_file else get(ROOT_URL + '.nupkg')
+    digest = hashlib.sha512(contents).hexdigest()
+    # Optional external SHA512 pin (hex), useful for audited/reproducible builds.
+    # A checksum computed from the same download is NOT an authenticity proof.
+    expected = os.environ.get('CARL_SKIA119_SHA512', '').strip().lower()
+    if expected and digest != expected:
+        raise RuntimeError('NuGet package SHA512 mismatch against CARL_SKIA119_SHA512')
+    print(f'NuGet package SHA512 (audit): {digest}')
     return contents
+
+
+def check_package_identity(z: zipfile.ZipFile):
+    names = [n for n in z.namelist() if n.lower().endswith('.nuspec')]
+    if len(names) != 1:
+        raise RuntimeError(f'Expected exactly one .nuspec manifest; found {names}')
+    try:
+        root = ET.fromstring(z.read(names[0]))
+        metadata = next(e for e in root.iter() if e.tag.rsplit('}', 1)[-1] == 'metadata')
+        values = {e.tag.rsplit('}', 1)[-1].lower(): (e.text or '').strip() for e in metadata}
+    except (ET.ParseError, StopIteration) as ex:
+        raise RuntimeError('Invalid NuGet package manifest') from ex
+    package_id = values.get('id', '').lower()
+    version = values.get('version', '')
+    if package_id != 'skiasharp.nativeassets.android' or version != VERSION:
+        raise RuntimeError(f'Wrong NuGet package: {package_id} {version}; expected SkiaSharp.NativeAssets.Android {VERSION}')
 
 
 def elf_is_android_arm64(data: bytes) -> bool:
     # ELF64 little-endian AArch64 (e_machine = 183).
     if len(data) < 64 or data[:6] != b'\x7fELF\x02\x01':
         return False
-    return struct.unpack_from('<H', data, 18)[0] == 183
+    # ELF e_type == ET_DYN (shared library), e_machine == EM_AARCH64.
+    return (struct.unpack_from('<H', data, 16)[0] == 3 and
+            struct.unpack_from('<H', data, 18)[0] == 183)
 
 
 def lib_from_package(pkg: bytes) -> bytes:
@@ -52,6 +75,7 @@ def lib_from_package(pkg: bytes) -> bytes:
     with zipfile.ZipFile(io.BytesIO(pkg)) as z:
         if z.testzip():
             raise RuntimeError('Corrupted SkiaSharp NuGet package')
+        check_package_identity(z)
         for name in z.namelist():
             low = name.lower().replace('\\', '/')
             if low.endswith('/libskiasharp.so') and ("android-arm64" in low or "arm64-v8a" in low):
@@ -66,8 +90,8 @@ def lib_from_package(pkg: bytes) -> bytes:
     if len(candidates) != 1:
         raise RuntimeError(f'Expected one Android ARM64 libSkiaSharp.so in NuGet {VERSION}; found {[name for name, _ in candidates]}')
     name, library = candidates[0]
-    if not elf_is_android_arm64(library):
-        raise RuntimeError(f'{name}: not ELF64 for Android ARM64')
+    if len(library) < 100_000 or not elf_is_android_arm64(library):
+        raise RuntimeError(f'{name}: not a valid Android ARM64 SkiaSharp ELF shared library')
     print(f'Using official SkiaSharp {VERSION} Android ARM64 binary: {name}, bytes={len(library)}')
     return library
 
