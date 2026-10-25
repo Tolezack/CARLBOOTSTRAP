@@ -78,6 +78,10 @@ jobs:
         shell: bash
         run: python3 tools/patch_instance_install_fix.py upstream
 
+      - name: "CARLBOOTSTRAP: fix .NET 10 native hosting crash path"
+        shell: bash
+        run: python3 tools/patch_dotnet10_crash.py upstream
+
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
         working-directory: upstream
