@@ -102,3 +102,20 @@ esta opção. Se persistir o mesmo `pc=0x197e78`, será necessário simbolizar
 Mantém a instância, o runtime Bionic, a API hostfxr e o processo separado.
 Não inclui binários do .NET nem do Vintage Story. Não há confirmação de
 execução do jogo em dispositivo físico nesta alteração.
+
+
+### CARLBOOTSTRAP: SkiaSharp 119 Android ARM64 (Vintage Story 1.22.7)
+
+The previous APK carried a native SkiaSharp 116 library. Logs show that VS 1.22.7
+requires native SkiaSharp 119.x; without it, `SkiaSharp.SKObject` throws a fatal
+`System.TypeInitializationException` before the menu.
+
+`tools/patch_skiasharp119.py` now fetches the official `SkiaSharp.NativeAssets.Android`
+3.119.1 NuGet archive during GitHub Actions, checks its NuGet SHA-512 digest, extracts
+only the Android ARM64 ELF and bundles it at `lib/arm64-v8a/libSkiaSharp.so` in the
+APK. For .NET 10 runs, the launcher preloads it before entering managed code.
+This is not a proof of successful launch; graphics/rendering may have further issues.
+**Compatibility caveat:** native SkiaSharp 119 can conflict with the older managed
+SkiaSharp used by Vintage Story 1.21.x. Do not treat this APK as a guaranteed fix
+for the older version until separate version-aware native loading is implemented.
+Do not extract a Linux ARM64 `libSkiaSharp.so` or use a glibc build.

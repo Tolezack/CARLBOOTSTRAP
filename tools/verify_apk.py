@@ -9,6 +9,8 @@ with zipfile.ZipFile(p) as z:
     prefix='lib/arm64-v8a/'
     libs=sorted(n for n in names if n.startswith(prefix) and n.endswith('.so'))
     assets=sorted(n for n in names if n.startswith('assets/'))
+    if prefix + 'libSkiaSharp.so' not in names:
+        raise RuntimeError('Missing SkiaSharp Android ARM64 library in APK; 1.22.7 will crash')
     for expected in ('libdnbootstrap.so','libglfw.so'):
         if prefix+expected not in names:
             raise RuntimeError(f'Missing {expected}; no .NET ARM64 game engine in APK')
