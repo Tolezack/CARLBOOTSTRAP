@@ -210,7 +210,7 @@ cleanup:
             android.util.Log.e("CARLBOOTSTRAP", "Game startup failure", t);
             runOnUiThread(() -> new android.app.AlertDialog.Builder(this)
                     .setTitle("Falha ao iniciar o jogo")
-                    .setMessage(t.toString() + "\n\nVeja o logcat do CARLBOOTSTRAP.")
+                    .setMessage(t.toString() + "\\n\\nVeja o logcat do CARLBOOTSTRAP.")
                     .setCancelable(false)
                     .setPositiveButton("Voltar ao menu", (dialog, which) -> {
                         startActivity(new Intent(this, CarlMenuActivity.class));
@@ -219,6 +219,13 @@ cleanup:
                         android.os.Process.killProcess(android.os.Process.myPid());
                     }).show());
         }''')
+
+    # Catch escaped-newline regressions before Gradle reaches javac.
+    # Java requires the two literal backslash-n sequences inside the string.
+    generated_java = main.read_text(encoding='utf8')
+    expected_message = r'.setMessage(t.toString() + "\n\nVeja o logcat do CARLBOOTSTRAP.")'
+    if expected_message not in generated_java:
+        raise RuntimeError('Generated MainActivity.java has an invalid crash dialog string')
 
     # The older detection would approve glibc binaries and mismatched versions,
     # allowing users to import an invalid runtime and crash the process.

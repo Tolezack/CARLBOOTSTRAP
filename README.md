@@ -67,3 +67,15 @@ Patch do CARLBOOTSTRAP Android baseado no `Temder/dnbootstrap`, destinado à com
 Ainda **não compilado no Android e não testado no seu Galaxy A16 5G**. A versão 1.21.6 continua sendo o caminho validado pelo usuário; .NET 10 é experimental.
 
 Código original escrito para o CARLBOOTSTRAP; componentes upstream mantêm suas próprias condições de licença. Código do dnbootstrap é obtido pelo workflow e não vem incluído neste ZIP.
+
+
+## Correção de compilação — 25/10/2026
+
+Foi corrigida a geração de uma string Java em `tools/patch_dotnet10_crash.py`:
+`MainActivity.java` recebia uma quebra de linha literal em `setMessage`, causando
+`error: unclosed string literal` na etapa `:app:compileDebugJavaWithJavac`.
+O patch agora escreve `\n\n` corretamente no código Java e valida o trecho gerado.
+
+Para quem já usou o pacote anterior, basta substituir
+`tools/patch_dotnet10_crash.py` no repositório e executar o workflow novamente.
+A compilação final e a execução no Galaxy A16 5G ainda precisam de validação.
