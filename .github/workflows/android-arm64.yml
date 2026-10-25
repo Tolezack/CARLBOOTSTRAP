@@ -82,6 +82,10 @@ jobs:
         shell: bash
         run: python3 tools/patch_dotnet10_crash.py upstream
 
+      - name: "CARLBOOTSTRAP: update SkiaSharp native 116 to compatible Android ARM64 119"
+        shell: bash
+        run: python3 tools/patch_skiasharp119.py upstream
+
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
         working-directory: upstream
