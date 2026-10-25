@@ -107,6 +107,10 @@ jobs:
           PYFIX
           bash ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
+      - name: "CARLBOOTSTRAP: verify world GC compatibility patch in built APK"
+        shell: bash
+        run: python3 tools/verify_gc_world_apk.py upstream/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Check output (APK plus native host)
         run: |
           python3 tools/verify_apk.py upstream/app/build/outputs/apk/debug/app-debug.apk
