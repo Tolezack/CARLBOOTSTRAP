@@ -86,6 +86,10 @@ jobs:
         shell: bash
         run: python3 tools/patch_skiasharp119.py upstream
 
+      - name: "CARLBOOTSTRAP: fix unsupported world GC compact call on Android .NET10"
+        shell: bash
+        run: python3 tools/patch_android_gc_world.py upstream
+
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
         working-directory: upstream
