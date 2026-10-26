@@ -110,6 +110,16 @@ jobs:
           python3 tools/patch_keyboard_mouse_overlay.py upstream
           python3 tools/test_keyboard_mouse_overlay.py
 
+      - name: "CARLBOOTSTRAP: movable/resizable optional on-screen toggle"
+        shell: bash
+        run: python3 tools/patch_overlay_options.py upstream
+
+      - name: "CARLBOOTSTRAP: safe shader compatibility before .NET game startup"
+        shell: bash
+        run: |
+          python3 tools/patch_shader_guard.py upstream
+          python3 tools/test_carlboost_patch.py
+
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
         working-directory: upstream
@@ -136,6 +146,7 @@ jobs:
           python3 tools/verify_apk.py upstream/app/build/outputs/apk/debug/app-debug.apk
           mkdir -p result
           cp upstream/app/build/outputs/apk/debug/app-debug.apk result/CARLBOOTSTRAP-ARM64-piloto.apk
+          cp mods/CarlBoost.zip result/CarlBoost.zip
           cp UPSTREAM_COMMIT.txt result/
           cp DISCLAIMER.txt result/
 
