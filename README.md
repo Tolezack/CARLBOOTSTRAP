@@ -119,3 +119,12 @@ This is not a proof of successful launch; graphics/rendering may have further is
 SkiaSharp used by Vintage Story 1.21.x. Do not treat this APK as a guaranteed fix
 for the older version until separate version-aware native loading is implemented.
 Do not extract a Linux ARM64 `libSkiaSharp.so` or use a glibc build.
+
+
+## Desempenho inteligente (OpenGL)
+
+Um único modo automático fica habilitado por padrão. Nas Configurações é possível
+desativá-lo. O modo monitora RAM/FPS/temperatura e aprende a resolução do buffer
+para a **próxima abertura do jogo**; o .NET 10 recebe ajuste moderado do GC.
+Não existe troca de renderizador durante o jogo, nem Vulkan/Zink, nem encerramento
+de processos do Android. Veja `NOTAS_DESEMPENHO_INTELIGENTE.txt`.
