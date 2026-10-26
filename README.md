@@ -1,3 +1,19 @@
+# CARLBOOTSTRAP — teclado, mouse e botão de ocultar controles
+
+Esta atualização retira **completamente do APK** a tentativa de reconhecer/remapear
+controles físicos PS2/Xbox/PlayStation. Mantém **teclado, mouse e os botões virtuais
+originais** do dnbootstrap, além de OpenGL, Desempenho Inteligente e Turbo Agressivo.
+
+Durante o jogo, use **OCULTAR** no canto superior direito para esconder os
+botões virtuais; toque em **MOSTRAR** para recuperá-los. O toque normal de
+câmera/cursor permanece funcionando e a escolha fica salva.
+
+O workflow usa `tools/patch_keyboard_mouse_overlay.py` em vez do antigo patch
+de controle físico. Leia `NOTAS_TECLADO_MOUSE_OCULTAR.txt` para instruções e
+limitações.
+
+---
+
 ## Correção de inicialização .NET 10 — 25/10/2026
 
 Esta revisão endereça o logcat de 12:56:43 (`SIGSEGV` em `libcoreclr.so`) após
