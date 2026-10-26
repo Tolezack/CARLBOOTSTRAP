@@ -104,11 +104,11 @@ jobs:
           python3 tools/patch_smart_performance.py upstream
           python3 tools/test_smart_performance.py
 
-      - name: "CARLBOOTSTRAP: physical controller remapping + thermal guarded turbo"
+      - name: "CARLBOOTSTRAP: keyboard/mouse + hide virtual controls + thermal guarded turbo"
         shell: bash
         run: |
-          python3 tools/patch_controller_turbo.py upstream
-          python3 tools/test_controller_turbo.py
+          python3 tools/patch_keyboard_mouse_overlay.py upstream
+          python3 tools/test_keyboard_mouse_overlay.py
 
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
