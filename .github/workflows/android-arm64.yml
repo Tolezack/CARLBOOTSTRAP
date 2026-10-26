@@ -90,6 +90,20 @@ jobs:
         shell: bash
         run: python3 tools/patch_android_gc_world.py upstream
 
+      - name: "CARLBOOTSTRAP: verify performance patch source"
+        shell: bash
+        run: python3 tools/test_optimization_v1.py
+
+      - name: "CARLBOOTSTRAP: prepare automatic performance integration"
+        shell: bash
+        run: python3 tools/patch_optimization_v1.py upstream
+
+      - name: "CARLBOOTSTRAP: single intelligent OpenGL performance mode"
+        shell: bash
+        run: |
+          python3 tools/patch_smart_performance.py upstream
+          python3 tools/test_smart_performance.py
+
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
         working-directory: upstream
