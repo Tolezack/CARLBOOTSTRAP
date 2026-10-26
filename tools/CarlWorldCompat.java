@@ -11,8 +11,9 @@ import java.util.List;
 /**
  * Compatibility workaround for Vintage Story 1.22.x on .NET for Android.
  * The Android/Bionic runtime throws PlatformNotSupportedException when the
- * game's ServerSystemUnloadChunks calls GCSettings.LargeObjectHeapCompactionMode.
- * Only the corresponding IL call is replaced with a POP + four NOPs.
+ * game's ServerSystemUnloadChunks and SystemCompressChunks call
+ * GCSettings.LargeObjectHeapCompactionMode. Only the matching IL call in
+ * those two methods is replaced with a POP + four NOPs.
  * The arguments are consumed as before, but the unsupported GC request is skipped.
  * No chunking, world generation, or saved data is edited.
  *
@@ -23,18 +24,18 @@ public final class CarlWorldCompat {
     private CarlWorldCompat() {}
 
 public static int patchGameAssemblies(File gameDir) throws IOException {
-    Log.i(TAG, "WORLD-COMPAT v2: scanning " + gameDir.getAbsolutePath());
+    Log.i(TAG, "WORLD-COMPAT v3: scanning " + gameDir.getAbsolutePath());
     if (!gameDir.isDirectory()) throw new IOException("Game installation missing: " + gameDir);
     List<File> candidates = new ArrayList<>();
     gather(candidates, gameDir, 0);
-    Log.i(TAG, "WORLD-COMPAT v2: found " + candidates.size() + " game assemblies");
-    if (candidates.isEmpty()) throw new IOException("WORLD-COMPAT v2: no Vintagestory*.dll found under " + gameDir);
+    Log.i(TAG, "WORLD-COMPAT v3: found " + candidates.size() + " game assemblies");
+    if (candidates.isEmpty()) throw new IOException("WORLD-COMPAT v3: no Vintagestory*.dll found under " + gameDir);
     int patched = 0;
     int previouslyPatched = 0;
     for (File f : candidates) {
-        Log.i(TAG, "WORLD-COMPAT v2: checking " + f.getAbsolutePath());
+        Log.i(TAG, "WORLD-COMPAT v3: checking " + f.getAbsolutePath());
         if (f.length() < 1024 || f.length() > 150_000_000) {
-            Log.w(TAG, "WORLD-COMPAT v2: skipped size: " + f.getName());
+            Log.w(TAG, "WORLD-COMPAT v3: skipped size: " + f.getName());
             continue;
         }
         byte[] original = Files.readAllBytes(f.toPath());
@@ -43,15 +44,15 @@ public static int patchGameAssemblies(File gameDir) throws IOException {
         try {
             count = patchAssembly(modified);
         } catch (IllegalArgumentException malformed) {
-            Log.w(TAG, "WORLD-COMPAT v2: metadata parser skipped " + f.getName() + ": " + malformed.getMessage());
+            Log.w(TAG, "WORLD-COMPAT v3: metadata parser skipped " + f.getName() + ": " + malformed.getMessage());
             continue;
         }
         if (count == 0) {
             File backup = new File(f.getAbsolutePath() + ".carlbootstrap-original");
             if (backup.isFile()) {
                 previouslyPatched++;
-                Log.i(TAG, "WORLD-COMPAT v2: backup exists for " + f.getName()
-                    + "; previous modification may be active");
+                Log.i(TAG, "WORLD-COMPAT v3: backup exists for " + f.getName()
+                    + "; prior modification is possible, but not verified");
             }
             continue;
         }
@@ -65,14 +66,14 @@ public static int patchGameAssemblies(File gameDir) throws IOException {
             Files.deleteIfExists(tmp.toPath());
         }
         patched += count;
-        Log.i(TAG, "WORLD-COMPAT v2: disabled " + count + " LOH GC setter(s) in " + f.getName());
+        Log.i(TAG, "WORLD-COMPAT v3: disabled " + count + " LOH GC setter(s) in " + f.getName());
     }
-    Log.i(TAG, "WORLD-COMPAT v2 RESULT: changed=" + patched + ", backups=" + previouslyPatched
+    Log.i(TAG, "WORLD-COMPAT v3 RESULT: changed=" + patched + ", backups=" + previouslyPatched
         + ", scanned=" + candidates.size());
     if (patched == 0 && previouslyPatched == 0) {
-        throw new IOException("WORLD-COMPAT v2: no supported GCSettings LOH call found. "
-            + "The game DLLs may have a different IL layout. See Logcat WORLD-COMPAT v2. "
-            + "No game files were modified; please provide the Vintagestory.Server DLL for analysis.");
+        throw new IOException("WORLD-COMPAT v3: no supported GCSettings LOH call found. "
+            + "The game DLLs may have a different IL layout. See Logcat WORLD-COMPAT v3. "
+            + "No game files were modified; please provide the game DLLs for analysis.");
     }
     return patched;
 }
@@ -220,8 +221,10 @@ private static void gather(List<File> out, File dir, int depth) {
             int methodRva=u4(a,row);
             if(methodRva==0)continue;
             String methodName=readString(a,stringsBase,stringsEnd,ix(a,row+8,str));
-            // World creation fails in this method. Restrict the binary patch to it.
-            if(!"OnServerTick".equals(methodName))continue;
+            // OnServerTick: integrated server; TryCompactLargeObjectHeap:
+            // client-side render/game loop. Both hit the unsupported setter.
+            if (!"OnServerTick".equals(methodName)
+                    && !"TryCompactLargeObjectHeap".equals(methodName)) continue;
             int start=rawOffset(a,secStart,sections,methodRva);
             int head=u1(a,start), body, size;
             if((head&3)==2){body=start+1;size=head>>>2;}
@@ -239,6 +242,7 @@ private static void gather(List<File> out, File dir, int depth) {
                 a[at]=0x26; // pop
                 for(int k=1;k<=4;k++)a[at+k]=0x00; // nop
                 count++;
+                Log.i(TAG, "WORLD-COMPAT v3: skipped unsupported LOH setter in " + methodName);
                 at+=4;
             }
         }

@@ -83,7 +83,21 @@ def patch(root: Path):
     once(menu, '"CONFIGURAÇÕES: TELA / GRÁFICOS / .NET"', '"CONFIGURAÇÕES"')
     once(menu, '"Configure resolução, tela, motor gráfico e compatibilidade .NET "',
          '"Configure desempenho inteligente, tela e compatibilidade .NET "')
-    replace_range(menu, '    private void chooseRenderScale() {', '    private void chooseFolder() {', '')
+    # The installer/.NET 10 validator is placed immediately after the old
+    # resolution selector by patch_settings.py. Never delete it with that UI.
+    menu_source = menu.read_text('utf-8')
+    resolution_start = '    private void chooseRenderScale() {'
+    folder_start = '    private void chooseFolder() {'
+    launcher_start = '    private void carlLaunchGame() {'
+    if (menu_source.count(resolution_start) != 1 or menu_source.count(folder_start) != 1
+            or menu_source.count(launcher_start) != 1):
+        raise RuntimeError('Cannot locate the resolution selector and the game launcher exactly once')
+    region = menu_source[menu_source.index(resolution_start):menu_source.index(folder_start)]
+    if region.count(launcher_start) != 1:
+        raise RuntimeError('carlLaunchGame was moved out of the resolution block; refuse unsafe deletion')
+    # Preserve the entire method, including the .NET 10 runtime check.
+    launcher_method = region[region.index(launcher_start):]
+    replace_range(menu, resolution_start, folder_start, launcher_method)
 
     # Ignore old custom/manual scale and keep original SurfaceView path.
     once(main,

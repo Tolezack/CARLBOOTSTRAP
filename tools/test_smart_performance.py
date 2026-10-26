@@ -17,6 +17,12 @@ with TemporaryDirectory() as temp:
         addText(column, "Configure resolução, tela, motor gráfico e compatibilidade .NET "
                 + "antes de iniciar o jogo.", 13, Color.LTGRAY);
     private void chooseRenderScale() { int x=1; }
+    private void carlLaunchGame() {
+        if (busy) return;
+        // The .NET 10 launcher validation must survive the smart UI rewrite.
+        CarlRuntimeSupport.requiredMajor(CarlRuntimeSupport.gameDir(this));
+        startActivity(new Intent(this, AssetsCheckActivity.class));
+    }
     private void chooseFolder() { }
 ''')
     (java/'MainActivity.java').write_text('''
@@ -66,6 +72,8 @@ with TemporaryDirectory() as temp:
     assert 'frameCountOrMinusOne()' in telem
     assert 'return "angle_gl"; // OpenGL only' in (java/'CarlGraphicsPackages.java').read_text()
     assert 'chooseRenderScale' not in menu
+    assert 'private void carlLaunchGame() {' in menu
+    assert 'CarlRuntimeSupport.requiredMajor(' in menu
     assert 'CarlOptimization.apply(appDirs.base, perfMajor)' in starter
     assert '.getCurrentThermalStatus()' in smart
     assert 'next launch' in smart.lower()
