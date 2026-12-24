@@ -331,9 +331,14 @@ public final class CarlRuntimeInstaller {
     }
 
     private static String toHex(byte[] bytes) {
-        StringBuilder result = new StringBuilder(bytes.length * 2);
-        for (byte value : bytes) result.append(String.format(Locale.ROOT, "%02x", value & 255));
-        return result.toString();
+        final char[] digits = "0123456789abcdef".toCharArray();
+        char[] result = new char[bytes.length * 2];
+        for (int i = 0; i < bytes.length; i++) {
+            int value = bytes[i] & 255;
+            result[i * 2] = digits[value >>> 4];
+            result[i * 2 + 1] = digits[value & 15];
+        }
+        return new String(result);
     }
 
     private static void deleteTree(File file) throws IOException {
