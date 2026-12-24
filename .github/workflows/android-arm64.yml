@@ -34,11 +34,12 @@ jobs:
       - name: Checkout patch-only CARLBOOTSTRAP builder
         uses: actions/checkout@v4
 
-      - name: Java 17
-        uses: actions/setup-java@v4
+      - name: Java 17 (Microsoft Build of OpenJDK)
+        uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: microsoft
           java-version: '17'
+          verify-signature: true
 
       - name: Android SDK
         uses: android-actions/setup-android@v4
