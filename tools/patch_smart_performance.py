@@ -94,8 +94,9 @@ def patch(root: Path):
         resolution_start = '    private void chooseRenderScale() {'
         folder_start = '    private void chooseFolder() {'
         launcher_start = '    private void carlLaunchGame() {'
-        if menu_source.count(resolution_start) != 1 or menu_source.count(folder_start) != 1
-                or menu_source.count(launcher_start) != 1:
+        if (menu_source.count(resolution_start) != 1
+                or menu_source.count(folder_start) != 1
+                or menu_source.count(launcher_start) != 1):
             raise RuntimeError('Cannot locate the legacy resolution selector and launcher exactly once')
         region = menu_source[menu_source.index(resolution_start):menu_source.index(folder_start)]
         if region.count(launcher_start) != 1:
