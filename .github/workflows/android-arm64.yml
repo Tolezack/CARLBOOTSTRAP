@@ -133,6 +133,10 @@ jobs:
           python3 tools/patch_smart_performance.py upstream
           python3 tools/test_smart_performance.py
 
+      - name: "CARLBOOTSTRAP: verify responsive menu/performance patch integration"
+        shell: bash
+        run: python3 tools/test_gui_patch_compat.py
+
       - name: "CARLBOOTSTRAP: keyboard/mouse + hide virtual controls + thermal guarded turbo"
         shell: bash
         run: |
