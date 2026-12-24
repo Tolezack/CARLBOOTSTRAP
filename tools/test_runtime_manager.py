@@ -19,6 +19,8 @@ def main():
 
     assert 'Vintagestory.runtimeconfig.json' in support
     assert 'Microsoft.NETCore.App' in support
+    assert 'options.optString("rollForward", "Minor")' in support
+    assert 'framework.optString("rollForward"' in support
     assert 'major == 8 ? "dotnet-runtime" : "dotnet-runtime" + major' in support
     assert 'libhostfxr.so' in support and 'libhostpolicy.so' in support
     assert 'libcoreclr.so' in support and 'isArm64' in support
