@@ -34,7 +34,7 @@ import java.util.Locale;
 
 import git.artdeell.dnbootstrap.io.IOUtil;
 
-/** CARLBOOTSTRAP: single-screen launcher with Android SAF import for customized game files. */
+/** CARLBOOTSTRAP responsive mobile launcher with Android SAF import for customized game files. */
 public final class CarlMenuActivity extends Activity {
     private static final int REQUEST_FOLDER = 1131;
     private static final int REQUEST_FILES = 1132;
@@ -535,26 +535,6 @@ public final class CarlMenuActivity extends Activity {
                                 },"CarlDeleteInstance").start();
                             }).show();
                 }).setNegativeButton("Cancelar",null).show();
-    }
-
-    private TextView addText(LinearLayout col, String value, int sp, int color) {
-        TextView tv = new TextView(this);
-        tv.setText(value);
-        tv.setTextColor(color);
-        tv.setTextSize(sp);
-        tv.setPadding(0, dp(7), 0, dp(14));
-        col.addView(tv);
-        return tv;
-    }
-    private Button addButton(LinearLayout col, String label, Runnable fn) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setOnClickListener(v -> fn.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.bottomMargin = dp(7);
-        col.addView(b, lp);
-        return b;
     }
 
     private void chooseFolder() {
