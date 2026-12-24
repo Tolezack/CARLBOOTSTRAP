@@ -15,10 +15,11 @@ def main():
     instance_patch = read("patch_instance_install_fix.py")
     native_patch = read("patch_dotnet10_crash.py")
     settings_ui = read("CarlSettingsActivity.java")
+    skia_patch = read("patch_skiasharp119.py")
 
     assert 'Vintagestory.runtimeconfig.json' in support
     assert 'Microsoft.NETCore.App' in support
-    assert 'dotnet-runtime" : "dotnet-runtime" + major' in support
+    assert 'major == 8 ? "dotnet-runtime" : "dotnet-runtime" + major' in support
     assert 'libhostfxr.so' in support and 'libhostpolicy.so' in support
     assert 'libcoreclr.so' in support and 'isArm64' in support
 
@@ -27,18 +28,21 @@ def main():
     assert 'SHA-512' in installer
     assert 'downloadAndVerify(asset, archive)' in installer
     assert installer.index('downloadAndVerify(asset, archive)') < installer.index('extractRuntime(archive, staging)')
-    assert 'dotnet-runtime-" + requirement.channel()' in installer
+    assert '".carl-dotnet-" + requirement.channel()' in installer
     assert 'backup.renameTo(target)' in installer
     assert 'MAX_EXTRACTED_BYTES' in installer and 'MAX_ENTRIES' in installer
     assert 'entry.isSymbolicLink' not in installer
+    assert 'getContentLengthLong' not in installer
 
     assert 'CarlRuntimeInstaller.java' in settings
     assert 'versionName "2.0.0"' in settings
     assert 'CarlRuntimeInstaller.ensureRuntime' in settings
     assert 'CarlRuntimeInstaller.ensureRuntime' in instance_patch
     assert 'carl_runtime_major(dotnetRoot) < 10' in native_patch
-    assert 'CarlRuntimeSupport.requiredMajor(trueVsDir) >= 10' in settings_ui
+    assert native_patch.count('static int carl_runtime_major(') == 1
+    assert 'CarlRuntimeSupport.requiredMajor(trueVsDir) >= 10' in skia_patch
     assert 'Importar runtime .NET 10' not in settings_ui
+    assert 'releases.json' in installer and 'linux-bionic-arm64' in installer
 
     for name in (
         "patch_settings.py",
