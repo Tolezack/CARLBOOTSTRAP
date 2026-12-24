@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""Original CARLBOOTSTRAP settings and optional .NET10 Android ARM64 runtime path.
-Apply after prepare_upstream, patch_folder_menu, patch_performance.
-"""
+"""Install the version-aware CARLBOOTSTRAP settings and .NET runtime manager."""
 from pathlib import Path
 import argparse
 
@@ -23,7 +21,8 @@ def patch(root):
     for path in (menu, main, starter, manifest):
         if not path.is_file():
             raise RuntimeError('Required upstream file missing: '+str(path))
-    for name in ['CarlSettingsActivity.java', 'CarlRuntimeSupport.java']:
+    for name in ['CarlSettingsActivity.java', 'CarlRuntimeSupport.java',
+                 'CarlRuntimeInstaller.java']:
         src = Path(__file__).with_name(name)
         if not src.is_file():
             raise RuntimeError('Missing patch Java class: '+str(src))
@@ -38,7 +37,6 @@ def patch(root):
          '''        addButton(column, "RESOLUÇÃO INTERNA (FPS / GPU)", this::chooseRenderScale);''',
          '''        addButton(column, "CONFIGURAÇÕES: TELA / GRÁFICOS / .NET", () ->
                 startActivity(new Intent(this, CarlSettingsActivity.class)));''')
-    # Old explanatory text mentions same scale control. Replace so no duplicated UI.
     once(menu,
          '''        addText(column, "100% = imagem original. 85% / 75% = menos pixels na GPU, "
                 + "mas pode reduzir a nitidez e alterar o tamanho de alguns elementos. "
@@ -46,23 +44,11 @@ def patch(root):
                 13, Color.LTGRAY);''',
          '''        addText(column, "Configure resolução, tela, motor gráfico e compatibilidade .NET "
                 + "antes de iniciar o jogo.", 13, Color.LTGRAY);''')
+
     once(menu, '''    private void chooseFolder() {''',
          '''    private void carlLaunchGame() {
         if (busy) return;
-        int major = CarlRuntimeSupport.requiredMajor(CarlRuntimeSupport.gameDir(this));
-        if (major >= 10 && !CarlRuntimeSupport.hasRequiredLibraries(
-                CarlRuntimeSupport.runtime(this,10),10)) {
-            new AlertDialog.Builder(this).setTitle("Vintage Story 1.22.x / .NET 10")
-                    .setMessage("O jogo exige .NET 10. O CARLBOOTSTRAP ainda não possui um "
-                            + "runtime Android ARM64/Bionic validado. O pacote Linux ARM64 "
-                            + "normal não serve. Abra Configurações para verificar ou "
-                            + "importar um runtime Android compatível experimental.")
-                    .setNegativeButton("Cancelar", null)
-                    .setPositiveButton("Configurações", (dialog, which) ->
-                            startActivity(new Intent(this, CarlSettingsActivity.class)))
-                    .show();
-            return;
-        }
+        // AssetsCheckActivity extracts the selected game and prepares its matching .NET.
         startActivity(new Intent(this, AssetsCheckActivity.class));
     }
 
@@ -73,24 +59,31 @@ def patch(root):
         android.content.SharedPreferences carlPrefs = getSharedPreferences("carl_perf", MODE_PRIVATE);
         InsetUtils.setInsetsMode(this, carlPrefs.getBoolean("fullscreen", true),
                 carlPrefs.getBoolean("use_cutout", false));''')
+
     once(starter, '''        MainActivity.runDotnet(appDirs.runtime.getAbsolutePath(), trueVsDir.getAbsolutePath());''',
-         '''        // 1.21.x retains the existing patched Android .NET 8 runtime.
-        // 1.22.x requires an independently supplied Android/Bionic ARM64 .NET 10 port.
-        int major = CarlRuntimeSupport.requiredMajor(trueVsDir);
-        File selectedRuntime = major >= 10 ? new File(appDirs.base, "dotnet-runtime10") : appDirs.runtime;
-        if (major >= 10 && !CarlRuntimeSupport.hasRequiredLibraries(selectedRuntime, 10)) {
-            throw new IOException(".NET 10 Android ARM64 runtime missing or invalid. "
-                    + "The standard Microsoft Linux ARM64 runtime is not Android/Bionic.");
+         '''        // Select the runtime from the framework in the selected game's runtimeconfig.
+        CarlRuntimeSupport.Requirement requirement =
+                CarlRuntimeSupport.readRequirement(trueVsDir);
+        CarlRuntimeInstaller.ensureRuntime(appDirs.base, trueVsDir);
+        File selectedRuntime = CarlRuntimeSupport.runtime(appDirs.base, requirement.major);
+        String installedVersion = CarlRuntimeSupport.installedVersion(selectedRuntime, requirement);
+        if (installedVersion == null) {
+            throw new IOException("O runtime .NET " + requirement.channel()
+                    + " não passou na validação ARM64/Bionic.");
         }
+        android.util.Log.i("CARLBOOTSTRAP", "Selected .NET " + installedVersion
+                + " for game requirement " + requirement.version); 
         MainActivity.runDotnet(selectedRuntime.getAbsolutePath(), trueVsDir.getAbsolutePath());''')
+
     once(manifest, '''        <activity android:name=".ManageDataActivity" android:exported="true"/>''',
          '''        <activity android:name=".CarlSettingsActivity"
             android:label="CARLBOOTSTRAP Configurações"
             android:exported="false" />
         <activity android:name=".ManageDataActivity" android:exported="true"/>''')
-    print('CARLBOOTSTRAP settings installed, .NET 10 detection and conditional runtime selector enabled')
-    print('ANGLE/OpenGL = existing renderer. Vulkan and Zink remain explicitly unavailable.')
-    print('Important: this is NOT a verified .NET 10 port. Android ARM64/Bionic runtime required.')
+    print('CARLBOOTSTRAP: runtimeconfig-based .NET selection installed.')
+    print('Missing runtimes are downloaded from official Microsoft linux-bionic-arm64 releases.')
+    print('The existing .NET 8 package remains the offline fallback for the known 1.21.x path.')
+    print('ANGLE/OpenGL remains the available renderer; Vulkan and Zink are not enabled.')
 
 
 if __name__ == '__main__':
