@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Regression checks for the mobile launcher UI and preserved SAF features."""
+from pathlib import Path
+import ast
+
+ROOT = Path(__file__).resolve().parent
+
+def read(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+def main():
+    ui = read("CarlMenuActivity.java")
+    settings_patch = read("patch_settings.py")
+    folder_patch = read("patch_folder_menu.py")
+    instance_patch = read("patch_instance_install_fix.py")
+
+    assert "CARLBOOTSTRAP mobile launcher UI v2" in ui
+    assert "PAGE_HOME" in ui and "PAGE_INSTALLS" in ui
+    assert "PAGE_FILES" in ui and "PAGE_SETTINGS" in ui
+    assert "showPage(PAGE_HOME)" in ui
+    assert "buildHomePage()" in ui and "buildInstallPage()" in ui
+    assert "buildFilesPage()" in ui and "buildSettingsPage()" in ui
+
+    # The redesign must preserve every existing action and safety gate.
+    for symbol in (
+        "chooseInstance()", "newInstance()", "deleteInstance()",
+        "chooseFolder()", "chooseFileDestination()", "copyTree(",
+        "copyOne(", "markGameIfComplete()", "openInternalFolder(",
+        "cancelled", "MAX_TOTAL_BYTES", "MAX_FILES",
+        "CarlSettingsActivity.class", "AssetsCheckActivity.class",
+    ):
+        assert symbol in ui, f"Missing launcher action: {symbol}"
+
+    assert "CARLBOOTSTRAP mobile launcher UI v2" in settings_patch
+    assert "launchGame()" in settings_patch
+    assert "CarlMenuActivity.java" in folder_patch
+    # Instance-install patch still depends on the create-then-open anchor in the template.
+    assert 'CarlInstances.create(getFilesDir(),input.getText().toString());' in ui
+    assert 'startActivity(new Intent(this,AssetsCheckActivity.class));' in ui
+
+    for name in ("patch_settings.py", "patch_folder_menu.py",
+                 "patch_instance_install_fix.py"):
+        ast.parse(read(name), filename=name)
+
+    print("PASS: launcher navigation, installation/files/settings pages, "
+          "SAF import actions and patch compatibility")
+
+if __name__ == "__main__":
+    main()
