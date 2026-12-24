@@ -102,6 +102,59 @@ public final class CarlRuntimeInstaller {
         }
     }
 
+    /**
+     * Imports a user-provided Bionic ARM64 runtime for channels where Microsoft
+     * does not publish the linux-bionic-arm64 asset. The selected game's
+     * runtimeconfig is still authoritative; an unrelated major/minor is rejected.
+     */
+    public static synchronized String importLocalRuntime(File baseDir, File gameDir,
+                                                           InputStream packageStream)
+            throws IOException {
+        if (baseDir == null || gameDir == null || packageStream == null)
+            throw new IOException("Arquivo ou pasta da instalação não informado.");
+        if (!baseDir.isDirectory() && !baseDir.mkdirs())
+            throw new IOException("Não foi possível criar a pasta de dados.");
+
+        CarlRuntimeSupport.Requirement requirement =
+                CarlRuntimeSupport.readRequirement(gameDir);
+        File target = CarlRuntimeSupport.runtime(baseDir, requirement.major);
+        File staging = new File(baseDir, ".carl-local-dotnet-" + requirement.major + "-staging");
+        File backup = new File(baseDir, ".carl-local-dotnet-" + requirement.major + "-previous");
+        deleteTree(staging);
+        if (!staging.mkdirs()) throw new IOException("Não foi possível criar a pasta temporária do runtime.");
+
+        try (InputStream raw = packageStream) {
+            extractRuntime(raw, staging);
+            String imported = CarlRuntimeSupport.installedVersion(staging, requirement);
+            if (imported == null) {
+                throw new IOException("O pacote importado não corresponde ao .NET "
+                        + requirement.version + " ou não contém hostfxr, hostpolicy e CoreCLR "
+                        + "ARM64/Bionic na mesma versão. O runtime anterior foi preservado.");
+            }
+
+            deleteTree(backup);
+            boolean hadPrevious = target.exists();
+            if (hadPrevious && !target.renameTo(backup))
+                throw new IOException("Não foi possível preservar o runtime anterior.");
+            if (!staging.renameTo(target)) {
+                if (hadPrevious) backup.renameTo(target);
+                throw new IOException("Não foi possível ativar o runtime importado.");
+            }
+
+            String active = CarlRuntimeSupport.installedVersion(target, requirement);
+            if (active == null) {
+                deleteTree(target);
+                if (hadPrevious) backup.renameTo(target);
+                throw new IOException("O runtime importado falhou na validação final; "
+                        + "a versão anterior foi restaurada.");
+            }
+            deleteTree(backup);
+            return active;
+        } finally {
+            deleteTree(staging);
+        }
+    }
+
     private static RuntimeAsset findLatestAsset(CarlRuntimeSupport.Requirement requirement)
             throws IOException {
         String metadataUrl = RELEASES_BASE + requirement.channel() + "/releases.json";
@@ -220,13 +273,18 @@ public final class CarlRuntimeInstaller {
     }
 
     private static void extractRuntime(File archive, File destination) throws IOException {
+        try (InputStream raw = new FileInputStream(archive)) {
+            extractRuntime(raw, destination);
+        }
+    }
+
+    private static void extractRuntime(InputStream raw, File destination) throws IOException {
         long total = 0;
         int entries = 0;
         String root = destination.getCanonicalPath();
         String prefix = root + File.separator;
 
-        try (InputStream raw = new FileInputStream(archive);
-             TarArchiveInputStream tar = new TarArchiveInputStream(new GZIPInputStream(raw))) {
+        try (TarArchiveInputStream tar = new TarArchiveInputStream(new GZIPInputStream(raw))) {
             TarArchiveEntry entry;
             while ((entry = tar.getNextTarEntry()) != null) {
                 if (++entries > MAX_ENTRIES)
