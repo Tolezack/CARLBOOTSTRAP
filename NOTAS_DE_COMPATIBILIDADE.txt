@@ -8,8 +8,10 @@ Detecção:
 Runtimes:
 - .NET 8: mantém o runtime Bionic existente para Vintage Story 1.21.x; se
   estiver ausente/incompatível, consulta a Microsoft para o pacote Bionic.
-- .NET 10 e 11: download automático quando existe pacote oficial
-  linux-bionic-arm64, com SHA-512 e instalação temporária validada.
+- .NET 10 e 11: download automático via pacote oficial linux-bionic-arm64,
+  com SHA-512 e instalação temporária validada.
+- .NET 8: pacote Bionic existente preservado e atualizado automaticamente
+  quando necessário.
 - .NET 6, 7 e 9: os metadados oficiais consultados não oferecem
   linux-bionic-arm64. Se já houver runtime Bionic compatível, ele pode ser
   utilizado. Caso contrário, a tela aceita importar um pacote Bionic ARM64
