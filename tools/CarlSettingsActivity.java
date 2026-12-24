@@ -3,7 +3,9 @@ package git.artdeell.dnbootstrap;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.ProgressDialog;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.widget.Button;
@@ -12,13 +14,17 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 
 /** Settings for display, graphics and automatic game-framework runtime setup. */
 public final class CarlSettingsActivity extends Activity {
     private static final String PREF = "carl_perf";
     private TextView runtimeInfo;
     private Button runtimeButton;
+    private Button importButton;
     private boolean installingRuntime = false;
+    private boolean importingRuntime = false;
+    private static final int PICK_RUNTIME = 2103;
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + .5f);
@@ -100,9 +106,14 @@ public final class CarlSettingsActivity extends Activity {
         button(column, "Verificar instalação e runtime", this::updateRuntime);
         runtimeButton = button(column, "Baixar / preparar .NET compatível", this::prepareRuntime);
         text(column, "O launcher lê a versão exigida em Vintagestory.runtimeconfig.json e "
-                + "seleciona o runtime ARM64/Bionic da mesma linha major.minor. Quando necessário, "
-                + "baixa o pacote oficial da Microsoft e valida o SHA-512 antes de instalar. "
-                + "Linux ARM64 comum (glibc) não é usado.", 13, Color.LTGRAY);
+                + "seleciona o runtime ARM64/Bionic da mesma linha major.minor. Quando existe "
+                + "pacote oficial, baixa da Microsoft e valida SHA-512. Para linhas antigas sem "
+                + "pacote Bionic oficial, importe um runtime Android/Bionic compatível. "
+                + "Linux ARM64 comum (glibc) nunca é usado.", 13, Color.LTGRAY);
+        importButton = button(column, "Importar runtime Bionic local (.tar.gz)", this::pickRuntime);
+        text(column, "Importação local é um recurso avançado: escolha somente um pacote confiável "
+                + "compilado para Bionic/Android ARM64 e para a linha .NET mostrada acima. "
+                + "A versão é validada antes de substituir qualquer runtime.", 13, Color.LTGRAY);
 
         button(column, "Voltar", this::finish);
         updateRuntime();
@@ -156,11 +167,13 @@ public final class CarlSettingsActivity extends Activity {
                     + "\n" + (installed == null
                         ? "O runtime será baixado automaticamente ao iniciar o jogo."
                         : "Runtime compatível detectado."));
-            runtimeButton.setEnabled(!installingRuntime);
+            runtimeButton.setEnabled(!installingRuntime && !importingRuntime);
+            importButton.setEnabled(!installingRuntime && !importingRuntime);
         } catch (IOException e) {
             runtimeInfo.setText("Jogo instalado: versão .NET ainda não identificada.\n"
                     + e.getMessage() + "\nImporte primeiro uma instalação do Vintage Story.");
             runtimeButton.setEnabled(false);
+            importButton.setEnabled(false);
         }
     }
 
@@ -204,6 +217,71 @@ public final class CarlSettingsActivity extends Activity {
                         .setPositiveButton("OK", null).show();
             });
         }, "CarlRuntimeSettings").start();
+    }
+
+    private void pickRuntime() {
+        if (installingRuntime || importingRuntime) return;
+        final CarlRuntimeSupport.Requirement requirement;
+        try {
+            requirement = CarlRuntimeSupport.readRequirement(CarlRuntimeSupport.gameDir(this));
+        } catch (IOException e) {
+            new AlertDialog.Builder(this).setTitle("Versão do jogo não identificada")
+                    .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
+            return;
+        }
+
+        new AlertDialog.Builder(this).setTitle("Importar runtime Bionic local")
+                .setMessage("Selecione somente um .tar.gz de .NET " + requirement.channel()
+                        + " compilado para Android/Bionic ARM64. Não use Linux ARM64/glibc. "
+                        + "O pacote será validado contra a versão exigida pelo jogo antes da instalação.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Escolher arquivo", (dialog, which) -> {
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("*/*");
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivityForResult(intent, PICK_RUNTIME);
+                }).show();
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_RUNTIME || result != RESULT_OK || data == null) return;
+        Uri uri = data.getData();
+        if (uri == null || importingRuntime || installingRuntime) return;
+
+        final File gameDir = CarlRuntimeSupport.gameDir(this);
+        importingRuntime = true;
+        runtimeButton.setEnabled(false);
+        importButton.setEnabled(false);
+        ProgressDialog progress = ProgressDialog.show(this, "CARLBOOTSTRAP",
+                "Validando e importando runtime Bionic...", true, false);
+        new Thread(() -> {
+            String version = null;
+            String failure = null;
+            try {
+                InputStream stream = getContentResolver().openInputStream(uri);
+                version = CarlRuntimeInstaller.importLocalRuntime(getFilesDir(), gameDir, stream);
+            } catch (Exception e) {
+                failure = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                android.util.Log.e("CARLBOOTSTRAP", "Local Bionic runtime import failed", e);
+            }
+            final String importedVersion = version;
+            final String error = failure;
+            runOnUiThread(() -> {
+                progress.dismiss();
+                importingRuntime = false;
+                updateRuntime();
+                new AlertDialog.Builder(this).setTitle("CARLBOOTSTRAP")
+                        .setMessage(error == null
+                                ? "Runtime .NET " + importedVersion
+                                    + " importado e validado. A compatibilidade final do jogo "
+                                    + "ainda depende das bibliotecas nativas."
+                                : "Falha ao importar runtime: " + error)
+                        .setPositiveButton("OK", null).show();
+            });
+        }, "CarlLocalRuntimeImport").start();
     }
 
     private void toast(String message) {
