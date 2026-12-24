@@ -38,6 +38,10 @@ def main():
 
     assert 'CarlRuntimeInstaller.java' in settings
     assert 'versionName "2.0.0"' in settings
+    compatibility = read("../NOTAS_DE_COMPATIBILIDADE.txt")
+    readme = read("../README.md")
+    assert "Não há pacote Bionic" in readme or "não há pacote Bionic" in readme
+    assert "consulta a Microsoft para o pacote Bionic" not in compatibility
     assert 'CarlRuntimeInstaller.ensureRuntime' in settings
     assert 'CarlRuntimeInstaller.ensureRuntime' in instance_patch
     assert 'importLocalRuntime' in installer
