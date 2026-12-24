@@ -144,3 +144,46 @@ desativá-lo. O modo monitora RAM/FPS/temperatura e aprende a resolução do buf
 para a **próxima abertura do jogo**; o .NET 10 recebe ajuste moderado do GC.
 Não existe troca de renderizador durante o jogo, nem Vulkan/Zink, nem encerramento
 de processos do Android. Veja `NOTAS_DESEMPENHO_INTELIGENTE.txt`.
+
+
+---
+
+## CARLBOOTSTRAP 2.0.0 — runtime .NET automático (24/12/2026)
+
+Esta revisão substitui o antigo fluxo de importar manualmente um runtime .NET 10.
+Ao selecionar/instalar uma versão do Vintage Story, o launcher lê
+`Vintagestory.runtimeconfig.json`, identifica o framework `Microsoft.NETCore.App`
+e prepara a linha de runtime correspondente.
+
+- **.NET 8:** mantém a pasta/runtime já usado nas instalações 1.21.x. Se estiver
+  ausente ou não corresponder ao runtimeconfig, o gerenciador pode buscar o
+  pacote Bionic correto.
+- **.NET 9, 10, 11 e linhas posteriores suportadas pelo host:** cada major usa
+  uma pasta independente (`dotnet-runtime9`, `dotnet-runtime10`,
+  `dotnet-runtime11` etc.), sem substituir o runtime de outra instalação.
+  As versões mais antigas continuam no caminho de inicialização legado; .NET
+  10+ usa a API moderna do hostfxr.
+- O gerenciador consulta os metadados oficiais da Microsoft para o canal
+  `major.minor`, escolhe o pacote `linux-bionic-arm64`, baixa em arquivo
+  temporário e confere o SHA-512 publicado antes de extrair.
+- A extração rejeita caminhos fora da pasta temporária, links e tipos especiais,
+  limita tamanho/quantidade de arquivos e valida `hostfxr`, `hostpolicy` e
+  `coreclr` ARM64 antes de trocar a instalação. O runtime anterior é restaurado
+  se a validação falhar.
+- A tela de configurações permite verificar/preparar o runtime manualmente; o
+  mesmo processo acontece automaticamente antes de iniciar o jogo.
+- A compilação passa a usar `versionCode 2` / `versionName 2.0.0` e o workflow
+  também roda em Pull Requests para compilar o APK e validar as correções.
+
+**Compatibilidade não é a mesma coisa que inicialização garantida.** O RID
+`linux-bionic-arm64` é diferente de `linux-arm64` (glibc) e foi escolhido por
+ser o pacote Bionic apropriado para esse ambiente Android/Termux. Um ELF ARM64
+válido ainda não prova que todas as dependências nativas, GLFW, ANGLE, SkiaSharp
+ou o próprio Vintage Story funcionarão nessa versão de Android. A linha 1.21.x
+com .NET 8 é o caminho previamente testado; .NET 9/10/11 e versões recentes
+precisam de teste real no aparelho e com os arquivos do jogo correspondentes.
+
+Faça backup dos mundos/saves antes de atualizar. O APK Debug pode não manter a
+mesma assinatura entre builds do GitHub Actions; evite desinstalar o app sem
+exportar seus dados. O workflow não inclui arquivos comerciais do Vintage Story.
+
