@@ -38,6 +38,9 @@ def main():
     assert 'versionName "2.0.0"' in settings
     assert 'CarlRuntimeInstaller.ensureRuntime' in settings
     assert 'CarlRuntimeInstaller.ensureRuntime' in instance_patch
+    assert 'importLocalRuntime' in installer
+    assert 'importLocalRuntime' in settings_ui
+    assert 'java.io.File;' in instance_patch
     assert 'carl_runtime_major(dotnetRoot) < 10' in native_patch
     assert native_patch.count('static int carl_runtime_major(') == 1
     assert 'CarlRuntimeSupport.requiredMajor(trueVsDir) >= 10' in skia_patch
