@@ -26,8 +26,8 @@ def patch(root):
     if not gradle.is_file():
         raise RuntimeError('Required Gradle file missing: '+str(gradle))
     gradle_text = gradle.read_text(encoding='utf-8')
-    gradle_text, code_count = re.subn(r'versionCode\\s+\\d+', 'versionCode 2', gradle_text, count=1)
-    gradle_text, name_count = re.subn(r'versionName\\s+"[^"]+"', 'versionName "2.0.0"', gradle_text, count=1)
+    gradle_text, code_count = re.subn(r'versionCode\s+\d+', 'versionCode 2', gradle_text, count=1)
+    gradle_text, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "2.0.0"', gradle_text, count=1)
     if code_count != 1 or name_count != 1:
         raise RuntimeError('Could not update Android versionCode/versionName safely')
     gradle.write_text(gradle_text, encoding='utf-8')
