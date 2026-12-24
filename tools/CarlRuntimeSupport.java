@@ -104,9 +104,12 @@ public final class CarlRuntimeSupport {
             if (parsed[0] < 6 || parsed[0] > 99)
                 throw new IOException("Versão .NET fora da faixa suportada: " + version);
 
-            return new Requirement(frameworkName, version, parsed[0], parsed[1], parsed[2],
-                    options.optBoolean("applyPatches", true),
+            boolean applyPatches = framework.optBoolean("applyPatches",
+                    options.optBoolean("applyPatches", true));
+            String rollForward = framework.optString("rollForward",
                     options.optString("rollForward", "Minor"));
+            return new Requirement(frameworkName, version, parsed[0], parsed[1], parsed[2],
+                    applyPatches, rollForward);
         } catch (IOException e) {
             throw e;
         } catch (Exception e) {
