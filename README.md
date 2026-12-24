@@ -158,11 +158,14 @@ e prepara a linha de runtime correspondente.
 - **.NET 8:** mantém a pasta/runtime já usado nas instalações 1.21.x. Se estiver
   ausente ou não corresponder ao runtimeconfig, o gerenciador pode buscar o
   pacote Bionic correto.
-- **.NET 10, 11 e linhas posteriores com pacote Bionic oficial:** cada major usa
-  uma pasta independente (`dotnet-runtime10`, `dotnet-runtime11` etc.), sem
-  substituir o runtime de outra instalação. A Microsoft publica atualmente
-  assets Bionic para 8, 10 e 11; o gerenciador sempre consulta o manifesto para
-  não presumir disponibilidade em canais futuros.
+- **.NET 10:** a Microsoft ainda publica um runtime estável
+  `linux-bionic-arm64`; o gerenciador seleciona o patch Bionic mais recente
+  disponível no manifesto (atualmente 10.0.15), em uma pasta independente
+  `dotnet-runtime10`.
+- **.NET 8, 9 e 11, além de linhas anteriores:** mantém o runtime já instalado
+  quando ele passa na validação. Se não existir runtime Bionic estável oficial
+  no canal, é possível importar um pacote Bionic local. O launcher não usa
+  pacotes preview/RC nem substitui por Linux ARM64/glibc.
 - **.NET 6, 7 e 9:** a Microsoft atualmente não oferece o RID
   `linux-bionic-arm64` nesses canais. Se já houver um runtime Bionic local
   compatível, o launcher pode usá-lo; caso contrário, a tela permite importar
@@ -188,10 +191,10 @@ e prepara a linha de runtime correspondente.
 ser o pacote Bionic apropriado para esse ambiente Android/Termux. Um ELF ARM64
 válido ainda não prova que todas as dependências nativas, GLFW, ANGLE, SkiaSharp
 ou o próprio Vintage Story funcionarão nessa versão de Android. A linha 1.21.x
-com .NET 8 é o caminho previamente testado; .NET 10/11 e os runtimes locais
-importados precisam de teste real no aparelho e com os arquivos do jogo
-correspondentes. A disponibilidade de pacote Bionic é diferente por canal:
-.NET 9, 7 e 6 não têm esse asset nos metadados oficiais consultados.
+com o runtime .NET 8 já incluído é o caminho previamente testado; o download
+automático .NET 10 e os runtimes locais importados precisam de teste real no
+aparelho e com os arquivos do jogo correspondentes. Os metadados estáveis
+consultados não oferecem runtime Bionic para .NET 8/9/11 nem .NET 6/7.
 
 Faça backup dos mundos/saves antes de atualizar. O APK Debug pode não manter a
 mesma assinatura entre builds do GitHub Actions; evite desinstalar o app sem
