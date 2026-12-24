@@ -155,22 +155,18 @@ Ao selecionar/instalar uma versão do Vintage Story, o launcher lê
 `Vintagestory.runtimeconfig.json`, identifica o framework `Microsoft.NETCore.App`
 e prepara a linha de runtime correspondente.
 
-- **.NET 8:** mantém a pasta/runtime já usado nas instalações 1.21.x. Se estiver
-  ausente ou não corresponder ao runtimeconfig, o gerenciador pode buscar o
-  pacote Bionic correto.
+- **.NET 8:** preserva o runtime Android/Bionic já incluído e usado nas
+  instalações 1.21.x. Se estiver ausente ou incompatível, não há pacote Bionic
+  estável oficial no manifesto atual; use a importação local de um runtime
+  confiável da mesma linha .NET.
 - **.NET 10:** a Microsoft ainda publica um runtime estável
   `linux-bionic-arm64`; o gerenciador seleciona o patch Bionic mais recente
   disponível no manifesto (atualmente 10.0.15), em uma pasta independente
   `dotnet-runtime10`.
-- **.NET 8, 9 e 11, além de linhas anteriores:** mantém o runtime já instalado
-  quando ele passa na validação. Se não existir runtime Bionic estável oficial
-  no canal, é possível importar um pacote Bionic local. O launcher não usa
-  pacotes preview/RC nem substitui por Linux ARM64/glibc.
-- **.NET 6, 7 e 9:** a Microsoft atualmente não oferece o RID
-  `linux-bionic-arm64` nesses canais. Se já houver um runtime Bionic local
-  compatível, o launcher pode usá-lo; caso contrário, a tela permite importar
-  manualmente um pacote Bionic ARM64 da mesma linha .NET. Não é feito fallback
-  para Linux ARM64/glibc.
+- **.NET 6, 7, 8, 9 e 11:** mantém qualquer runtime Bionic local compatível.
+  Se estiver ausente, a tela permite importar um pacote Bionic ARM64 confiável
+  da mesma linha .NET. Os canais sem asset estável oficial não usam Linux
+  ARM64/glibc como substituto.
 - As versões .NET 6–9 usam o caminho legado do hostfxr; .NET 10+ usa a API
   moderna do hostfxr.
 - O gerenciador consulta os metadados oficiais da Microsoft para o canal
