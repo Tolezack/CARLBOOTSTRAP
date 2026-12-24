@@ -163,7 +163,7 @@ public final class CarlSettingsActivity extends Activity {
             runtimeInfo.setText("Jogo selecionado: .NET " + requirement.version
                     + "\nLinha exigida: .NET " + requirement.channel()
                     + "\nRuntime instalado: " + (installed == null ? "ausente / incompatível" : installed)
-                    + "\nOrigem do download: Microsoft linux-bionic-arm64"
+                    + "\nDownload: Microsoft Bionic quando disponível; importação local nos demais canais"
                     + "\n" + (installed == null
                         ? "O runtime será baixado automaticamente ao iniciar o jogo."
                         : "Runtime compatível detectado."));
@@ -191,6 +191,7 @@ public final class CarlSettingsActivity extends Activity {
 
         installingRuntime = true;
         runtimeButton.setEnabled(false);
+        importButton.setEnabled(false);
         ProgressDialog progress = ProgressDialog.show(this, "CARLBOOTSTRAP",
                 "Verificando / preparando .NET " + requirement.channel()
                         + " ARM64/Bionic...", true, false);
