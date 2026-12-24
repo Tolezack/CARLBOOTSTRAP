@@ -6,6 +6,7 @@ import ast
 
 from patch_performance import patch as patch_performance
 from patch_smart_performance import patch as patch_smart_performance
+from patch_resolution_custom import patch as patch_resolution_custom
 
 TOOLS = Path(__file__).resolve().parent
 
@@ -104,11 +105,35 @@ private void launchGame() {}
         assert "CarlSettingsActivity.class" in menu.read_text(encoding="utf-8")
 
 
+def test_resolution_patch_matches_settings_template() -> None:
+    with TemporaryDirectory() as temp:
+        root = Path(temp)
+        settings = root / "app/src/main/java/git/artdeell/dnbootstrap/CarlSettingsActivity.java"
+        settings.parent.mkdir(parents=True, exist_ok=True)
+        settings.write_text((TOOLS / "CarlSettingsActivity.java").read_text(encoding="utf-8"),
+                            encoding="utf-8")
+        main = root / "app/src/main/java/git/artdeell/dnbootstrap/MainActivity.java"
+        main.write_text("""
+        if (carlRenderScale < 0.99f) {
+            final float scale = Math.max(0.5f, Math.min(1.0f, carlRenderScale));
+        }
+                    int bufW = Math.max(320, Math.round(viewW * scale));
+                    int bufH = Math.max(180, Math.round(viewH * scale));
+""", encoding="utf-8")
+        patch_resolution_custom(root)
+        result = settings.read_text(encoding="utf-8")
+        assert "customResolution()" in result
+        assert "private Point physicalLandscapeSize()" in result
+        assert "putBoolean(\"use_custom\",true)" in result
+        assert "private void customResolution()" in result
+
+
 def main() -> None:
     for path in (TOOLS / "patch_performance.py", TOOLS / "patch_smart_performance.py"):
         ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     test_performance_patch_skips_legacy_menu()
     test_smart_performance_keeps_responsive_menu()
+    test_resolution_patch_matches_settings_template()
     print("PASS: responsive GUI v2 works with performance and smart-performance patches")
 
 
