@@ -1,10 +1,31 @@
-CARLBOOTSTRAP — Status de compatibilidade
+CARLBOOTSTRAP 2.0.0 — Status de compatibilidade
 
-Vintage Story 1.21.6 / .NET 8: caminho atual baseado em dnbootstrap, já testado pelo usuário.
-Vintage Story 1.22.7 / .NET 10: DETECÇÃO + CAMINHO EXPERIMENTAL de runtime ARM64; NÃO validado.
-OpenGL via ANGLE: backend existente.
-Vulkan/ANGLE: NÃO incluído.
-Mesa Zink/Vulkan: NÃO incluído.
+Detecção:
+- Lê Vintagestory.runtimeconfig.json e o framework Microsoft.NETCore.App.
+- Seleciona major.minor e respeita a versão/política de patch declarada.
+- Mantém runtimes lado a lado por major, sem substituir os demais.
 
-Um runtime .NET 10 Linux ARM64 não substitui o runtime Android ARM64/Bionic necessário.
-Não inclui jogo, .NET10 portado, shaders novos ou binários Zink/Vulkan.
+Runtimes:
+- Vintage Story 1.21.x / .NET 8: preserva o runtime Bionic existente quando
+  passa na validação; se necessário, pode baixar o pacote Bionic correto.
+- .NET 9 / 10 / 11: download automático do pacote oficial linux-bionic-arm64,
+  com SHA-512, extração temporária e restauração do runtime anterior em caso
+  de falha.
+- Outras linhas .NET: o host escolhe o caminho legado para .NET 6-9 e hostfxr
+  moderno para .NET 10+. O download só funciona quando os metadados oficiais
+  oferecem o RID linux-bionic-arm64 para o canal solicitado.
+- Não usa linux-arm64/glibc como substituto para Android/Bionic.
+
+Limitações:
+- O teste de ELF valida arquitetura e rejeita sinais comuns de glibc; não
+  comprova compatibilidade de todas as dependências nativas no aparelho.
+- A linha .NET 8 / Vintage Story 1.21.x é o caminho conhecido anteriormente.
+  Os novos canais e versões precisam de teste real de inicialização/renderização.
+- SkiaSharp, GLFW, ANGLE, mods e assets continuam podendo exigir correções por
+  versão do jogo.
+- OpenGL via ANGLE continua sendo o backend efetivamente integrado.
+  Vulkan/ANGLE e Mesa Zink/Vulkan não estão incluídos.
+
+O APK não inclui Vintage Story, mundos, saves nem runtimes adicionais. Faça
+backup dos dados antes de atualizar. Versão Android: versionCode 2,
+versionName 2.0.0.
