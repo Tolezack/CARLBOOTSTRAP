@@ -192,7 +192,7 @@ public final class CarlRuntimeInstaller {
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK)
                 throw new IOException("Falha ao baixar runtime .NET (HTTP "
                         + connection.getResponseCode() + ").");
-            long expectedSize = connection.getContentLengthLong();
+            int expectedSize = connection.getContentLength();
             if (expectedSize > MAX_DOWNLOAD_BYTES)
                 throw new IOException("O pacote .NET ultrapassa o limite de download permitido.");
 
