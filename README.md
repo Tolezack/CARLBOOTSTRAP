@@ -196,3 +196,17 @@ Faça backup dos mundos/saves antes de atualizar. O APK Debug pode não manter a
 mesma assinatura entre builds do GitHub Actions; evite desinstalar o app sem
 exportar seus dados. O workflow não inclui arquivos comerciais do Vintage Story.
 
+
+
+## Interface mobile inspirada no VS Launcher
+
+A nova tela inicial foi reorganizada para celular com quatro áreas: Início,
+Instalações, Arquivos e Ajustes. Ela usa cartões em verde escuro/translúcido,
+realces âmbar/verde e um rodapé fixo com a instância ativa e o botão Jogar,
+seguindo a referência visual da pasta `Reference/`.
+
+Os controles existentes foram preservados: selecionar/criar/apagar instâncias,
+importar `.tar.gz`, copiar pastas modificadas, importar DLLs/texturas, abrir
+arquivos do jogo e abrir Mods/Saves. O menu de Ajustes leva à configuração de
+tela/gráficos/.NET. A loja de mods e a navegação de versões do launcher desktop
+não foram simuladas, pois ainda não existem esses serviços no app Android.
