@@ -85,6 +85,10 @@ jobs:
         shell: bash
         run: python3 tools/test_runtime_manager.py
 
+      - name: "CARLBOOTSTRAP: verify mobile launcher GUI and preserved actions"
+        shell: bash
+        run: python3 tools/test_launcher_gui.py
+
       - name: "CARLBOOTSTRAP: modern .NET native hosting and legacy runtime compatibility"
         shell: bash
         run: python3 tools/patch_dotnet10_crash.py upstream
