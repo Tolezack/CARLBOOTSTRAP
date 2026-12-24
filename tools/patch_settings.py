@@ -39,31 +39,39 @@ def patch(root):
             raise RuntimeError('Missing patch Java class: '+str(src))
         (java/name).write_bytes(src.read_bytes())
 
-    once(menu,
-         '''        addButton(column, "JOGAR / INSTALAR .tar.gz", () -> {
-            if (!busy) startActivity(new Intent(this, AssetsCheckActivity.class));
-        });''',
-         '''        addButton(column, "JOGAR / INSTALAR .tar.gz", this::carlLaunchGame);''')
-    once(menu,
-         '''        addButton(column, "RESOLUÇÃO INTERNA (FPS / GPU)", this::chooseRenderScale);''',
-         '''        addButton(column, "CONFIGURAÇÕES: TELA / GRÁFICOS / .NET", () ->
-                startActivity(new Intent(this, CarlSettingsActivity.class)));''')
-    once(menu,
-         '''        addText(column, "100% = imagem original. 85% / 75% = menos pixels na GPU, "
-                + "mas pode reduzir a nitidez e alterar o tamanho de alguns elementos. "
-                + "Feche o jogo e abra novamente para aplicar. Se algo falhar, volte para 100%.",
-                13, Color.LTGRAY);''',
-         '''        addText(column, "Configure resolução, tela, motor gráfico e compatibilidade .NET "
-                + "antes de iniciar o jogo.", 13, Color.LTGRAY);''')
-
-    once(menu, '''    private void chooseFolder() {''',
-         '''    private void carlLaunchGame() {
-        if (busy) return;
-        // AssetsCheckActivity extracts the selected game and prepares its matching .NET.
-        startActivity(new Intent(this, AssetsCheckActivity.class));
-    }
-
-    private void chooseFolder() {''')
+    menu_source = menu.read_text(encoding="utf-8")
+    if "CARLBOOTSTRAP mobile launcher UI v2" in menu_source:
+        # The responsive launcher template already exposes Settings and Play.
+        # Keep its navigation intact; only register/install the underlying features.
+        if "CarlSettingsActivity.class" not in menu_source or "launchGame()" not in menu_source:
+            raise RuntimeError("CARLBOOTSTRAP UI v2 is missing its settings or launch entry point")
+    else:
+        once(menu,
+             '''        addButton(column, "JOGAR / INSTALAR .tar.gz", () -> {
+                if (!busy) startActivity(new Intent(this, AssetsCheckActivity.class));
+            });''',
+             '''        addButton(column, "JOGAR / INSTALAR .tar.gz", this::carlLaunchGame);''')
+        once(menu,
+             '''        addButton(column, "RESOLUÇÃO INTERNA (FPS / GPU)", this::chooseRenderScale);''',
+             '''        addButton(column, "CONFIGURAÇÕES: TELA / GRÁFICOS / .NET", () ->
+                    startActivity(new Intent(this, CarlSettingsActivity.class)));''')
+        once(menu,
+             '''        addText(column, "100% = imagem original. 85% / 75% = menos pixels na GPU, "
+                    + "mas pode reduzir a nitidez e alterar o tamanho de alguns elementos. "
+                    + "Feche o jogo e abra novamente para aplicar. Se algo falhar, volte para 100%.",
+                    13, Color.LTGRAY);''',
+             '''        addText(column, "Configure resolução, tela, motor gráfico e compatibilidade .NET "
+                    + "antes de iniciar o jogo.", 13, Color.LTGRAY);''')
+    
+        once(menu, '''    private void chooseFolder() {''',
+             '''    private void carlLaunchGame() {
+            if (busy) return;
+            // AssetsCheckActivity extracts the selected game and prepares its matching .NET.
+            startActivity(new Intent(this, AssetsCheckActivity.class));
+        }
+    
+        private void chooseFolder() {''')
+    
 
     once(main, '''        InsetUtils.setInsetsMode(this, true, false);''',
          '''        // CARLBOOTSTRAP: honor display choices without changing the game renderer.
