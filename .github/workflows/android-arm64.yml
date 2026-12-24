@@ -11,9 +11,26 @@ permissions:
 
 jobs:
   pilot-android:
-    runs-on: ubuntu-24.04
+    # PRs from forks stay on GitHub-hosted runners. Only branches from this
+    # repository are allowed to execute on the developer's CachyOS machine.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || fromJSON('["self-hosted", "linux", "x64", "cachyos", "carlbootstrap"]') }}
     timeout-minutes: 65
     steps:
+      - name: Identify CachyOS self-hosted runner
+        if: ${{ runner.environment == 'self-hosted' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "RUNNER_NAME=$RUNNER_NAME"
+          echo "RUNNER_OS=$RUNNER_OS"
+          echo "RUNNER_ARCH=$RUNNER_ARCH"
+          echo "RUNNER_TEMP=$RUNNER_TEMP"
+          uname -a
+          cat /etc/os-release
+          nproc
+          free -h
+          df -h "$RUNNER_TEMP"
+
       - name: Checkout patch-only CARLBOOTSTRAP builder
         uses: actions/checkout@v4
 
