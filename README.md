@@ -158,14 +158,20 @@ e prepara a linha de runtime correspondente.
 - **.NET 8:** mantém a pasta/runtime já usado nas instalações 1.21.x. Se estiver
   ausente ou não corresponder ao runtimeconfig, o gerenciador pode buscar o
   pacote Bionic correto.
-- **.NET 9, 10, 11 e linhas posteriores suportadas pelo host:** cada major usa
-  uma pasta independente (`dotnet-runtime9`, `dotnet-runtime10`,
-  `dotnet-runtime11` etc.), sem substituir o runtime de outra instalação.
-  As versões mais antigas continuam no caminho de inicialização legado; .NET
-  10+ usa a API moderna do hostfxr.
+- **.NET 10, 11 e linhas posteriores com pacote Bionic oficial:** cada major usa
+  uma pasta independente (`dotnet-runtime10`, `dotnet-runtime11` etc.), sem
+  substituir o runtime de outra instalação.
+- **.NET 6, 7 e 9:** a Microsoft atualmente não oferece o RID
+  `linux-bionic-arm64` nesses canais. Se já houver um runtime Bionic local
+  compatível, o launcher pode usá-lo; caso contrário, a tela permite importar
+  manualmente um pacote Bionic ARM64 da mesma linha .NET. Não é feito fallback
+  para Linux ARM64/glibc.
+- As versões .NET 6–9 usam o caminho legado do hostfxr; .NET 10+ usa a API
+  moderna do hostfxr.
 - O gerenciador consulta os metadados oficiais da Microsoft para o canal
-  `major.minor`, escolhe o pacote `linux-bionic-arm64`, baixa em arquivo
-  temporário e confere o SHA-512 publicado antes de extrair.
+  `major.minor`, escolhe o pacote `linux-bionic-arm64` quando publicado,
+  baixa em arquivo temporário e confere o SHA-512 antes de extrair. Para linhas
+  sem esse asset, há importação local com validação da versão e arquitetura.
 - A extração rejeita caminhos fora da pasta temporária, links e tipos especiais,
   limita tamanho/quantidade de arquivos e valida `hostfxr`, `hostpolicy` e
   `coreclr` ARM64 antes de trocar a instalação. O runtime anterior é restaurado
@@ -180,8 +186,10 @@ e prepara a linha de runtime correspondente.
 ser o pacote Bionic apropriado para esse ambiente Android/Termux. Um ELF ARM64
 válido ainda não prova que todas as dependências nativas, GLFW, ANGLE, SkiaSharp
 ou o próprio Vintage Story funcionarão nessa versão de Android. A linha 1.21.x
-com .NET 8 é o caminho previamente testado; .NET 9/10/11 e versões recentes
-precisam de teste real no aparelho e com os arquivos do jogo correspondentes.
+com .NET 8 é o caminho previamente testado; .NET 10/11 e os runtimes locais
+importados precisam de teste real no aparelho e com os arquivos do jogo
+correspondentes. A disponibilidade de pacote Bionic é diferente por canal:
+.NET 9, 7 e 6 não têm esse asset nos metadados oficiais consultados.
 
 Faça backup dos mundos/saves antes de atualizar. O APK Debug pode não manter a
 mesma assinatura entre builds do GitHub Actions; evite desinstalar o app sem
