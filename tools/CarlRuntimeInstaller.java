@@ -181,6 +181,9 @@ public final class CarlRuntimeInstaller {
                 version = release.optString("release-version",
                         item.optString("release-version", ""));
             }
+            // Stable games must never receive an old preview/RC runtime just because
+            // a prerelease channel happens to publish a Bionic asset.
+            if (version.contains("-") || version.contains("+")) continue;
             if (!sameChannel(version, requirement)) continue;
             if (!requirement.accepts(version)) continue;
 
