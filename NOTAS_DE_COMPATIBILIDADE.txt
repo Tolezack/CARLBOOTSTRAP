@@ -6,8 +6,6 @@ Detecção:
 - Mantém runtimes separados por major, sem sobrescrever outras linhas.
 
 Runtimes:
-- .NET 8: mantém o runtime Bionic existente para Vintage Story 1.21.x; se
-  estiver ausente/incompatível, consulta a Microsoft para o pacote Bionic.
 - .NET 10: download automático pelo pacote oficial estável linux-bionic-arm64
   mais recente disponível no manifesto (10.0.15 consultado), com SHA-512 e
   instalação temporária validada.
