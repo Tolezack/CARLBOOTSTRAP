@@ -2,6 +2,9 @@ name: Build CARLBOOTSTRAP ARM64 (dnbootstrap pilot)
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -50,7 +53,7 @@ jobs:
         shell: bash
         run: python3 tools/patch_performance.py upstream
 
-      - name: "CARLBOOTSTRAP: Game settings and optional .NET 10 runtime"
+      - name: "CARLBOOTSTRAP v2.0: version-aware settings and automatic .NET runtime"
         shell: bash
         run: python3 tools/patch_settings.py upstream
 
@@ -74,11 +77,15 @@ jobs:
         shell: bash
         run: python3 tools/patch_telemetry.py upstream
 
-      - name: "CARLBOOTSTRAP: fix instance import, unpack errors and .NET10 launch"
+      - name: "CARLBOOTSTRAP: fix instance import, unpack errors and automatic .NET download"
         shell: bash
         run: python3 tools/patch_instance_install_fix.py upstream
 
-      - name: "CARLBOOTSTRAP: fix .NET 10 native hosting crash path"
+      - name: "CARLBOOTSTRAP: automatic .NET runtime regression tests"
+        shell: bash
+        run: python3 tools/test_runtime_manager.py
+
+      - name: "CARLBOOTSTRAP: modern .NET native hosting and legacy runtime compatibility"
         shell: bash
         run: python3 tools/patch_dotnet10_crash.py upstream
 
@@ -145,7 +152,7 @@ jobs:
         run: |
           python3 tools/verify_apk.py upstream/app/build/outputs/apk/debug/app-debug.apk
           mkdir -p result
-          cp upstream/app/build/outputs/apk/debug/app-debug.apk result/CARLBOOTSTRAP-ARM64-piloto.apk
+          cp upstream/app/build/outputs/apk/debug/app-debug.apk result/CARLBOOTSTRAP-ARM64-v2.0.0.apk
           cp mods/CarlBoost.zip result/CarlBoost.zip
           cp UPSTREAM_COMMIT.txt result/
           cp DISCLAIMER.txt result/
