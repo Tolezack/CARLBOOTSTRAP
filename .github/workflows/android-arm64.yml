@@ -87,6 +87,10 @@ jobs:
         shell: bash
         run: python3 tools/patch_resolution_custom.py upstream
 
+      - name: "CARLBOOTSTRAP: test graphics installer against current settings template"
+        shell: bash
+        run: python3 tools/test_graphics_installer_patch.py
+
       - name: "CARLBOOTSTRAP: verified graphics backend update installer"
         shell: bash
         run: python3 tools/patch_graphics_installer.py upstream
