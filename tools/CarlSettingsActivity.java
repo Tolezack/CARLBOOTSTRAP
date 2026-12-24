@@ -34,22 +34,22 @@ public final class CarlSettingsActivity extends Activity {
         return getSharedPreferences(PREF, MODE_PRIVATE);
     }
 
-    private void text(LinearLayout column, String value, int size, int color) {
+    private void text(LinearLayout col, String value, int size, int color) {
         TextView view = new TextView(this);
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(color);
         view.setPadding(0, dp(7), 0, dp(12));
-        column.addView(view);
+        col.addView(view);
     }
 
-    private Button button(LinearLayout column, String label, Runnable click) {
+    private Button button(LinearLayout col, String label, Runnable click) {
         Button button = new Button(this);
         button.setAllCaps(false);
         button.setText(label);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.bottomMargin = dp(6);
-        column.addView(button, params);
+        col.addView(button, params);
         button.setOnClickListener(view -> click.run());
         return button;
     }
@@ -58,64 +58,64 @@ public final class CarlSettingsActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         ScrollView scroll = new ScrollView(this);
-        LinearLayout column = new LinearLayout(this);
-        column.setOrientation(LinearLayout.VERTICAL);
-        column.setBackgroundColor(Color.rgb(19, 26, 36));
-        column.setPadding(dp(16), dp(20), dp(16), dp(24));
-        scroll.addView(column);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setBackgroundColor(Color.rgb(19, 26, 36));
+        col.setPadding(dp(16), dp(20), dp(16), dp(24));
+        scroll.addView(col);
         setContentView(scroll);
 
-        text(column, "CARLBOOTSTRAP", 25, Color.WHITE);
-        text(column, "Configurações • as alterações gráficas valem na próxima inicialização",
+        text(col, "CARLBOOTSTRAP", 25, Color.WHITE);
+        text(col, "Configurações • as alterações gráficas valem na próxima inicialização",
                 14, Color.LTGRAY);
-        text(column, "Instância: " + CarlInstances.name(
+        text(col, "Instância: " + CarlInstances.name(
                 getFilesDir(), CarlInstances.active(getFilesDir())), 14, 0xff63dfbf);
 
-        text(column, "JANELA E TELA", 18, 0xff63dfbf);
-        button(column, "Tela cheia / barras do Android", () -> {
+        text(col, "JANELA E TELA", 18, 0xff63dfbf);
+        button(col, "Tela cheia / barras do Android", () -> {
             boolean next = !pref().getBoolean("fullscreen", true);
             pref().edit().putBoolean("fullscreen", next).apply();
             toast(next ? "Tela cheia ativada" : "Barras do Android visíveis");
         });
-        button(column, "Usar área do recorte da câmera (notch)", () -> {
+        button(col, "Usar área do recorte da câmera (notch)", () -> {
             boolean next = !pref().getBoolean("use_cutout", false);
             pref().edit().putBoolean("use_cutout", next).apply();
             toast(next ? "Recorte permitido" : "Recorte respeitado");
         });
 
-        text(column, "RESOLUÇÃO E DESEMPENHO", 18, 0xff63dfbf);
-        button(column, "Resolução interna (100% / 85% / 75%)", this::renderScale);
-        button(column, "Perfil: qualidade 100%", () -> applyScale(1.0f));
-        button(column, "Perfil: equilibrado 85%", () -> applyScale(.85f));
-        button(column, "Perfil: econômico 75%", () -> applyScale(.75f));
-        text(column, "A resolução reduz o tamanho do buffer SurfaceView. Não altera a qualidade "
+        text(col, "RESOLUÇÃO E DESEMPENHO", 18, 0xff63dfbf);
+        button(col, "Resolução interna (100% / 85% / 75%)", this::renderScale);
+        button(col, "Perfil: qualidade 100%", () -> applyScale(1.0f));
+        button(col, "Perfil: equilibrado 85%", () -> applyScale(.85f));
+        button(col, "Perfil: econômico 75%", () -> applyScale(.75f));
+        text(col, "A resolução reduz o tamanho do buffer SurfaceView. Não altera a qualidade "
                 + "dos shaders do jogo. Distância de renderização, sombras, nuvens e FPS devem "
                 + "ser ajustados no menu Graphics do Vintage Story.", 13, Color.LTGRAY);
 
-        text(column, "MOTOR GRÁFICO", 18, 0xff63dfbf);
-        button(column, "Selecionar motor gráfico", this::graphicsDialog);
-        text(column, "ATIVO: OpenGL via ANGLE. Vulkan nativo e Zink precisam de bibliotecas "
+        text(col, "MOTOR GRÁFICO", 18, 0xff63dfbf);
+        button(col, "Selecionar motor gráfico", this::graphicsDialog);
+        text(col, "ATIVO: OpenGL via ANGLE. Vulkan nativo e Zink precisam de bibliotecas "
                 + "e integração próprias; não estão disponíveis neste APK.", 13, Color.LTGRAY);
 
-        text(column, "VERSÃO DO JOGO / .NET", 18, 0xff63dfbf);
+        text(col, "VERSÃO DO JOGO / .NET", 18, 0xff63dfbf);
         runtimeInfo = new TextView(this);
         runtimeInfo.setTextSize(14);
         runtimeInfo.setTextColor(Color.WHITE);
         runtimeInfo.setPadding(0, dp(8), 0, dp(12));
-        column.addView(runtimeInfo);
-        button(column, "Verificar instalação e runtime", this::updateRuntime);
-        runtimeButton = button(column, "Baixar / preparar .NET compatível", this::prepareRuntime);
-        text(column, "O launcher lê a versão exigida em Vintagestory.runtimeconfig.json e "
+        col.addView(runtimeInfo);
+        button(col, "Verificar instalação e runtime", this::updateRuntime);
+        runtimeButton = button(col, "Baixar / preparar .NET compatível", this::prepareRuntime);
+        text(col, "O launcher lê a versão exigida em Vintagestory.runtimeconfig.json e "
                 + "seleciona o runtime ARM64/Bionic da mesma linha major.minor. Quando existe "
                 + "pacote oficial, baixa da Microsoft e valida SHA-512. Para linhas antigas sem "
                 + "pacote Bionic oficial, importe um runtime Android/Bionic compatível. "
                 + "Linux ARM64 comum (glibc) nunca é usado.", 13, Color.LTGRAY);
-        importButton = button(column, "Importar runtime Bionic local (.tar.gz)", this::pickRuntime);
-        text(column, "Importação local é um recurso avançado: escolha somente um pacote confiável "
+        importButton = button(col, "Importar runtime Bionic local (.tar.gz)", this::pickRuntime);
+        text(col, "Importação local é um recurso avançado: escolha somente um pacote confiável "
                 + "compilado para Bionic/Android ARM64 e para a linha .NET mostrada acima. "
                 + "A versão é validada antes de substituir qualquer runtime.", 13, Color.LTGRAY);
 
-        button(column, "Voltar", this::finish);
+        button(col, "Voltar", this::finish);
         updateRuntime();
     }
 
@@ -127,12 +127,11 @@ public final class CarlSettingsActivity extends Activity {
     private void renderScale() {
         final String[] names = {"100% (original)", "85% (equilibrado)", "75% (econômico)"};
         final float[] values = {1f, .85f, .75f};
-        float value = pref().getFloat("render_scale", 1f);
-        int selected = value < .8f ? 2 : value < .92f ? 1 : 0;
+        float v = pref().getFloat("render_scale", 1f);
+        int selected = v < .8f ? 2 : v < .92f ? 1 : 0;
         new AlertDialog.Builder(this).setTitle("Resolução interna")
                 .setSingleChoiceItems(names, selected, (dialog, which) -> {
-                    applyScale(values[which]);
-                    dialog.dismiss();
+                    applyScale(values[which]); dialog.dismiss();
                 }).setNegativeButton("Cancelar", null).show();
     }
 
