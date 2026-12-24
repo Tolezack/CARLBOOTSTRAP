@@ -64,7 +64,8 @@ def patch(root: Path):
     replace_one(check, '''import android.content.Intent;''',
         '''import android.content.Intent;
 import android.app.AlertDialog;
-import android.app.ProgressDialog;''')
+import android.app.ProgressDialog;
+import java.io.File;''')
     replace_one(check, '''    private static AssetsExtractor extractorTask;''',
         '''    private static AssetsExtractor extractorTask;
     private static String extractorInstanceId;
