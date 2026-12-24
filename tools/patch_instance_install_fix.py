@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Fix new-instance auto-unpacking, frozen extraction errors, and .NET10 launch guard.
-
-Apply after all preceding CARLBOOTSTRAP patches. Source edits are intentionally
-narrow and fail loudly when Temder/dnbootstrap changes upstream APIs.
-"""
+"""Fix instance extraction lifecycle and automatically prepare the matching .NET runtime."""
 from pathlib import Path
 import argparse
 
@@ -64,17 +60,22 @@ def patch(root: Path):
         '''        ProgressCallback callback = Utils.getWeakReference(this.callback);
         if (callback != null) callback.onProgressChanged();''')
 
-    # The old static extractorTask could connect a new instance to another
-    # instance's unfinished extraction. Block the switch rather than mixing paths.
+    # Avoid reconnecting an extraction from one instance to a different active instance.
     replace_one(check, '''import android.content.Intent;''',
         '''import android.content.Intent;
-import android.app.AlertDialog;''')
+import android.app.AlertDialog;
+import android.app.ProgressDialog;
+import java.io.IOException;''')
     replace_one(check, '''    private static AssetsExtractor extractorTask;''',
         '''    private static AssetsExtractor extractorTask;
     private static String extractorInstanceId;
-    private boolean leaving;''')
+    private boolean leaving;
+    private boolean preparingRuntime;
+    private ProgressDialog runtimeDialog;''')
     replace_one(check, '''        AppDirs appDirs = new AppDirs(getFilesDir());''',
-        '''        AppDirs appDirs = new AppDirs(getFilesDir());
+        '''        try { CarlInstances.migrate(getFilesDir()); }
+        catch (IOException e) { throw new IllegalStateException("Migration failed: " + e.getMessage(), e); }
+        AppDirs appDirs = new AppDirs(getFilesDir());
         String activeInstance = CarlInstances.active(getFilesDir());
         if (extractorTask != null && !activeInstance.equals(extractorInstanceId)) {
             if (!extractorTask.progressComplete() && extractorTask.getErrorMessage() == null) {
@@ -105,33 +106,81 @@ import android.app.AlertDialog;''')
         '''        extractorTask = new AssetsExtractor(getApplicationContext(), null, 0);
         extractorInstanceId = CarlInstances.active(getFilesDir());
         connectExtractionTask();''')
+
+    # Once the selected game's archive is ready, automatically download its required Bionic runtime.
     replace_one(check, '''    private void exit() {
-        Intent intent = new Intent(this, MainActivity.class);''',
-        '''    private void exit() {
-        if (leaving) return;
-        leaving = true;
-        int major = CarlRuntimeSupport.requiredMajor(CarlInstances.gameDir(this));
-        if (major >= 10 && !CarlRuntimeSupport.hasRequiredLibraries(
-                CarlRuntimeSupport.runtime(this, 10), 10)) {
-            if (extractorTask != null) extractorTask.setCallback(null);
+        Intent intent = new Intent(this, MainActivity.class);
+        startActivity(intent);
+        finish();
+        if(extractorTask != null) {
+            extractorTask.setCallback(null);
             extractorTask = null;
-            extractorInstanceId = null;
-            new AlertDialog.Builder(this).setTitle("Vintage Story 1.22.x precisa de .NET 10")
-                    .setMessage("Os arquivos do jogo foram importados. Porém este APK não "
-                            + "inclui um runtime .NET 10 Android ARM64/Bionic verificado. "
-                            + "Não é possível iniciar esta versão com o runtime .NET 8.")
-                    .setNegativeButton("Menu", (d, which) -> {
+        }
+    }''',
+        '''    private void exit() {
+        if (leaving || preparingRuntime) return;
+        final File gameDir = CarlInstances.gameDir(this);
+        final CarlRuntimeSupport.Requirement requirement;
+        try {
+            requirement = CarlRuntimeSupport.readRequirement(gameDir);
+        } catch (IOException e) {
+            new AlertDialog.Builder(this).setTitle("Não foi possível identificar o .NET")
+                    .setMessage(e.getMessage())
+                    .setPositiveButton("Voltar ao menu", (d, w) -> {
                         startActivity(new Intent(this, CarlMenuActivity.class));
                         finish();
-                    })
-                    .setPositiveButton("Configurações", (d, which) -> {
-                        startActivity(new Intent(this, CarlSettingsActivity.class));
-                        finish();
-                    })
-                    .setCancelable(false).show();
+                    }).show();
             return;
         }
-        Intent intent = new Intent(this, MainActivity.class);''')
+
+        preparingRuntime = true;
+        runtimeDialog = ProgressDialog.show(this, "CARLBOOTSTRAP",
+                "Verificando / baixando .NET " + requirement.channel()
+                        + " ARM64/Bionic...", true, false);
+        new Thread(() -> {
+            String installed = null;
+            String error = null;
+            try {
+                installed = CarlRuntimeInstaller.ensureRuntime(getFilesDir(), gameDir);
+            } catch (Exception e) {
+                error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                android.util.Log.e("CARLBOOTSTRAP", "Automatic .NET installation failed", e);
+            }
+            final String resultVersion = installed;
+            final String resultError = error;
+            runOnUiThread(() -> {
+                if (runtimeDialog != null) {
+                    runtimeDialog.dismiss();
+                    runtimeDialog = null;
+                }
+                preparingRuntime = false;
+                if (resultError == null) {
+                    launchGame();
+                } else {
+                    new AlertDialog.Builder(this).setTitle("Falha ao preparar .NET")
+                            .setMessage(resultError + "\n\nConfira a conexão com a internet e o espaço livre.")
+                            .setPositiveButton("Tentar novamente", (d, w) -> exit())
+                            .setNegativeButton("Voltar ao menu", (d, w) -> {
+                                startActivity(new Intent(this, CarlMenuActivity.class));
+                                finish();
+                            }).setCancelable(false).show();
+                }
+            });
+        }, "CarlRuntimeDownload").start();
+    }
+
+    private void launchGame() {
+        if (leaving) return;
+        leaving = true;
+        Intent intent = new Intent(this, MainActivity.class);
+        startActivity(intent);
+        finish();
+        if (extractorTask != null) {
+            extractorTask.setCallback(null);
+            extractorTask = null;
+        }
+        extractorInstanceId = null;
+    }''')
     replace_one(check, '''            if(extractorTask.progressComplete()) exit();''',
         '''            String error = extractorTask == null ? null : extractorTask.getErrorMessage();
             if (error != null) {
@@ -149,7 +198,8 @@ import android.app.AlertDialog;''')
                 return;
             }
             if (extractorTask != null && extractorTask.progressComplete()) exit();''')
-    print('CARLBOOTSTRAP: instance creation now stays on menu; extraction errors visible; .NET10 guard applied.')
+    print('CARLBOOTSTRAP: instance extraction errors are visible and .NET is prepared automatically.')
+    print('The previous runtime stays in place until the new download is verified and extracted.')
 
 
 if __name__ == '__main__':
