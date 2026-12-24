@@ -106,7 +106,7 @@ public final class CarlRuntimeSupport {
 
             return new Requirement(frameworkName, version, parsed[0], parsed[1], parsed[2],
                     options.optBoolean("applyPatches", true),
-                    options.optString("rollForward", "LatestPatch"));
+                    options.optString("rollForward", "Minor"));
         } catch (IOException e) {
             throw e;
         } catch (Exception e) {
