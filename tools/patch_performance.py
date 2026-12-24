@@ -55,18 +55,27 @@ def patch(root):
         }
         surfaceView.getHolder().addCallback(new NativeSurfaceListener());''')
 
-    patch_once(menu,
-        '''        addButton(column, "IMPORTAR PASTA MODIFICADA PARA vs/", this::chooseFolder);''',
-        '''        addButton(column, "RESOLUÇÃO INTERNA (FPS / GPU)", this::chooseRenderScale);
+    # The redesigned mobile launcher delegates performance controls to
+    # CarlSettingsActivity. Do not inject legacy controls into its navigation.
+    menu_source = menu.read_text(encoding='utf-8')
+    if "CARLBOOTSTRAP mobile launcher UI v2" in menu_source:
+        if "buildSettingsPage()" not in menu_source or "CarlSettingsActivity.class" not in menu_source:
+            raise RuntimeError("Responsive launcher lost its settings entry point")
+        print("CARLBOOTSTRAP v2 menu: performance options remain in CarlSettingsActivity")
+    else:
+        # Compatibility for the older single-column launcher template.
+        patch_once(menu,
+            '''        addButton(column, "IMPORTAR PASTA MODIFICADA PARA vs/", this::chooseFolder);''',
+            '''        addButton(column, "RESOLUÇÃO INTERNA (FPS / GPU)", this::chooseRenderScale);
         addText(column, "100% = imagem original. 85% / 75% = menos pixels na GPU, "
                 + "mas pode reduzir a nitidez e alterar o tamanho de alguns elementos. "
                 + "Feche o jogo e abra novamente para aplicar. Se algo falhar, volte para 100%.",
                 13, Color.LTGRAY);
         addButton(column, "IMPORTAR PASTA MODIFICADA PARA vs/", this::chooseFolder);''')
 
-    patch_once(menu,
-        '''    private void chooseFolder() {''',
-        '''    private void chooseRenderScale() {
+        patch_once(menu,
+            '''    private void chooseFolder() {''',
+            '''    private void chooseRenderScale() {
         if (busy) return;
         final String[] choices = {"100% (original / seguro)", "85% (equilibrado)", "75% (FPS / experimental)"};
         final float[] scales = {1.0f, 0.85f, 0.75f};
