@@ -86,7 +86,7 @@ private void launchGame() {}
         graphics = make_java(root, "CarlGraphicsPackages.java", """
     public static String requested(Activity a) {
         String id=a.getSharedPreferences("carl_graphics",0).getString("backend","angle_gl");
-        return bundled(a,id) ? id : "angle_gl";
+        return bundled(a,id)?id:"angle_gl";
     }
 """)
         (java / "CarlOptimization.java").write_text(
