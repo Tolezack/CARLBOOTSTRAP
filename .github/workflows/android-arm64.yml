@@ -187,8 +187,24 @@ jobs:
           cp UPSTREAM_COMMIT.txt result/
           cp DISCLAIMER.txt result/
 
-      - name: Make compiled APK available to download
+      - name: Preserve verified output on CachyOS runner
+        if: ${{ runner.environment == 'self-hosted' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$HOME/CARLBOOTSTRAP-builds"
+          dest="$root/run-${GITHUB_RUN_NUMBER}"
+          mkdir -p "$dest"
+          cp -a result/. "$dest/"
+          # Keep only the newest verified build to avoid filling the PC disk.
+          find "$root" -mindepth 1 -maxdepth 1 -type d -name 'run-*' ! -path "$dest" -exec rm -rf -- {} +
+          ln -sfn "run-${GITHUB_RUN_NUMBER}" "$root/latest"
+          echo "APK preserved at: $root/latest/CARLBOOTSTRAP-ARM64-v2.0.0.apk"
+          echo "Full output directory: $dest"
+
+      - name: Try GitHub artifact upload (local CachyOS copy is preserved)
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: CARLBOOTSTRAP-ARM64-APK
           path: result/
