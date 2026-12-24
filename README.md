@@ -210,3 +210,51 @@ importar `.tar.gz`, copiar pastas modificadas, importar DLLs/texturas, abrir
 arquivos do jogo e abrir Mods/Saves. O menu de Ajustes leva à configuração de
 tela/gráficos/.NET. A loja de mods e a navegação de versões do launcher desktop
 não foram simuladas, pois ainda não existem esses serviços no app Android.
+
+
+## Compilar no PC CachyOS com runner local
+
+O workflow ARM64 agora seleciona um runner com as etiquetas
+`self-hosted`, `linux`, `x64`, `cachyos` e `carlbootstrap`.
+Ele executa no mesmo computador CachyOS usado pelo SkyTears, sem consumir
+minutos de runner hospedado pelo GitHub.
+
+**Atenção:** o runner atualmente registrado no SkyTears pertence somente ao
+repositório SkyTears; o GitHub não compartilha runners de repositório entre
+projetos. Para manter os dois projetos funcionando, registre uma segunda
+instância no mesmo PC, em uma pasta e serviço separados. Não remova nem
+reconfigure `~/actions-runner`, que continua sendo do SkyTears.
+
+### Registrar a segunda instância
+
+1. No GitHub, abra `Tolezack/CARLBOOTSTRAP → Settings → Actions → Runners`.
+2. Clique em **New self-hosted runner**, selecione **Linux** e **x64**. O GitHub
+   exibirá os comandos e um token temporário de registro.
+3. Crie uma pasta separada (por exemplo, `~/actions-runner-carlbootstrap`),
+   baixe e extraia nela o pacote indicado pelo GitHub.
+4. No comando de configuração exibido pelo GitHub, use a URL do CARLBOOTSTRAP,
+   o token temporário, um nome como `CachyOS-CARLBOOTSTRAP` e as etiquetas
+   adicionais `cachyos,carlbootstrap`. Exemplo do formato do comando:
+
+   ```bash
+   ./config.sh --url https://github.com/Tolezack/CARLBOOTSTRAP --token TOKEN_TEMPORARIO --name CachyOS-CARLBOOTSTRAP --labels cachyos,carlbootstrap
+   ```
+
+   Substitua `TOKEN_TEMPORARIO` pelo token mostrado pelo GitHub. Não compartilhe
+   esse token nem o salve no repositório.
+5. Instale e inicie o serviço dessa nova pasta:
+
+   ```bash
+   sudo ./svc.sh install
+   sudo ./svc.sh start
+   sudo ./svc.sh status
+   ```
+
+Quando o runner aparecer como **Idle/Online** em Settings → Actions → Runners,
+o job da branch `update/automatic-dotnet-runtime` poderá ser executado no PC.
+A compilação instala/configura Java e Android SDK dentro do workflow; os arquivos
+de trabalho ficam separados dos arquivos do SkyTears.
+
+Por segurança, PRs vindos de forks continuam usando `ubuntu-24.04`; somente
+branches do próprio CARLBOOTSTRAP podem executar no runner local. Isso evita
+que código enviado por terceiros em um fork seja executado diretamente no PC.
