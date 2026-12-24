@@ -64,8 +64,7 @@ def patch(root: Path):
     replace_one(check, '''import android.content.Intent;''',
         '''import android.content.Intent;
 import android.app.AlertDialog;
-import android.app.ProgressDialog;
-import java.io.IOException;''')
+import android.app.ProgressDialog;''')
     replace_one(check, '''    private static AssetsExtractor extractorTask;''',
         '''    private static AssetsExtractor extractorTask;
     private static String extractorInstanceId;
@@ -146,7 +145,6 @@ import java.io.IOException;''')
                 error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 android.util.Log.e("CARLBOOTSTRAP", "Automatic .NET installation failed", e);
             }
-            final String resultVersion = installed;
             final String resultError = error;
             runOnUiThread(() -> {
                 if (runtimeDialog != null) {
@@ -158,7 +156,7 @@ import java.io.IOException;''')
                     launchGame();
                 } else {
                     new AlertDialog.Builder(this).setTitle("Falha ao preparar .NET")
-                            .setMessage(resultError + "\n\nConfira a conexão com a internet e o espaço livre.")
+                            .setMessage(resultError + "\\n\\nConfira a conexão com a internet e o espaço livre.")
                             .setPositiveButton("Tentar novamente", (d, w) -> exit())
                             .setNegativeButton("Voltar ao menu", (d, w) -> {
                                 startActivity(new Intent(this, CarlMenuActivity.class));
