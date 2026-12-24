@@ -15,6 +15,9 @@ def main():
     instance_patch = read("patch_instance_install_fix.py")
 
     assert "CARLBOOTSTRAP mobile launcher UI v2" in ui
+    # javac rejects duplicate helper signatures; keep exactly one styled implementation.
+    assert ui.count("private TextView addText(LinearLayout col, String value, int sp, int color)") == 1
+    assert ui.count("private Button addButton(LinearLayout col, String label, Runnable fn)") == 1
     assert "PAGE_HOME" in ui and "PAGE_INSTALLS" in ui
     assert "PAGE_FILES" in ui and "PAGE_SETTINGS" in ui
     assert "showPage(PAGE_HOME)" in ui
