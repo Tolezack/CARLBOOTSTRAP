@@ -160,7 +160,9 @@ e prepara a linha de runtime correspondente.
   pacote Bionic correto.
 - **.NET 10, 11 e linhas posteriores com pacote Bionic oficial:** cada major usa
   uma pasta independente (`dotnet-runtime10`, `dotnet-runtime11` etc.), sem
-  substituir o runtime de outra instalação.
+  substituir o runtime de outra instalação. A Microsoft publica atualmente
+  assets Bionic para 8, 10 e 11; o gerenciador sempre consulta o manifesto para
+  não presumir disponibilidade em canais futuros.
 - **.NET 6, 7 e 9:** a Microsoft atualmente não oferece o RID
   `linux-bionic-arm64` nesses canais. Se já houver um runtime Bionic local
   compatível, o launcher pode usá-lo; caso contrário, a tela permite importar
