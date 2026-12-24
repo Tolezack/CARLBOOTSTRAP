@@ -48,6 +48,7 @@ def main():
     assert 'CarlRuntimeSupport.requiredMajor(trueVsDir) >= 10' in skia_patch
     assert 'Importar runtime .NET 10' not in settings_ui
     assert 'releases.json' in installer and 'linux-bionic-arm64' in installer
+    assert 'version.contains("-") || version.contains("+")' in installer
 
     for name in (
         "patch_settings.py",
