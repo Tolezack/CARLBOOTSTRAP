@@ -41,9 +41,8 @@ def main():
         "seraphskinnableparts", "mergeSkinnableParts", "resolveSkinTemplate",
         "textureDimensions", "stepParentName", "addWornGear",
         "applyWornSkinTextures", "collectWornGearDisabledElements",
-        "CubeMeshUtil.CubeVertices", "cornerU", "cornerV", "pixelU", "pixelV",
-        'case "north":', 'case "east":', 'case "south":', 'case "west":',
-        "createPlayerShapeTransform", "playerYaw",
+        "VSMC_CUBE_VERTICES", "VSMC_CUBE_UV", "VSMC_TRIANGLES",
+        "official VSMC2 ShapeTesselator", "flipZ", "pixelU", "pixelV",
         "useSlotPrefix", "prefixTextureCode", "rootRequiresStepParent",
         "attachedShapeByVariantBySlotCode", "attachedTexturesByVariantBySlotCode",
         "findWildcardObject", "matchesWildcard", "texturePrefixCode",
@@ -52,7 +51,8 @@ def main():
         "prefixedPartTextures", "partTexturePaths", '"skinpart-"',
         "String textureVariant, String slotCode)",
         "createPlayerShapeTransform", "playerShapeTransform",
-        'Matrix.rotateM(playerYaw, 0, 90f, 0f, 1f, 0f)',
+        "VSMC_CUBE_VERTICES", "VSMC_CUBE_UV", "VSMC_TRIANGLES",
+        "official VSMC2 ShapeTesselator", "flipZ",
         "variant != null && !variant.isEmpty()",
         "addTexturePaths", "itemTextures", "attachedTextures",
         "copyResolvedTextureMembersWithPrefix", "String rawPath = texturePath(value)",
@@ -107,7 +107,10 @@ def main():
     assert "addShape(partShape, identity(), partTexturePaths, prefixedPartTextures," in model
     assert 'false, true, "skinpart-"' in model
     assert "createPlayerShapeTransform(shapeSpec)" in model
-    assert "Matrix.rotateM(playerYaw, 0, 90f, 0f, 1f, 0f)" in model
+    assert "Matrix.scaleM(flipZ, 0, 1f, 1f, -1f)" in model
+    assert "Matrix.rotateM(playerYaw" not in model
+    assert "int uvIndex = 2 * ((turns + index) % 4) + faceIndex * 8" in model
+    assert "VSMC_TRIANGLES" in model
     assert "copyResolvedTextureMembersWithPrefix(" in model
     assert "itemTextures, combinedTextures, prefix, shapeVariant, textureVariant, slotCode" in model
     assert "attachedTextures, combinedTextures, prefix, shapeVariant, textureVariant, slotCode" in model
