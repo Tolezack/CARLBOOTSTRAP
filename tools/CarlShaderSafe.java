@@ -65,50 +65,68 @@ public final class CarlShaderSafe {
         }
     }
 
-    /** Shows shader pass names and their GLSL linker/compiler messages, without editing game assets. */
+    /** Reads compiler diagnostics first, then linker summaries; never edits game assets. */
     public static String lastFailures(Context ctx) {
-        File logs=new File(CarlInstances.dataHome(ctx), ".config/VintagestoryData/Logs");
-        File file=new File(logs,"client-main.log");
-        if (!file.isFile()) file=new File(logs,"client-main.txt");
-        if (!file.isFile()) return "Sem log anterior para diagnosticar.";
+        File logs = new File(CarlInstances.dataHome(ctx), ".config/VintagestoryData/Logs");
+        File[] candidates = {
+                new File(logs, "client-debug.log"),
+                new File(logs, "client-main.log"),
+                new File(logs, "client-debug.txt"),
+                new File(logs, "client-main.txt")
+        };
+        java.util.LinkedHashSet<String> found = new java.util.LinkedHashSet<>();
+        boolean anyLog = false;
+        java.util.regex.Pattern errors = java.util.regex.Pattern.compile(
+                "(?i)(?:Link error in shader program for pass\\s+([a-z0-9_-]+)"
+                        + "|Shader compile error in(?:\\s+([a-z0-9_.-]+))?)");
+
         try {
-            long length=file.length();
-            int wanted=(int)Math.min(length, 1536 * 1024);
-            byte[] chunk=new byte[wanted];
-            try (java.io.RandomAccessFile raf=new java.io.RandomAccessFile(file,"r")) {
-                raf.seek(length - wanted);
-                raf.readFully(chunk);
-            }
-            String[] lines=new String(chunk,StandardCharsets.UTF_8).split("\\r?\\n");
-            java.util.regex.Pattern errors=java.util.regex.Pattern.compile(
-                    "(?i)(?:Link error in shader program for pass\\s+([a-z0-9_-]+)|Shader compile error in\\s+([a-z0-9_.-]+))");
-            java.util.LinkedHashSet<String> found=new java.util.LinkedHashSet<>();
-            for (int i=0;i<lines.length && found.size()<10;i++) {
-                java.util.regex.Matcher matcher=errors.matcher(lines[i]);
-                if (!matcher.find()) continue;
-                String pass=matcher.group(1)!=null?matcher.group(1):matcher.group(2);
-                StringBuilder detail=new StringBuilder("• ").append(pass).append(": ")
-                        .append(lines[i].trim());
-                for (int n=i+1;n<lines.length && n<=i+6;n++) {
-                    String continuation=lines[n].trim();
-                    if (continuation.isEmpty()
-                            || continuation.matches("^\\d{1,2}\\.\\d{1,2}\\.\\d{4}.*")
-                            || continuation.contains("[Error]")
-                            || continuation.contains("[Warning]")
-                            || continuation.contains("[Notification]")) break;
-                    if (detail.length()>1100) break;
-                    detail.append("\\n  ").append(continuation);
+            for (File file : candidates) {
+                if (!file.isFile() || file.length() <= 0) continue;
+                anyLog = true;
+                long length = file.length();
+                int wanted = (int) Math.min(length, 2L * 1024 * 1024);
+                byte[] chunk = new byte[wanted];
+                try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(file, "r")) {
+                    raf.seek(length - wanted);
+                    raf.readFully(chunk);
                 }
-                String block=detail.toString();
-                if (block.length()>1200) block=block.substring(0,1200);
-                found.add(block);
+
+                String[] lines = new String(chunk, StandardCharsets.UTF_8).split("\\r?\\n");
+                for (int i = 0; i < lines.length && found.size() < 12; i++) {
+                    java.util.regex.Matcher matcher = errors.matcher(lines[i]);
+                    if (!matcher.find()) continue;
+                    String pass = matcher.group(1);
+                    if (pass == null || pass.isEmpty()) pass = matcher.group(2);
+                    if (pass == null || pass.isEmpty()) pass = "compilador GLSL";
+
+                    StringBuilder detail = new StringBuilder("• ").append(pass)
+                            .append(" [").append(file.getName()).append("]: ")
+                            .append(lines[i].trim());
+                    for (int n = i + 1; n < lines.length && n <= i + 8; n++) {
+                        String continuation = lines[n].trim();
+                        if (continuation.isEmpty()
+                                || continuation.matches("^\\d{1,2}\\.\\d{1,2}\\.\\d{4}.*")
+                                || continuation.contains("[Notification]")
+                                || continuation.contains("[Debug]")
+                                || continuation.contains("[VerboseDebug]")) break;
+                        if (detail.length() > 1100) break;
+                        detail.append("\\n  ").append(continuation);
+                    }
+                    String block = detail.toString();
+                    if (block.length() > 1400) block = block.substring(0, 1400);
+                    found.add(block);
+                }
+                if (found.size() >= 12) break;
             }
+
+            if (!anyLog) return "Nenhum client-debug.log/client-main.log encontrado.";
             return found.isEmpty()
-                    ? "Nenhum erro de compilação/link GLSL encontrado no trecho recente do client-main.log."
-                    : "Falhas GLSL recentes (passe e mensagem original):\\n"
-                            + android.text.TextUtils.join("\\n",found);
-        } catch(Exception e) {
-            return "Não foi possível ler o log de shaders: "+e.getClass().getSimpleName();
+                    ? "Nenhum erro de compilação/link GLSL encontrado nos logs recentes."
+                    : "Falhas GLSL recentes (mensagens originais; client-debug.log tem prioridade):\\n"
+                            + android.text.TextUtils.join("\\n", found);
+        } catch (Exception e) {
+            return "Não foi possível ler os logs de shaders: " + e.getClass().getSimpleName();
         }
     }
 
