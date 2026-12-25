@@ -155,6 +155,12 @@ jobs:
         shell: bash
         run: python3 tools/patch_overlay_options.py upstream
 
+      - name: "CARLBOOTSTRAP: restore physical gamepad mapping and settings"
+        shell: bash
+        run: |
+          python3 tools/patch_physical_gamepad.py upstream
+          python3 tools/test_physical_gamepad.py
+
       - name: "CARLBOOTSTRAP: safe shader compatibility before .NET game startup"
         shell: bash
         run: |

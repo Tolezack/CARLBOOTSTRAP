@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Offline fixture for physical USB/Bluetooth gamepad integration."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import ast
+from patch_physical_gamepad import patch
+
+TOOLS = Path(__file__).resolve().parent
+
+
+def main() -> None:
+    source = (TOOLS / "patch_physical_gamepad.py").read_text(encoding="utf-8")
+    ast.parse(source, filename="patch_physical_gamepad.py")
+
+    with TemporaryDirectory() as temp:
+        root = Path(temp)
+        package = root / "app/src/main/java/git/artdeell/dnbootstrap"
+        package.mkdir(parents=True)
+        main_java = package / "MainActivity.java"
+        main_java.write_text("""
+public class MainActivity {
+    private TouchCharInput touchCharInput;
+    private ControlLayout controlLayout;
+    void start() {
+        controlLayout = findViewById(R.id.control_layout);
+        carlInstallOverlayToggle();
+        CarlTurbo.start(this);
+    }
+    public void kickstart() {}
+    protected void onDestroy() {
+        CarlOptimization.stopWatch();
+        CarlTurbo.stop();
+        CarlTelemetry.detach(this);
+    }
+}
+""", encoding="utf-8")
+
+        manifest = root / "app/src/main/AndroidManifest.xml"
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        manifest.write_text("""
+<application>
+        <activity android:name=".CarlSettingsActivity" android:exported="false" />
+</application>
+""", encoding="utf-8")
+
+        patch(root)
+        main = main_java.read_text(encoding="utf-8")
+        xml = manifest.read_text(encoding="utf-8")
+
+        assert (package / "CarlGamepad.java").is_file()
+        assert (package / "CarlControllerSettingsActivity.java").is_file()
+        assert "private CarlGamepad carlGamepad;" in main
+        assert "carlGamepad = new CarlGamepad(this);" in main
+        assert "dispatchKeyEvent" in main and "carlGamepad.key(event)" in main
+        assert "dispatchGenericMotionEvent" in main and "carlGamepad.motion(event)" in main
+        assert "carlGamepad.resume()" in main and "carlGamepad.pause()" in main
+        assert "carlInstallOverlayToggle();" in main
+        assert "CarlTurbo.start(this);" in main
+        assert 'android:name=".CarlControllerSettingsActivity"' in xml
+        assert 'android:screenOrientation="landscape"' in xml
+
+        try:
+            patch(root)
+            raise AssertionError("Repeated physical gamepad patch unexpectedly succeeded")
+        except RuntimeError:
+            pass
+
+    workflow = (TOOLS.parent / ".github/workflows/android-arm64.yml").read_text(encoding="utf-8")
+    assert workflow.index("tools/patch_keyboard_mouse_overlay.py upstream") < workflow.index(
+        "tools/patch_physical_gamepad.py upstream")
+    assert workflow.index("tools/patch_overlay_options.py upstream") < workflow.index(
+        "tools/patch_physical_gamepad.py upstream")
+    print("CARLBOOTSTRAP physical gamepad integration: PASS")
+
+
+if __name__ == "__main__":
+    main()
