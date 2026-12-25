@@ -767,12 +767,14 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             Matrix.multiplyMM(transform, 0, parentTransform, 0, local, 0);
 
             String elementName = element.optString("name", "");
+            // Keep the attachment transform even when this base element is hidden
+            // and replaced by a skinnable head/hair/beard shape.
+            if (recordAnchors && !elementName.isEmpty()) {
+                anchors.put(elementName.toLowerCase(Locale.ROOT), transform.clone());
+            }
             if (recordAnchors && !elementName.isEmpty()
                     && disabledElements.contains(elementName.toLowerCase(Locale.ROOT))) {
                 return;
-            }
-            if (recordAnchors && !elementName.isEmpty()) {
-                anchors.put(elementName.toLowerCase(Locale.ROOT), transform.clone());
             }
 
             JSONObject faces = element.optJSONObject("faces");
