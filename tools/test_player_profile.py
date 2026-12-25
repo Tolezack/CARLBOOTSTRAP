@@ -19,7 +19,9 @@ def main():
         "clientsettings.json", "stringSettings", "playername", "playeruid",
         "lastSkinSelection", ".vcdbs", "SQLiteDatabase.OPEN_READONLY",
         "playerdata", "skinConfig", "appliedParts", "parsePlayerSkinConfig",
-        "selected_world_file", "selectWorld", "WorldSave",
+        "selected_world_file", "selectedWorldPreferenceKey", "SELECTED_WORLD + \"_\"",
+        "selectWorld", "WorldSave", "readBinaryString", "valueLength |= (current & 0x7f)",
+        "world == null", "lastSkinSelection belongs to clientsettings",
     ):
         assert token in profile, f"Missing player/profile support: {token}"
 
@@ -48,7 +50,27 @@ def main():
     assert "CarlJson5.parseObject(output.toByteArray())" in profile
     assert "CarlJson5.parseArray(output.toByteArray())" in profile
 
-    print("PASS: per-world skinConfig lookup, JSON5 asset parsing, cached 3D buffers and original-asset Seraph preview")
+    # Profile worlds must keep their own selection and decode BinaryWriter strings
+    # with 7-bit byte lengths instead of assuming a one-byte character count.
+    assert "new StringRead" in profile
+    assert "selectedWorldPreferenceKey(context)" in profile
+    assert "lastSkinSelection belongs to clientsettings" in profile
+
+    # The model preview follows ShapeElement.GetLocalTransformMatrix(0) and
+    # ModelTransformNoDefaults, including model-unit conversion and axis scales.
+    for token in (
+        "rotationX", "rotationY", "rotationZ", "scaleX", "scaleY", "scaleZ",
+        "from[0] / 16f", "to[0] - from[0]", "vector3(data.opt(\"translation\")",
+        "data.opt(\"scaleXYZ\")", "portraitCenterY", "loadCachedScene",
+    ):
+        assert token in model, f"Vintage Story transform support missing: {token}"
+
+    assert "profileAvatarFrame" in menu
+    assert "new CarlPlayerModelView(this, profile, null, false, true)" in menu
+    assert "profileAvatarView.onResume()" in menu
+    assert "profileAvatar.setText" not in menu
+
+    print("PASS: per-world save selection, BinaryWriter skin decoding, Vintage Story element transforms and 3D profile thumbnail")
 
 
 if __name__ == "__main__":
