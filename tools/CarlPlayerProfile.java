@@ -87,7 +87,7 @@ public final class CarlPlayerProfile {
         File savesDir = new File(dataRoot, "Saves");
         List<WorldSave> worlds = listWorlds(savesDir);
         String selected = context.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE)
-                .getString(SELECTED_WORLD, "");
+                .getString(selectedWorldPreferenceKey(context), "");
         WorldSave world = findWorld(worlds, selected);
         if (world == null && !worlds.isEmpty()) {
             world = worlds.get(0);
@@ -108,7 +108,10 @@ public final class CarlPlayerProfile {
             if (!parts.isEmpty()) source = "skinConfig salvo neste mundo";
         }
 
-        if (parts.isEmpty()) {
+        // A global lastSkinSelection belongs to clientsettings, not to a save.
+        // Never reuse it when a world was explicitly selected: that made every
+        // world appear to have the same skin whenever its own playerdata failed.
+        if (parts.isEmpty() && world == null) {
             parts = parseSkinSelection(lastSelection);
             if (!parts.isEmpty()) source = "última seleção global (fallback)";
         }
@@ -117,10 +120,26 @@ public final class CarlPlayerProfile {
                 source, parts, worlds);
     }
 
+    private static String selectedWorldPreferenceKey(Context context) {
+        String instanceId = CarlInstances.active(context.getFilesDir());
+        return SELECTED_WORLD + "_" + instanceId;
+    }
+
     public static void selectWorld(Context context, String fileName) {
         if (fileName == null || fileName.trim().isEmpty()) return;
+        String normalized = fileName.trim();
+        if (!normalized.toLowerCase(Locale.ROOT).endsWith(".vcdbs")) return;
+        File savesDir = new File(new File(CarlInstances.dataHome(context),
+                ".config/VintagestoryData"), "Saves");
+        File selectedFile = new File(savesDir, normalized);
+        try {
+            String root = savesDir.getCanonicalPath() + File.separator;
+            if (!selectedFile.getCanonicalPath().startsWith(root) || !selectedFile.isFile()) return;
+        } catch (Exception e) {
+            return;
+        }
         context.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE).edit()
-                .putString(SELECTED_WORLD, fileName).apply();
+                .putString(selectedWorldPreferenceKey(context), normalized).apply();
     }
 
     private static WorldSave findWorld(List<WorldSave> worlds, String fileName) {
@@ -201,63 +220,77 @@ public final class CarlPlayerProfile {
     }
 
     /**
-     * The playerdata protobuf contains EntityPlayerSerialized. Its TreeAttribute
-     * payload includes skinConfig.appliedParts as BinaryWriter string attributes.
-     * We scan for that named map instead of depending on one protobuf field number,
-     * which has changed between Vintage Story save versions.
+     * ServerWorldPlayerData is protobuf-wrapped, but the serialized player
+     * TreeAttribute remains the normal Vintage Story BinaryWriter format.
+     * TreeAttribute strings use BinaryWriter's 7-bit encoded byte length;
+     * they are not prefixed by a single length byte.
      */
     static LinkedHashMap<String, String> parsePlayerSkinConfig(byte[] serialized) {
         LinkedHashMap<String, String> result = new LinkedHashMap<>();
         if (serialized == null || serialized.length == 0) return result;
-        int marker = indexOf(serialized, "appliedParts".getBytes(StandardCharsets.UTF_8));
-        if (marker < 0) marker = indexOf(serialized, "skinConfig".getBytes(StandardCharsets.UTF_8));
-        if (marker < 0) return result;
 
-        int pos = marker + (indexOfAt(serialized, "appliedParts", marker)
-                ? "appliedParts".length() : "skinConfig".length());
-        int parsedStrings = 0;
-        while (pos + 3 < serialized.length && parsedStrings < 96 && result.size() < 40) {
-            if ((serialized[pos] & 0xff) != 5) {
-                pos++;
-                continue;
-            }
-            int keyLength = serialized[pos + 1] & 0xff;
-            if (keyLength < 1 || keyLength > 80 || pos + 2 + keyLength + 2 > serialized.length) {
-                pos++;
-                continue;
-            }
-            String key = ascii(serialized, pos + 2, keyLength);
-            int valueType = pos + 2 + keyLength;
-            if ((serialized[valueType] & 0xff) != 5) {
-                pos++;
-                continue;
-            }
-            int valueLength = serialized[valueType + 1] & 0xff;
-            int valueStart = valueType + 2;
-            if (valueLength < 1 || valueLength > 100
-                    || valueStart + valueLength > serialized.length) {
-                pos++;
-                continue;
-            }
-            String value = ascii(serialized, valueStart, valueLength);
-            if (validSkinToken(key) && validSkinToken(value)) {
-                result.put(key, value);
-                parsedStrings += 2;
-                pos = valueStart + valueLength;
-            } else {
-                pos++;
+        byte[] marker = "appliedParts".getBytes(StandardCharsets.UTF_8);
+        int searchFrom = 0;
+        while (result.isEmpty()) {
+            int found = indexOf(serialized, marker, searchFrom);
+            if (found < 0) break;
+            int start = found + marker.length;
+            result = readTreeStringAttributes(serialized, start);
+            searchFrom = found + 1;
+        }
+        return result;
+    }
+
+    private static LinkedHashMap<String, String> readTreeStringAttributes(byte[] bytes, int start) {
+        LinkedHashMap<String, String> result = new LinkedHashMap<>();
+        int pos = start;
+        int entries = 0;
+        while (pos < bytes.length && entries++ < 128 && result.size() < 48) {
+            int type = bytes[pos++] & 0xff;
+            if (type == 0) break;
+
+            StringRead key = readBinaryString(bytes, pos, 96);
+            if (key == null) break;
+            pos = key.next;
+            if (type != 5) break; // appliedParts is a string-to-string TreeAttribute.
+
+            StringRead value = readBinaryString(bytes, pos, 128);
+            if (value == null) break;
+            pos = value.next;
+            if (validSkinToken(key.value) && validSkinToken(value.value)) {
+                result.put(key.value, value.value);
             }
         }
         return result;
     }
 
-    private static boolean indexOfAt(byte[] bytes, String value, int from) {
-        byte[] pattern = value.getBytes(StandardCharsets.UTF_8);
-        if (from < 0 || from + pattern.length > bytes.length) return false;
-        for (int i = 0; i < pattern.length; i++) {
-            if (bytes[from + i] != pattern[i]) return false;
+    private static final class StringRead {
+        final String value;
+        final int next;
+        StringRead(String value, int next) {
+            this.value = value;
+            this.next = next;
         }
-        return true;
+    }
+
+    /** Reads the UTF-8 string format emitted by System.IO.BinaryWriter.Write(string). */
+    private static StringRead readBinaryString(byte[] bytes, int start, int maxBytes) {
+        if (start < 0 || start >= bytes.length) return null;
+        int valueLength = 0;
+        int shift = 0;
+        int pos = start;
+        while (pos < bytes.length && shift < 35) {
+            int current = bytes[pos++] & 0xff;
+            valueLength |= (current & 0x7f) << shift;
+            if ((current & 0x80) == 0) {
+                if (valueLength < 1 || valueLength > maxBytes
+                        || pos + valueLength > bytes.length) return null;
+                return new StringRead(new String(bytes, pos, valueLength, StandardCharsets.UTF_8),
+                        pos + valueLength);
+            }
+            shift += 7;
+        }
+        return null;
     }
 
     private static int indexOf(byte[] bytes, byte[] pattern) {
@@ -269,10 +302,6 @@ public final class CarlPlayerProfile {
             return i;
         }
         return -1;
-    }
-
-    private static String ascii(byte[] bytes, int offset, int length) {
-        return new String(bytes, offset, length, StandardCharsets.UTF_8);
     }
 
     private static boolean validSkinToken(String value) {
