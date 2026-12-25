@@ -54,6 +54,8 @@ def main():
     # with 7-bit byte lengths instead of assuming a one-byte character count.
     assert "new StringRead" in profile
     assert "selectedWorldPreferenceKey(context)" in profile
+    assert 'putString(selectedWorldPreferenceKey(context), world.fileName)' in profile
+    assert 'database.rawQuery("SELECT data FROM playerdata LIMIT 1", null)' not in profile
     assert "lastSkinSelection belongs to clientsettings" in profile
 
     # The model preview follows ShapeElement.GetLocalTransformMatrix(0) and
