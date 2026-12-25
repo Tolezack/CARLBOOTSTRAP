@@ -880,32 +880,37 @@ public final class CarlPlayerModelView extends GLSurfaceView {
 
         private JSONObject resolveAttachedShape(JSONObject attachable, String variant, String slotCode) {
             if (attachable == null) return null;
-            JSONObject byVariantBySlot = attachable.optJSONObject("attachedShapeByVariantBySlotCode");
-            JSONObject slotVariants = findWildcardObject(byVariantBySlot, slotCode);
-            JSONObject selected = findWildcardObject(slotVariants, variant);
+            if (variant != null && !variant.isEmpty()) {
+                JSONObject byVariantBySlot = attachable.optJSONObject("attachedShapeByVariantBySlotCode");
+                JSONObject slotVariants = findWildcardObject(byVariantBySlot, slotCode);
+                JSONObject selected = findWildcardObject(slotVariants, variant);
+                if (selected != null) return selected;
+
+                selected = findWildcardObject(attachable.optJSONObject("attachedShapeByVariant"), variant);
+                if (selected != null) return selected;
+            }
+
+            JSONObject selected = findWildcardObject(
+                    attachable.optJSONObject("attachedShapeBySlotCode"), slotCode);
             if (selected != null) return selected;
 
-            selected = findWildcardObject(attachable.optJSONObject("attachedShapeByVariant"), variant);
-            if (selected != null) return selected;
-
-            selected = findWildcardObject(attachable.optJSONObject("attachedShapeBySlotCode"), slotCode);
-            if (selected != null) return selected;
-
-            JSONObject direct = attachable.optJSONObject("attachedShape");
-            return direct;
+            return attachable.optJSONObject("attachedShape");
         }
 
         private JSONObject resolveAttachedTextures(JSONObject attachable, String variant, String slotCode) {
             if (attachable == null) return null;
-            JSONObject byVariantBySlot = attachable.optJSONObject("attachedTexturesByVariantBySlotCode");
-            JSONObject slotVariants = findWildcardObject(byVariantBySlot, slotCode);
-            JSONObject selected = findWildcardObject(slotVariants, variant);
-            if (selected != null) return selected;
+            if (variant != null && !variant.isEmpty()) {
+                JSONObject byVariantBySlot = attachable.optJSONObject("attachedTexturesByVariantBySlotCode");
+                JSONObject slotVariants = findWildcardObject(byVariantBySlot, slotCode);
+                JSONObject selected = findWildcardObject(slotVariants, variant);
+                if (selected != null) return selected;
 
-            selected = findWildcardObject(attachable.optJSONObject("attachedTexturesByVariant"), variant);
-            if (selected != null) return selected;
+                selected = findWildcardObject(attachable.optJSONObject("attachedTexturesByVariant"), variant);
+                if (selected != null) return selected;
+            }
 
-            selected = findWildcardObject(attachable.optJSONObject("attachedTexturesBySlotCode"), slotCode);
+            JSONObject selected = findWildcardObject(
+                    attachable.optJSONObject("attachedTexturesBySlotCode"), slotCode);
             if (selected != null) return selected;
 
             return attachable.optJSONObject("attachedTextures");
