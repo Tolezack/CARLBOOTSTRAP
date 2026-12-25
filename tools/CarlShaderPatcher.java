@@ -335,10 +335,11 @@ public final class CarlShaderPatcher {
                                                          String path) throws IOException {
         String pattern = "(?s)#if\\s+SSAOLEVEL\\s*>\\s*0\\s*\\R"
                 + "\\s*" + qualifier + " vec4 fragPosition;\\s*\\R"
-                + "\\s*" + qualifier + " vec4 gnormal;\\s*\\R#endif";
-        String replacement = "// CARLBOOTSTRAP: unconditional SSAO varying interface\n"
-                + qualifier + " vec4 fragPosition;\n"
-                + qualifier + " vec4 gnormal;";
+                + "\\s*" + qualifier + " vec4 gnormal;\\s*\\R";
+        String replacement = "// CARLBOOTSTRAP: unconditional SSAO varying interface\\n"
+                + qualifier + " vec4 fragPosition;\\n"
+                + qualifier + " vec4 gnormal;\\n"
+                + "#if SSAOLEVEL > 0\\n";
         if (source.contains("// CARLBOOTSTRAP: unconditional SSAO varying interface")) return source;
         return replaceOne(source, pattern, replacement, path + " SSAO varyings");
     }
