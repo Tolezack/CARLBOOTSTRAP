@@ -28,6 +28,11 @@ def main() -> None:
     assert "https://www.vsversions.com/" in catalog
     assert "https://mods.vintagestory.at/list/mod" in catalog
     assert "DownloadListener" in catalog
+    assert "ProgressBar" in catalog
+    assert "postTransferProgress" in catalog
+    assert "Baixando mod:" in catalog
+    assert "Baixando versão:" in catalog
+    assert "finishTransfer" in catalog
     assert "downloads Linux são instalados diretamente na instância ativa" in catalog
     assert "downloadAndInstallVersion" in catalog
     assert "promptInstallVersion" in catalog

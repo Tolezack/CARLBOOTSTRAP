@@ -2,6 +2,7 @@ package git.artdeell.dnbootstrap;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.ProgressDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
@@ -42,6 +43,10 @@ import git.artdeell.dnbootstrap.io.IOUtil;
 public final class CarlMenuActivity extends Activity {
     private static final int REQUEST_FOLDER = 1131;
     private static final int REQUEST_FILES = 1132;
+    private static final int REQUEST_RUNTIME = 2103;
+    private TextView runtimeSettingsInfo;
+    private volatile boolean runtimePreparing;
+    private volatile boolean runtimeImporting;
     private static final String[] PROJECTION = {
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
@@ -51,6 +56,7 @@ public final class CarlMenuActivity extends Activity {
     private static final int MAX_FILES = 50000;
 
     private TextView status;
+    private LinearLayout operationStatusCard;
     private TextView instanceLabel;
     private Button cancelButton;
     private volatile boolean cancelled;
@@ -211,19 +217,20 @@ public final class CarlMenuActivity extends Activity {
         main.addView(pageScroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         // Persistent operation status, now a flat translucent strip.
-        LinearLayout statusCard = makeCard(main, BG_CARD_ALT);
-        statusCard.setOrientation(LinearLayout.HORIZONTAL);
-        statusCard.setGravity(Gravity.CENTER_VERTICAL);
-        statusCard.setPadding(dp(10), dp(5), dp(10), dp(5));
+        operationStatusCard = makeCard(main, BG_CARD_ALT);
+        operationStatusCard.setOrientation(LinearLayout.HORIZONTAL);
+        operationStatusCard.setGravity(Gravity.CENTER_VERTICAL);
+        operationStatusCard.setPadding(dp(10), dp(5), dp(10), dp(5));
         status = new TextView(this);
-        status.setText("Pronto. Escolha uma instalação ou importe seus arquivos.");
+        status.setText("");
         status.setTextColor(TEXT_MUTED);
         status.setTextSize(10);
         status.setMaxLines(2);
-        statusCard.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
-        cancelButton = addButton(statusCard, "CANCELAR", () -> cancelled = true);
+        operationStatusCard.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
+        cancelButton = addButton(operationStatusCard, "CANCELAR", () -> cancelled = true);
         cancelButton.setVisibility(View.GONE);
         cancelButton.setMinHeight(dp(34));
+        operationStatusCard.setVisibility(View.GONE);
 
         // Active installation and prominent amber launch action.
         LinearLayout footer = new LinearLayout(this);
@@ -426,18 +433,216 @@ public final class CarlMenuActivity extends Activity {
     }
 
     private void buildSettingsPage() {
-        LinearLayout settings = makeCard(contentColumn, BG_CARD);
-        addText(settings, "LAUNCHER", 10, ACCENT_GREEN);
-        addButton(settings, "TELA, GRÁFICOS E RUNTIME .NET", () ->
-                startActivity(new Intent(this, CarlSettingsActivity.class)));
-        addText(settings, "ENTRADA", 10, ACCENT_GREEN);
-        addText(settings, "Teclado e mouse USB/Bluetooth e os controles virtuais originais "
-                + "do dnbootstrap continuam disponíveis durante o jogo.", 12, TEXT_MUTED);
-        LinearLayout about = makeCard(contentColumn, BG_CARD_ALT);
-        addText(about, "COMPATIBILIDADE", 10, ACCENT_GREEN);
-        addText(about, "O launcher usa OpenGL via ANGLE. O runtime é escolhido pela versão "
-                + "declarada no runtimeconfig.json. Pacotes Linux ARM64/glibc não substituem "
-                + "um runtime Android/Bionic.", 12, TEXT_MUTED);
+        LinearLayout window = makeCard(contentColumn, BG_CARD);
+        addText(window, "JANELA E TELA", 10, ACCENT_GREEN);
+        boolean fullscreen = getSharedPreferences("carl_perf", MODE_PRIVATE).getBoolean("fullscreen", true);
+        boolean cutout = getSharedPreferences("carl_perf", MODE_PRIVATE).getBoolean("use_cutout", false);
+        addButton(window, "TELA CHEIA: " + (fullscreen ? "ATIVADA" : "DESATIVADA"), () -> {
+            boolean next = !getSharedPreferences("carl_perf", MODE_PRIVATE).getBoolean("fullscreen", true);
+            getSharedPreferences("carl_perf", MODE_PRIVATE).edit().putBoolean("fullscreen", next).apply();
+            showPage(PAGE_SETTINGS);
+        });
+        addButton(window, "USAR RECORTE DA CÂMERA: " + (cutout ? "SIM" : "NÃO"), () -> {
+            boolean next = !getSharedPreferences("carl_perf", MODE_PRIVATE).getBoolean("use_cutout", false);
+            getSharedPreferences("carl_perf", MODE_PRIVATE).edit().putBoolean("use_cutout", next).apply();
+            showPage(PAGE_SETTINGS);
+        });
+
+        LinearLayout performance = makeCard(contentColumn, BG_CARD);
+        addText(performance, "RESOLUÇÃO E DESEMPENHO", 10, ACCENT_GREEN);
+        float scale = getSharedPreferences("carl_perf", MODE_PRIVATE).getFloat("render_scale", 1.0f);
+        addText(performance, "Resolução interna manual: " + Math.round(scale * 100) + "%", 12, Color.WHITE);
+        addButton(performance, "ESCOLHER RESOLUÇÃO (100% / 85% / 75%)", this::showRenderScaleDialog);
+        addButton(performance, "PERFIL DE QUALIDADE — 100%", () -> applyRenderScale(1.0f));
+        addButton(performance, "PERFIL EQUILIBRADO — 85%", () -> applyRenderScale(.85f));
+        addButton(performance, "PERFIL ECONÔMICO — 75%", () -> applyRenderScale(.75f));
+        boolean smartEnabled = CarlOptimization.enabled(getFilesDir());
+        addButton(performance, "DESEMPENHO INTELIGENTE: " + (smartEnabled ? "ATIVADO" : "DESATIVADO"),
+                this::toggleSmartPerformance);
+        addText(performance, CarlOptimization.status(getFilesDir()), 11, TEXT_MUTED);
+        addText(performance, "Ajustes de resolução valem na próxima abertura. O modo inteligente monitora FPS, RAM e temperatura.", 11, TEXT_MUTED);
+
+        LinearLayout graphics = makeCard(contentColumn, BG_CARD);
+        addText(graphics, "MOTOR GRÁFICO", 10, ACCENT_GREEN);
+        addText(graphics, "ATIVO: OpenGL via ANGLE. Vulkan via ANGLE e Zink/Mesa não estão integrados neste APK.", 12, TEXT_MUTED);
+        addButton(graphics, "SOBRE OS MOTORES GRÁFICOS", this::showGraphicsInfo);
+
+        LinearLayout runtime = makeCard(contentColumn, BG_CARD);
+        addText(runtime, "VERSÃO DO JOGO / RUNTIME .NET", 10, ACCENT_GREEN);
+        runtimeSettingsInfo = addText(runtime, "Verificando a versão do jogo e o runtime .NET...", 11, Color.WHITE);
+        addButton(runtime, "VERIFICAR INSTALAÇÃO E RUNTIME", this::refreshRuntimeSettingsInfo);
+        Button prepare = addButton(runtime, "BAIXAR / PREPARAR .NET COMPATÍVEL", this::prepareRuntimeFromSettings);
+        Button importRuntime = addButton(runtime, "IMPORTAR RUNTIME BIONIC LOCAL (.tar.gz)", this::chooseLocalRuntimePackage);
+        boolean runtimeBusy = runtimePreparing || runtimeImporting;
+        prepare.setEnabled(!runtimeBusy);
+        importRuntime.setEnabled(!runtimeBusy);
+        addText(runtime, "O CARLBOOTSTRAP escolhe a linha .NET pelo runtimeconfig.json. Pacotes Linux ARM64/glibc não substituem Android/Bionic.", 11, TEXT_MUTED);
+
+        LinearLayout input = makeCard(contentColumn, BG_CARD);
+        addText(input, "TECLADO, MOUSE E CONTROLE", 10, ACCENT_GREEN);
+        addText(input, "Teclado e mouse USB/Bluetooth são encaminhados ao jogo. Os controles virtuais originais continuam disponíveis; o botão OCULTAR/MOSTRAR não desativa a camada de toque.", 12, Color.WHITE);
+        addButton(input, "CONFIGURAR CONTROLE FÍSICO (USB / BLUETOOTH)",
+                () -> startActivity(new Intent(this, CarlControllerSettingsActivity.class)));
+        addText(input, "Conecte um controle Xbox, PlayStation ou genérico por Bluetooth ou USB/OTG para mapear botões, gatilhos e analógicos.", 11, TEXT_MUTED);
+
+        LinearLayout overlay = makeCard(contentColumn, BG_CARD);
+        addText(overlay, "CONTROLES VIRTUAIS NA TELA", 10, ACCENT_GREEN);
+        android.content.SharedPreferences overlayPrefs = getSharedPreferences("carl_overlay", MODE_PRIVATE);
+        boolean toggleEnabled = overlayPrefs.getBoolean("toggle_enabled", true);
+        int toggleWidth = overlayPrefs.getInt("toggle_width_dp", 84);
+        int opacity = Math.round(overlayPrefs.getFloat("toggle_opacity", .90f) * 100);
+        addButton(overlay, "BOTÃO OCULTAR/MOSTRAR: " + (toggleEnabled ? "VISÍVEL" : "DESATIVADO"), () -> {
+            android.content.SharedPreferences p = getSharedPreferences("carl_overlay", MODE_PRIVATE);
+            boolean next = !p.getBoolean("toggle_enabled", true);
+            p.edit().putBoolean("toggle_enabled", next).putBoolean("buttons_hidden", false).apply();
+            showPage(PAGE_SETTINGS);
+        });
+        addButton(overlay, "TAMANHO DO BOTÃO: " + toggleWidth + "dp", () -> {
+            android.content.SharedPreferences p = getSharedPreferences("carl_overlay", MODE_PRIVATE);
+            int old = p.getInt("toggle_width_dp", 84);
+            int next = old < 64 ? 84 : old < 84 ? 112 : old < 112 ? 144 : 56;
+            p.edit().putInt("toggle_width_dp", next).apply();
+            showPage(PAGE_SETTINGS);
+        });
+        addButton(overlay, "TRANSPARÊNCIA DO BOTÃO: " + opacity + "%", () -> {
+            android.content.SharedPreferences p = getSharedPreferences("carl_overlay", MODE_PRIVATE);
+            float old = p.getFloat("toggle_opacity", .90f);
+            float next = old > .85f ? .70f : old > .60f ? .45f : 1f;
+            p.edit().putFloat("toggle_opacity", next).apply();
+            showPage(PAGE_SETTINGS);
+        });
+        addButton(overlay, "RESTAURAR POSIÇÃO DO BOTÃO", () -> {
+            getSharedPreferences("carl_overlay", MODE_PRIVATE).edit()
+                    .putFloat("toggle_x_frac", .98f).putFloat("toggle_y_frac", .02f).apply();
+            message("Posição restaurada. Reinicie o jogo para aplicar.");
+        });
+        addText(overlay, "Arraste o botão dentro do jogo para movê-lo. Desativá-lo também restaura os controles na tela.", 11, TEXT_MUTED);
+
+        LinearLayout turbo = makeCard(contentColumn, BG_CARD);
+        addText(turbo, "TURBO COM PROTEÇÃO TÉRMICA", 10, ACCENT_GREEN);
+        boolean turboEnabled = CarlTurbo.enabled(this);
+        addButton(turbo, "TURBO AGRESSIVO: " + (turboEnabled ? "ATIVADO" : "DESATIVADO"), () -> {
+            boolean next = !CarlTurbo.enabled(this);
+            CarlTurbo.setEnabled(this, next);
+            message(next ? "Turbo ligado. Reinicie o jogo para aplicar." : "Turbo desligado. Reinicie o jogo para aplicar.");
+            showPage(PAGE_SETTINGS);
+        });
+        addText(turbo, "É prioridade de CPU com monitoramento térmico/bateria. Não faz overclock e reduz o impulso quando o aparelho aquece.", 11, TEXT_MUTED);
+    }
+
+    private void applyRenderScale(float scale) {
+        getSharedPreferences("carl_perf", MODE_PRIVATE).edit().putFloat("render_scale", scale).apply();
+        message("Resolução " + Math.round(scale * 100) + "% — reinicie o jogo para aplicar.");
+        showPage(PAGE_SETTINGS);
+    }
+
+    private void showRenderScaleDialog() {
+        String[] labels = {"100% (original)", "85% (equilibrado)", "75% (econômico)"};
+        float current = getSharedPreferences("carl_perf", MODE_PRIVATE).getFloat("render_scale", 1.0f);
+        int selected = current < .80f ? 2 : current < .92f ? 1 : 0;
+        float[] values = {1.0f, .85f, .75f};
+        new AlertDialog.Builder(this).setTitle("Resolução interna")
+                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                    dialog.dismiss();
+                    applyRenderScale(values[which]);
+                }).setNegativeButton("Cancelar", null).show();
+    }
+
+    private void toggleSmartPerformance() {
+        boolean next = !CarlOptimization.enabled(getFilesDir());
+        try {
+            CarlOptimization.setEnabled(getFilesDir(), next);
+            message(next ? "Desempenho inteligente ativado." : "Desempenho inteligente desativado.");
+            showPage(PAGE_SETTINGS);
+        } catch (IOException e) { message("Não foi possível salvar a opção: " + e.getMessage()); }
+    }
+
+    private void showGraphicsInfo() {
+        new AlertDialog.Builder(this).setTitle("Motores gráficos")
+                .setMessage("OpenGL via ANGLE é o único backend integrado nesta compilação. Vulkan via ANGLE e Zink/Mesa exigem bibliotecas ARM64 e adaptação EGL/GLFW próprias; escolher um deles não faria o jogo trocar de motor.")
+                .setPositiveButton("OK", null).show();
+    }
+
+    private void refreshRuntimeSettingsInfo() {
+        if (runtimeSettingsInfo == null) return;
+        File gameDir = CarlInstances.gameDir(this);
+        try {
+            CarlRuntimeSupport.Requirement requirement = CarlRuntimeSupport.readRequirement(gameDir);
+            File runtime = CarlRuntimeSupport.runtime(getFilesDir(), requirement.major);
+            String installed = CarlRuntimeSupport.installedVersion(runtime, requirement);
+            runtimeSettingsInfo.setText("Instância: "
+                    + CarlInstances.name(getFilesDir(), CarlInstances.active(getFilesDir()))
+                    + "\nJogo exige .NET " + requirement.version
+                    + "\nLinha: .NET " + requirement.channel()
+                    + "\nRuntime instalado: " + (installed == null ? "ausente / incompatível" : installed)
+                    + "\nO launcher também verifica e prepara o runtime antes de abrir o jogo.");
+        } catch (IOException e) {
+            runtimeSettingsInfo.setText("Jogo/runtime não identificado.\n" + e.getMessage()
+                    + "\nImporte primeiro uma versão do Vintage Story na instância ativa.");
+        }
+    }
+
+    private void prepareRuntimeFromSettings() {
+        if (runtimePreparing || runtimeImporting) return;
+        final File gameDir = CarlInstances.gameDir(this);
+        final CarlRuntimeSupport.Requirement requirement;
+        try { requirement = CarlRuntimeSupport.readRequirement(gameDir); }
+        catch (IOException e) { message(e.getMessage()); return; }
+        runtimePreparing = true;
+        ProgressDialog dialog = ProgressDialog.show(this, "CARLBOOTSTRAP",
+                "Verificando / preparando .NET " + requirement.channel() + " ARM64/Bionic...", true, false);
+        new Thread(() -> {
+            String result = null, error = null;
+            try { result = CarlRuntimeInstaller.ensureRuntime(getFilesDir(), gameDir); }
+            catch (Exception e) { error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(); }
+            final String installed = result, failure = error;
+            runOnUiThread(() -> {
+                dialog.dismiss(); runtimePreparing = false; refreshRuntimeSettingsInfo();
+                new AlertDialog.Builder(this).setTitle("CARLBOOTSTRAP")
+                        .setMessage(failure == null ? "Runtime .NET " + installed + " validado e pronto."
+                                : "Não foi possível preparar o runtime: " + failure)
+                        .setPositiveButton("OK", null).show();
+            });
+        }, "CarlRuntimeSettings").start();
+    }
+
+    private void chooseLocalRuntimePackage() {
+        if (runtimePreparing || runtimeImporting) return;
+        try { CarlRuntimeSupport.readRequirement(CarlInstances.gameDir(this)); }
+        catch (IOException e) { message(e.getMessage()); return; }
+        new AlertDialog.Builder(this).setTitle("Importar runtime Bionic local")
+                .setMessage("Escolha somente um .tar.gz compilado para Android/Bionic ARM64 e para a linha .NET exigida pelo jogo. Não use Linux ARM64/glibc.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("ESCOLHER ARQUIVO", (dialog, which) -> {
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("*/*");
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivityForResult(intent, REQUEST_RUNTIME);
+                }).show();
+    }
+
+    private void importLocalRuntime(Uri uri) {
+        final File gameDir = CarlInstances.gameDir(this);
+        runtimeImporting = true;
+        ProgressDialog dialog = ProgressDialog.show(this, "CARLBOOTSTRAP",
+                "Validando e importando runtime Bionic...", true, false);
+        new Thread(() -> {
+            String version = null, failure = null;
+            try (InputStream stream = getContentResolver().openInputStream(uri)) {
+                version = CarlRuntimeInstaller.importLocalRuntime(getFilesDir(), gameDir, stream);
+            } catch (Exception e) {
+                failure = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            }
+            final String imported = version, error = failure;
+            runOnUiThread(() -> {
+                dialog.dismiss(); runtimeImporting = false; refreshRuntimeSettingsInfo();
+                new AlertDialog.Builder(this).setTitle("CARLBOOTSTRAP")
+                        .setMessage(error == null ? "Runtime .NET " + imported + " importado e validado."
+                                : "Falha ao importar runtime: " + error)
+                        .setPositiveButton("OK", null).show();
+            });
+        }, "CarlLocalRuntimeImport").start();
     }
 
     private String gameVersionSummary(File gameDir) {
@@ -558,6 +763,7 @@ public final class CarlMenuActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (instanceLabel != null) refreshInstanceLabel();
+        if (currentPage == PAGE_SETTINGS && runtimeSettingsInfo != null) refreshRuntimeSettingsInfo();
     }
     private void refreshInstanceLabel() {
         File base = getFilesDir();
@@ -582,7 +788,7 @@ public final class CarlMenuActivity extends Activity {
                     try {
                         CarlInstances.select(getFilesDir(),ids.get(n));
                         refreshInstanceLabel();
-                        status.setText("Instância selecionada: " + labels[n]);
+                        updateStatus("Instância selecionada: " + labels[n]);
                     } catch(IOException e) { message(e.getMessage()); }
                 }).setNegativeButton("Cancelar",null).show();
     }
@@ -668,6 +874,11 @@ public final class CarlMenuActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_RUNTIME) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null
+                    && !runtimePreparing && !runtimeImporting) importLocalRuntime(data.getData());
+            return;
+        }
         if (resultCode != RESULT_OK || data == null || busy) return;
         if (requestCode == REQUEST_FOLDER && data.getData() != null) {
             Uri root = data.getData();
@@ -830,7 +1041,12 @@ public final class CarlMenuActivity extends Activity {
         }, "CarlImport").start();
     }
 
-    private void updateStatus(String line) { runOnUiThread(() -> status.setText(line)); }
+    private void updateStatus(String line) {
+        runOnUiThread(() -> {
+            if (operationStatusCard != null) operationStatusCard.setVisibility(View.VISIBLE);
+            if (status != null) status.setText(line == null ? "" : line);
+        });
+    }
     private void message(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
     private String queryColumn(Uri uri, String column) throws IOException {

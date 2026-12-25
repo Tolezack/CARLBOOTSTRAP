@@ -25,6 +25,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -68,6 +69,7 @@ public final class CarlCatalogActivity extends Activity {
     private FrameLayout contentHost;
     private WebView browser;
     private TextView status;
+    private ProgressBar downloadProgress;
     private Button browseTab;
     private Button installedTabButton;
     private volatile boolean downloading;
@@ -153,6 +155,16 @@ public final class CarlCatalogActivity extends Activity {
         status = text(shell, "Conectando ao catálogo...", 10, 0xffd1d8c6);
         status.setMaxLines(2);
         status.setPadding(dp(8), dp(5), dp(8), dp(2));
+        downloadProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        downloadProgress.setMax(1000);
+        downloadProgress.setProgress(0);
+        downloadProgress.setIndeterminate(false);
+        downloadProgress.setVisibility(View.GONE);
+        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(-1, dp(5));
+        progressParams.leftMargin = dp(8);
+        progressParams.rightMargin = dp(8);
+        progressParams.bottomMargin = dp(2);
+        shell.addView(downloadProgress, progressParams);
 
         if (mode == MODE_VERSIONS) showVersionsBrowser();
         else showModsTab(installedTab);
@@ -348,7 +360,7 @@ public final class CarlCatalogActivity extends Activity {
             return;
         }
         downloading = true;
-        setStatus("Preparando instalação de " + fileName + "...");
+        postTransferProgress("Preparando download de " + fileName + "...", 0L, -1L);
         new Thread(() -> {
             File workDir = new File(versionRoot, ".carl-version-" + System.currentTimeMillis());
             String error = null;
@@ -370,7 +382,7 @@ public final class CarlCatalogActivity extends Activity {
                 File extracted = new File(workDir, "extracted");
                 if (!extracted.mkdir())
                     throw new IOException("Não foi possível preparar a extração.");
-                postStatus("Extraindo e verificando " + fileName + "...");
+                postStatus("Download concluído. Extraindo e verificando " + fileName + "...");
 
                 extractVersionArchive(archive, extracted);
                 File payload = findGamePayload(extracted);
@@ -390,12 +402,12 @@ public final class CarlCatalogActivity extends Activity {
             final String result = error;
             runOnUiThread(() -> {
                 if (result == null) {
-                    setStatus("Vintage Story instalado em " + instanceName
+                    finishTransfer("Vintage Story instalado em " + instanceName
                             + ". O runtime .NET será preparado automaticamente ao iniciar.");
                     Toast.makeText(this, "Versão instalada na instância " + instanceName,
                             Toast.LENGTH_LONG).show();
                 } else {
-                    setStatus("Falha ao instalar " + fileName + ": " + result);
+                    finishTransfer("Falha ao instalar " + fileName + ": " + result);
                     new AlertDialog.Builder(this).setTitle("Falha ao instalar versão")
                             .setMessage(result).setPositiveButton("OK", null).show();
                 }
@@ -404,7 +416,33 @@ public final class CarlCatalogActivity extends Activity {
     }
 
     private void postStatus(String message) {
-        runOnUiThread(() -> setStatus(message));
+        postTransferProgress(message, -1L, -1L);
+    }
+
+    private void postTransferProgress(String message, long current, long total) {
+        int progress = total > 0 ? (int)Math.max(0, Math.min(1000, current * 1000L / total)) : -1;
+        runOnUiThread(() -> {
+            setStatus(message);
+            if (downloadProgress != null) {
+                downloadProgress.setVisibility(View.VISIBLE);
+                if (progress < 0) downloadProgress.setIndeterminate(true);
+                else {
+                    downloadProgress.setIndeterminate(false);
+                    downloadProgress.setProgress(progress);
+                }
+            }
+        });
+    }
+
+    private void finishTransfer(String message) {
+        runOnUiThread(() -> {
+            if (downloadProgress != null) {
+                downloadProgress.setIndeterminate(false);
+                downloadProgress.setProgress(0);
+                downloadProgress.setVisibility(View.GONE);
+            }
+            setStatus(message);
+        });
     }
 
     private void downloadVersionArchive(String rawUrl, String userAgent, String cookie,
@@ -465,11 +503,11 @@ public final class CarlCatalogActivity extends Activity {
                     if (now - lastUpdate >= 900) {
                         final long currentBytes = total;
                         final long expectedBytes = expected;
-                        postStatus(expectedBytes > 0
-                                ? "Baixando " + destination.getName() + " • "
-                                    + readableSize(currentBytes) + " / " + readableSize(expectedBytes)
-                                : "Baixando " + destination.getName() + " • "
-                                    + readableSize(currentBytes));
+                        postTransferProgress(expectedBytes > 0
+                                ? "Baixando versão: " + readableSize(currentBytes) + " / "
+                                    + readableSize(expectedBytes)
+                                : "Baixando versão: " + readableSize(currentBytes),
+                                currentBytes, expectedBytes);
                         lastUpdate = now;
                     }
                 }
@@ -679,7 +717,7 @@ public final class CarlCatalogActivity extends Activity {
             return;
         }
         downloading = true;
-        setStatus("Baixando e verificando " + fileName + "...");
+        postTransferProgress("Preparando download do mod " + fileName + "...", 0L, -1L);
         new Thread(() -> {
             File temp = null;
             String error = null;
@@ -689,6 +727,7 @@ public final class CarlCatalogActivity extends Activity {
                     throw new IOException("Não foi possível criar a pasta Mods.");
                 temp = File.createTempFile(".carl-mod-", ".part", folder);
                 downloadOfficialZip(rawUrl, temp);
+                postTransferProgress("Download concluído. Verificando modinfo.json...", 1L, 1L);
                 if (!containsModInfo(temp))
                     throw new IOException("O ZIP não contém modinfo.json; não foi instalado.");
                 File destination = new File(folder, fileName);
@@ -706,11 +745,11 @@ public final class CarlCatalogActivity extends Activity {
             final String result = error;
             runOnUiThread(() -> {
                 if (result == null) {
-                    setStatus("Mod instalado: " + fileName);
+                    finishTransfer("Mod instalado: " + fileName);
                     Toast.makeText(this, "Mod instalado: " + fileName, Toast.LENGTH_LONG).show();
                     if (installedTab) showModsTab(true);
                 } else {
-                    setStatus("Falha ao instalar " + fileName + ": " + result);
+                    finishTransfer("Falha ao instalar " + fileName + ": " + result);
                     new AlertDialog.Builder(this).setTitle("Falha ao instalar")
                             .setMessage(result).setPositiveButton("OK", null).show();
                 }
@@ -750,11 +789,19 @@ public final class CarlCatalogActivity extends Activity {
                  FileOutputStream out = new FileOutputStream(destination)) {
                 byte[] buffer = new byte[64 * 1024];
                 long total = 0;
+                long lastUiUpdate = 0L;
                 int read;
                 while ((read = in.read(buffer)) != -1) {
                     total += read;
                     if (total > MAX_MOD_BYTES) throw new IOException("Download ultrapassou 512 MiB.");
                     out.write(buffer, 0, read);
+                    long now = System.currentTimeMillis();
+                    if (now - lastUiUpdate >= 350L) {
+                        postTransferProgress(expected > 0
+                                ? "Baixando mod: " + readableSize(total) + " / " + readableSize(expected)
+                                : "Baixando mod: " + readableSize(total), total, expected);
+                        lastUiUpdate = now;
+                    }
                 }
                 out.getFD().sync();
                 if (total < 4) throw new IOException("Arquivo baixado vazio ou inválido.");

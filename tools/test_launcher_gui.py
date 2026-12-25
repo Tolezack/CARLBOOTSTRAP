@@ -28,6 +28,13 @@ def main():
     assert "showPage(PAGE_HOME)" in ui
     assert "buildHomePage()" in ui and "buildInstallPage()" in ui
     assert "buildFilesPage()" in ui and "buildSettingsPage()" in ui
+    assert 'status.setText("Pronto. Escolha uma instalação ou importe seus arquivos.");' not in ui
+    assert 'operationStatusCard.setVisibility(View.GONE);' in ui
+    assert 'addButton(settings, "TELA, GRÁFICOS E RUNTIME .NET"' not in ui
+    assert "DESEMPENHO INTELIGENTE:" in ui
+    assert "TECLADO, MOUSE E CONTROLE" in ui
+    assert "CONTROLES VIRTUAIS NA TELA" in ui
+    assert "CONFIGURAR CONTROLE FÍSICO (USB / BLUETOOTH)" in ui
 
     # The redesign must preserve every existing action and safety gate.
     for symbol in (
@@ -35,7 +42,9 @@ def main():
         "chooseFolder()", "chooseFileDestination()", "copyTree(",
         "copyOne(", "markGameIfComplete()", "openInternalFolder(",
         "cancelled", "MAX_TOTAL_BYTES", "MAX_FILES",
-        "CarlSettingsActivity.class", "AssetsCheckActivity.class",
+        "CarlControllerSettingsActivity.class", "CarlRuntimeInstaller.ensureRuntime",
+        "CarlOptimization.setEnabled", "CarlTurbo.setEnabled",
+        "runtimeSettingsInfo", "REQUEST_RUNTIME", "AssetsCheckActivity.class",
     ):
         assert symbol in ui, f"Missing launcher action: {symbol}"
 
