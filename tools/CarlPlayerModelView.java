@@ -570,7 +570,9 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             JSONArray parts = mergeSkinnableParts(attributes.optJSONArray("skinnableParts"),
                     store.readJsonArray("config", "seraphskinnableparts"));
             collectDisabledElements(parts);
+            collectWornGearDisabledElements();
             applyTextureParts(parts, entityTexturePaths);
+            applyWornSkinTextures();
             JSONObject shapeTextures = baseShape.optJSONObject("textures");
             addShape(baseShape, identity(), entityTexturePaths, shapeTextures, true);
 
@@ -737,6 +739,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             return texturePath(textures.opt(names.optString(0, "")));
         }
 
+
         private static boolean matchesWildcard(String pattern, String value) {
             if (pattern == null || pattern.isEmpty()) return false;
             if ("*".equals(pattern)) return true;
@@ -747,11 +750,153 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 if (ch == '*') regex.append(".*");
                 else if (ch == '?') regex.append('.');
                 else {
-                    if ("\\\\.^$|()[]{}+".indexOf(ch) >= 0) regex.append('\\\\');
+                    if ("\\\\.^$|()[]{}+".indexOf(ch) >= 0) regex.append('\\');
                     regex.append(ch);
                 }
             }
             return value != null && value.matches(regex.append('
+
+        private JSONObject resolveAttachedShape(JSONObject attachable, String shapeVariant) {
+            if (attachable == null) return null;
+            JSONObject byVariantBySlot = attachable.optJSONObject("attachedShapeByVariantBySlotCode");
+            if (byVariantBySlot != null) {
+                JSONObject byVariant = byVariantBySlot.optJSONObject("default");
+                JSONObject match = selectVariantShape(byVariant, shapeVariant);
+                if (match != null) return match;
+            }
+            JSONObject match = selectVariantShape(attachable.optJSONObject("attachedShapeByVariant"), shapeVariant);
+            if (match != null) return match;
+            JSONObject bySlot = attachable.optJSONObject("attachedShapeBySlotCode");
+            if (bySlot != null) {
+                JSONObject selected = bySlot.optJSONObject("default");
+                if (selected != null) return selected;
+            }
+            return attachable.optJSONObject("attachedShape");
+        }
+
+        private JSONObject selectVariantShape(JSONObject variants, String shapeVariant) {
+            if (variants == null || shapeVariant == null || shapeVariant.isEmpty()) return null;
+            JSONArray names = variants.names();
+            for (int i = 0; names != null && i < names.length(); i++) {
+                String pattern = names.optString(i, "");
+                if (matchesWildcard(pattern, shapeVariant)) return variants.optJSONObject(pattern);
+            }
+            return null;
+        }
+
+        private static JSONObject resolveAttachedTextures(JSONObject attachable, String shapeVariant) {
+            if (attachable == null) return null;
+            JSONObject byVariantBySlot = attachable.optJSONObject("attachedTexturesByVariantBySlotCode");
+            if (byVariantBySlot != null) {
+                JSONObject byVariant = byVariantBySlot.optJSONObject("default");
+                JSONObject match = selectVariantObject(byVariant, shapeVariant);
+                if (match != null) return match;
+            }
+            JSONObject match = selectVariantObject(attachable.optJSONObject("attachedTexturesByVariant"), shapeVariant);
+            if (match != null) return match;
+            JSONObject bySlot = attachable.optJSONObject("attachedTexturesBySlotCode");
+            if (bySlot != null) {
+                JSONObject selected = bySlot.optJSONObject("default");
+                if (selected != null) return selected;
+            }
+            return attachable.optJSONObject("attachedTextures");
+        }
+
+        private static JSONObject selectVariantObject(JSONObject variants, String shapeVariant) {
+            if (variants == null || shapeVariant == null || shapeVariant.isEmpty()) return null;
+            JSONArray names = variants.names();
+            for (int i = 0; names != null && i < names.length(); i++) {
+                String pattern = names.optString(i, "");
+                if (matchesWildcard(pattern, shapeVariant)) return variants.optJSONObject(pattern);
+            }
+            return null;
+        }
+
+        private static void copyJsonMembers(JSONObject source, JSONObject target) throws org.json.JSONException {
+            JSONArray names = source.names();
+            for (int i = 0; names != null && i < names.length(); i++) {
+                String key = names.optString(i, "");
+                if (!key.isEmpty()) target.put(key, source.opt(key));
+            }
+        }
+
+        private static String firstTexturePath(JSONObject textures) {
+            if (textures == null) return "";
+            JSONArray names = textures.names();
+            if (names == null || names.length() == 0) return "";
+            return texturePath(textures.opt(names.optString(0, "")));
+        }
+
+        private static String resolveGearTemplate(String path, String shapeVariant, String textureVariant) {
+            if (path == null) return "";
+            String resolved = path;
+            if (shapeVariant != null) {
+                resolved = resolved.replace("{variant}", shapeVariant)
+                        .replace("{shapevariant}", shapeVariant)
+                        .replace("{shapeVariant}", shapeVariant);
+            }
+            if (textureVariant != null) {
+                resolved = resolved.replace("{additionalvariant}", textureVariant)
+                        .replace("{texturevariant}", textureVariant)
+                        .replace("{textureVariant}", textureVariant);
+            }
+            return resolved;
+        }
+
+        private void collectWornGearDisabledElements() throws IOException {
+            if (profile.equippedItems == null) return;
+            for (CarlPlayerProfile.EquippedItem worn : profile.equippedItems) {
+                if (worn.itemClass != 1 || worn.code == null || worn.code.isEmpty()) continue;
+                JSONObject item = store.readJson("itemtypes", worn.code);
+                if (item == null) continue;
+                JSONObject attributes = item.optJSONObject("attributes");
+                JSONObject attachable = attributes == null ? null : attributes.optJSONObject("attachableToEntity");
+                JSONArray disabled = attachable == null ? null : attachable.optJSONArray("disableElements");
+                if (disabled == null && attributes != null) disabled = attributes.optJSONArray("disableElements");
+                if (disabled == null) continue;
+                for (int n = 0; n < disabled.length(); n++) {
+                    String name = disabled.optString(n, "");
+                    if (!name.isEmpty()) disabledElements.add(name.toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+
+        private void applyWornSkinTextures() throws IOException {
+            if (profile.equippedItems == null || profile.equippedItems.isEmpty() || mainTexture == null) return;
+            int[] renderOrder = {3, 4, 2, 11, 9, 1, 7, 6, 0, 5, 10, 8};
+            Bitmap composed = mainTexture;
+            boolean changed = false;
+            for (int slotId : renderOrder) {
+                for (CarlPlayerProfile.EquippedItem worn : profile.equippedItems) {
+                    if (worn.slotId != slotId || worn.itemClass != 1 || worn.code == null || worn.code.isEmpty()) continue;
+                    JSONObject item = store.readJson("itemtypes", worn.code);
+                    if (item == null) continue;
+                    JSONObject attributes = item.optJSONObject("attributes");
+                    if (attributes == null || !attributes.optBoolean("renderOntoSkin", false)) continue;
+                    JSONObject gearTextures = item.optJSONObject("textures");
+                    JSONObject attachable = attributes.optJSONObject("attachableToEntity");
+                    JSONObject attached = resolveAttachedTextures(attachable, worn.shapeVariant);
+                    if (attached != null) gearTextures = attached;
+                    String texturePath = resolveGearTemplate(firstTexturePath(gearTextures),
+                            worn.shapeVariant, worn.textureVariant);
+                    if (texturePath.isEmpty()) continue;
+                    Bitmap overlay = store.readTexture(texturePath);
+                    if (overlay == null) continue;
+                    if (!changed) composed = copyBitmap(composed);
+                    Canvas canvas = new Canvas(composed);
+                    Paint paint = new Paint();
+                    paint.setFilterBitmap(false);
+                    canvas.drawBitmap(overlay, 0f, 0f, paint);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                mainTexture = composed;
+                bitmaps.put("main:" + mainTextureKey, composed);
+            }
+        }
+
+        private void addWornGear(Map<String, String> entityTexturePaths) throws IOException {
             if (profile.equippedItems == null || profile.equippedItems.isEmpty()) return;
             for (CarlPlayerProfile.EquippedItem worn : profile.equippedItems) {
                 if (worn.itemClass != 1 || worn.code == null || worn.code.isEmpty()) continue;
@@ -759,54 +904,32 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 if (item == null) continue;
                 JSONObject attributes = item.optJSONObject("attributes");
                 JSONObject attachable = attributes == null ? null : attributes.optJSONObject("attachableToEntity");
-                JSONObject stackAttributes = worn.stackAttributes;
-                String shapeVariant = stackAttributes.optString("shapeVariant", "");
+                String shapeVariant = worn.shapeVariant == null ? "" : worn.shapeVariant;
+                String textureVariant = worn.textureVariant == null ? "" : worn.textureVariant;
                 JSONObject shapeSource = resolveAttachedShape(attachable, shapeVariant);
                 if (shapeSource == null) shapeSource = item.optJSONObject("shape");
                 if (shapeSource == null) continue;
 
-                String shapePath = resolveGearTemplate(compositeBase(shapeSource), shapeVariant,
-                        stackAttributes.optString("textureVariant", ""));
+                String shapePath = resolveGearTemplate(compositeBase(shapeSource), shapeVariant, textureVariant);
                 if (shapePath.isEmpty()) continue;
                 JSONObject shape = store.readJson("shapes", shapePath);
                 if (shape == null) continue;
 
-                JSONArray disabled = attachable == null ? null : attachable.optJSONArray("disableElements");
-                if (disabled == null && attributes != null) disabled = attributes.optJSONArray("disableElements");
-                if (disabled != null) {
-                    for (int n = 0; n < disabled.length(); n++) {
-                        String name = disabled.optString(n, "");
-                        if (!name.isEmpty()) disabledElements.add(name.toLowerCase(Locale.ROOT));
-                    }
-                }
-
                 JSONObject gearTextures = item.optJSONObject("textures");
-                if (attachable != null && attachable.optJSONObject("attachedTextures") != null) {
-                    gearTextures = attachable.optJSONObject("attachedTextures");
-                }
+                JSONObject attachedTextures = resolveAttachedTextures(attachable, shapeVariant);
+                if (attachedTextures != null) gearTextures = attachedTextures;
                 JSONObject combinedTextures = new JSONObject();
                 JSONObject shapeTextures = shape.optJSONObject("textures");
-                if (shapeTextures != null) {
-                    JSONArray names = shapeTextures.names();
-                    for (int n = 0; names != null && n < names.length(); n++) {
-                        String key = names.optString(n, "");
-                        if (!key.isEmpty()) combinedTextures.put(key, shapeTextures.opt(key));
-                    }
-                }
-                if (gearTextures != null) {
-                    JSONArray names = gearTextures.names();
-                    for (int n = 0; names != null && n < names.length(); n++) {
-                        String key = names.optString(n, "");
-                        if (!key.isEmpty()) combinedTextures.put(key, gearTextures.opt(key));
-                    }
-                }
+                if (shapeTextures != null) copyJsonMembers(shapeTextures, combinedTextures);
+                if (gearTextures != null) copyJsonMembers(gearTextures, combinedTextures);
 
                 Map<String, String> gearPaths = new HashMap<>(entityTexturePaths);
                 if (gearTextures != null) {
                     JSONArray names = gearTextures.names();
                     for (int n = 0; names != null && n < names.length(); n++) {
                         String key = names.optString(n, "");
-                        String path = texturePath(gearTextures.opt(key));
+                        String path = resolveGearTemplate(texturePath(gearTextures.opt(key)),
+                                shapeVariant, textureVariant);
                         if (!key.isEmpty() && !path.isEmpty()) gearPaths.put(key, path);
                     }
                 }
@@ -1287,14 +1410,1189 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 if (item == null) continue;
                 JSONObject attributes = item.optJSONObject("attributes");
                 JSONObject attachable = attributes == null ? null : attributes.optJSONObject("attachableToEntity");
-                JSONObject stackAttributes = worn.stackAttributes;
-                String shapeVariant = stackAttributes.optString("shapeVariant", "");
+                String shapeVariant = worn.shapeVariant == null ? "" : worn.shapeVariant;
+                String textureVariant = worn.textureVariant == null ? "" : worn.textureVariant;
                 JSONObject shapeSource = resolveAttachedShape(attachable, shapeVariant);
                 if (shapeSource == null) shapeSource = item.optJSONObject("shape");
                 if (shapeSource == null) continue;
 
-                String shapePath = resolveGearTemplate(compositeBase(shapeSource), shapeVariant,
-                        stackAttributes.optString("textureVariant", ""));
+                String shapePath = resolveGearTemplate(compositeBase(shapeSource), shapeVariant, textureVariant);
+                if (shapePath.isEmpty()) continue;
+                JSONObject shape = store.readJson("shapes", shapePath);
+                if (shape == null) continue;
+
+                JSONArray disabled = attachable == null ? null : attachable.optJSONArray("disableElements");
+                if (disabled == null && attributes != null) disabled = attributes.optJSONArray("disableElements");
+                if (disabled != null) {
+                    for (int n = 0; n < disabled.length(); n++) {
+                        String name = disabled.optString(n, "");
+                        if (!name.isEmpty()) disabledElements.add(name.toLowerCase(Locale.ROOT));
+                    }
+                }
+
+                JSONObject gearTextures = item.optJSONObject("textures");
+                JSONObject attachedTextures = resolveAttachedTextures(attachable, shapeVariant);
+                if (attachedTextures != null) gearTextures = attachedTextures;
+
+                JSONObject combinedTextures = new JSONObject();
+                JSONObject shapeTextures = shape.optJSONObject("textures");
+                if (shapeTextures != null) copyJsonMembers(shapeTextures, combinedTextures);
+                if (gearTextures != null) copyJsonMembers(gearTextures, combinedTextures);
+
+                Map<String, String> gearPaths = new HashMap<>(entityTexturePaths);
+                if (gearTextures != null) {
+                    JSONArray names = gearTextures.names();
+                    for (int n = 0; names != null && n < names.length(); n++) {
+                        String key = names.optString(n, "");
+                        String path = resolveGearTemplate(texturePath(gearTextures.opt(key)),
+                                shapeVariant, stackAttributes.optString("textureVariant", ""));
+                        if (!key.isEmpty() && !path.isEmpty()) gearPaths.put(key, path);
+                    }
+                }
+
+                // Some vanilla wearables render directly into the main body texture
+                // rather than using separate step-parented geometry.
+                if (attributes != null && attributes.optBoolean("renderOntoSkin", false)
+                        && !worn.code.isEmpty()) {
+                    String firstTexture = firstTexturePath(gearTextures);
+                    if (!firstTexture.isEmpty()) {
+                        Bitmap overlay = store.readTexture(resolveGearTemplate(firstTexture,
+                                shapeVariant, stackAttributes.optString("textureVariant", "")));
+                        if (overlay != null && mainTexture != null) {
+                            Bitmap copy = copyBitmap(mainTexture);
+                            Canvas canvas = new Canvas(copy);
+                            Paint paint = new Paint();
+                            paint.setFilterBitmap(false);
+                            canvas.drawBitmap(overlay, 0f, 0f, paint);
+                            mainTexture = copy;
+                            bitmaps.put("main:" + mainTextureKey, copy);
+                        }
+                    }
+                }
+
+                addShape(shape, identity(), gearPaths, combinedTextures, false);
+            }
+        }
+
+        private Map<String, String> readEntityTexturePaths(JSONObject textures,
+                                                            JSONObject client, JSONObject player) {
+            Map<String, String> result = new HashMap<>();
+            if (textures != null) {
+                JSONArray names = textures.names();
+                if (names != null) {
+                    for (int i = 0; i < names.length(); i++) {
+                        String name = names.optString(i, "");
+                        String path = compositeBase(textures.opt(name));
+                        if (!name.isEmpty() && !path.isEmpty()) result.put(name, path);
+                    }
+                }
+            }
+            String defaultTexture = compositeBase(client.opt("texture"));
+            if (defaultTexture.isEmpty()) defaultTexture = compositeBase(player.opt("texture"));
+            if (!defaultTexture.isEmpty()) result.put("all", defaultTexture);
+            return result;
+        }
+
+        private Bitmap findMainTexture(Map<String, String> paths, String key, JSONObject shape) throws IOException {
+            String path = paths.get(key);
+            if (path == null || path.isEmpty()) path = paths.get("all");
+            if (path == null || path.isEmpty()) {
+                JSONObject shapeMap = shape.optJSONObject("textures");
+                if (shapeMap != null) path = texturePath(shapeMap.opt(key));
+                if ((path == null || path.isEmpty()) && shapeMap != null) {
+                    JSONArray names = shapeMap.names();
+                    if (names != null && names.length() > 0) path = texturePath(shapeMap.opt(names.optString(0)));
+                }
+            }
+            if (path == null || path.isEmpty()) path = "entity/humanoid/player";
+            Bitmap bitmap = store.readTexture(path);
+            if (bitmap == null && !"entity/humanoid/player".equals(path)) {
+                bitmap = store.readTexture("entity/humanoid/player");
+            }
+            return bitmap;
+        }
+
+        private void collectDisabledElements(JSONArray parts) {
+            for (int i = 0; i < parts.length(); i++) {
+                JSONObject part = parts.optJSONObject(i);
+                if (part == null) continue;
+                String selected = profile.skinParts.get(part.optString("code", ""));
+                if (selected == null || selected.isEmpty()
+                        || "none".equalsIgnoreCase(selected) || "null".equalsIgnoreCase(selected)) continue;
+                JSONArray disabled = part.optJSONArray("disableElements");
+                if (disabled == null) continue;
+                for (int n = 0; n < disabled.length(); n++) {
+                    String name = disabled.optString(n, "");
+                    if (!name.isEmpty()) disabledElements.add(name.toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+
+        private void applyTextureParts(JSONArray parts, Map<String, String> entityTexturePaths) throws IOException {
+            Map<String, Bitmap> composed = new HashMap<>();
+            for (int i = 0; i < parts.length(); i++) {
+                JSONObject part = parts.optJSONObject(i);
+                if (part == null || !"texture".equalsIgnoreCase(part.optString("type", ""))) continue;
+                String code = part.optString("code", "");
+                String selected = profile.skinParts.get(code);
+                if (selected == null || selected.isEmpty()) continue;
+                JSONObject variant = findVariant(part.optJSONArray("variants"), selected);
+                if (variant == null) continue;
+
+                String overlayPath = texturePath(variant.opt("texture"));
+                if (overlayPath.isEmpty()) {
+                    overlayPath = texturePath(part.opt("textureTemplate"));
+                    overlayPath = resolveSkinTemplate(overlayPath, selected, parts);
+                }
+                if (overlayPath.isEmpty()) continue;
+                Bitmap overlay = store.readTexture(overlayPath);
+                if (overlay == null) continue;
+
+                String target = part.optString("textureTarget", mainTextureKey);
+                if (target.isEmpty() || "null".equalsIgnoreCase(target)) target = mainTextureKey;
+                if (!target.equals(mainTextureKey)) {
+                    // Vanilla stores secondary texture targets under skinpart-{target};
+                    // these are separate shape textures rather than overlays on the body.
+                    bitmaps.put("key:skinpart-" + target, overlay);
+                    continue;
+                }
+
+                Bitmap base = composed.get(target);
+                if (base == null) base = mainTexture;
+                if (base == null) continue;
+
+                Bitmap copy = copyBitmap(base);
+                Canvas canvas = new Canvas(copy);
+                int[] offset = intPair(part.opt("textureRenderTo"));
+                Paint paint = new Paint();
+                paint.setFilterBitmap(false);
+                canvas.drawBitmap(overlay, offset[0], offset[1], paint);
+                composed.put(target, copy);
+            }
+            for (Map.Entry<String, Bitmap> entry : composed.entrySet()) {
+                String key = entry.getKey();
+                Bitmap value = entry.getValue();
+                bitmaps.put("main:" + key, value);
+                if (key.equals(mainTextureKey)) mainTexture = value;
+            }
+        }
+
+        private String resolveSkinTemplate(String template, String code, JSONArray parts) {
+            if (template == null) return "";
+            String result = template.replace("{code}", code == null ? "" : code);
+            for (int i = 0; i < parts.length(); i++) {
+                JSONObject part = parts.optJSONObject(i);
+                if (part == null) continue;
+                String partCode = part.optString("code", "");
+                if (partCode.isEmpty()) continue;
+                String placeholder = "{" + partCode + "}";
+                if (!result.contains(placeholder)) continue;
+                String selected = profile.skinParts.get(partCode);
+                if (selected == null || selected.isEmpty()) {
+                    JSONArray variants = part.optJSONArray("variants");
+                    JSONObject first = variants == null ? null : variants.optJSONObject(0);
+                    if (first != null) selected = first.optString("code", "");
+                }
+                if (selected != null && !selected.isEmpty()) result = result.replace(placeholder, selected);
+            }
+            return result;
+        }
+
+        private void addShape(JSONObject shape, float[] parentTransform,
+                              Map<String, String> entityTexturePaths,
+                              JSONObject shapeTextures, boolean recordAnchors) throws IOException {
+            if (shape == null) return;
+            int texWidth = Math.max(1, shape.optInt("textureWidth", 16));
+            int texHeight = Math.max(1, shape.optInt("textureHeight", 16));
+            JSONArray elements = shape.optJSONArray("elements");
+            if (elements == null) elements = shape.optJSONArray("Elements");
+            if (elements == null) return;
+            for (int i = 0; i < elements.length(); i++) {
+                JSONObject element = elements.optJSONObject(i);
+                if (element != null) addElement(element, parentTransform, entityTexturePaths,
+                        shapeTextures, texWidth, texHeight, recordAnchors);
+            }
+        }
+
+        private void addElement(JSONObject element, float[] parentTransform,
+                                Map<String, String> entityTexturePaths,
+                                JSONObject shapeTextures, int texWidth, int texHeight,
+                                boolean recordAnchors) throws IOException {
+            float[] from = floatArray(element.optJSONArray("from"), new float[]{0, 0, 0});
+            float[] to = floatArray(element.optJSONArray("to"), new float[]{0, 0, 0});
+            float[] origin = floatArray(element.optJSONArray("rotationOrigin"), new float[]{0, 0, 0});
+            float[] size = new float[]{
+                    (to[0] - from[0]) / 16f,
+                    (to[1] - from[1]) / 16f,
+                    (to[2] - from[2]) / 16f
+            };
+            float originX = origin[0] / 16f;
+            float originY = origin[1] / 16f;
+            float originZ = origin[2] / 16f;
+
+            // Vintage Story ShapeElement.GetLocalTransformMatrix(0):
+            // T(origin) * Rx * Ry * Rz * S * T(from - origin), with model
+            // coordinates converted from 16-pixel units to world units.
+            float[] local = identity();
+            Matrix.translateM(local, 0, originX, originY, originZ);
+            Matrix.rotateM(local, 0, (float) element.optDouble("rotationX", 0), 1f, 0f, 0f);
+            Matrix.rotateM(local, 0, (float) element.optDouble("rotationY", 0), 0f, 1f, 0f);
+            Matrix.rotateM(local, 0, (float) element.optDouble("rotationZ", 0), 0f, 0f, 1f);
+            Matrix.scaleM(local, 0,
+                    (float) element.optDouble("scaleX", 1),
+                    (float) element.optDouble("scaleY", 1),
+                    (float) element.optDouble("scaleZ", 1));
+            Matrix.translateM(local, 0,
+                    from[0] / 16f - originX,
+                    from[1] / 16f - originY,
+                    from[2] / 16f - originZ);
+
+            String stepParentName = element.optString("stepParentName", "");
+            float[] effectiveParent = parentTransform;
+            if (!stepParentName.isEmpty()) {
+                float[] attachment = anchors.get(stepParentName.toLowerCase(Locale.ROOT));
+                // Vintage Story step-parented wearable/skin elements attach to a
+                // named limb on the original Seraph, rather than to world origin.
+                if (attachment == null) return;
+                effectiveParent = attachment;
+            }
+
+            float[] transform = new float[16];
+            Matrix.multiplyMM(transform, 0, effectiveParent, 0, local, 0);
+
+            String elementName = element.optString("name", "");
+            // Keep the attachment transform even when this base element is hidden
+            // and replaced by a skinnable head/hair/beard shape.
+            if (recordAnchors && !elementName.isEmpty()) {
+                anchors.put(elementName.toLowerCase(Locale.ROOT), transform.clone());
+            }
+            if (recordAnchors && !elementName.isEmpty()
+                    && disabledElements.contains(elementName.toLowerCase(Locale.ROOT))) {
+                return;
+            }
+
+            JSONObject faces = element.optJSONObject("faces");
+            if (faces != null) {
+                for (String face : new String[]{"north", "south", "east", "west", "up", "down"}) {
+                    JSONObject faceData = faces.optJSONObject(face);
+                    if (faceData == null || !faceData.optBoolean("enabled", true)) continue;
+                    String textureCode = faceData.optString("texture", "");
+                    Bitmap texture = resolveFaceTexture(textureCode, shapeTextures, entityTexturePaths);
+                    if (texture == null) continue;
+                    String textureKey = textureKey(textureCode, shapeTextures, entityTexturePaths);
+                    if (textureKey == null) textureKey = "texture-" + System.identityHashCode(texture);
+                    MeshBucket bucket = buckets.get(textureKey);
+                    if (bucket == null) {
+                        bucket = new MeshBucket(textureKey, texture);
+                        buckets.put(textureKey, bucket);
+                    }
+                    float[] uv = floatArray(faceData.optJSONArray("uv"), new float[]{0, 0, 16, 16});
+                    int[] dimensions = textureDimensions(shape, textureCode, texWidth, texHeight);
+                    addFace(bucket, face, size, uv, dimensions[0], dimensions[1],
+                            (float) faceData.optDouble("rotation", 0), transform);
+                }
+            }
+
+            JSONArray children = element.optJSONArray("children");
+            if (children != null) {
+                for (int i = 0; i < children.length(); i++) {
+                    JSONObject child = children.optJSONObject(i);
+                    if (child != null) addElement(child, transform, entityTexturePaths,
+                            shapeTextures, texWidth, texHeight, recordAnchors);
+                }
+            }
+        }
+
+
+        private static int[] textureDimensions(JSONObject shape, String textureCode,
+                                                int fallbackWidth, int fallbackHeight) {
+            JSONObject sizes = shape.optJSONObject("textureSizes");
+            if (sizes != null && textureCode != null) {
+                Object value = sizes.opt(textureCode);
+                if (value == null && textureCode.startsWith("#")) value = sizes.opt(textureCode.substring(1));
+                if (value instanceof JSONArray) {
+                    JSONArray array = (JSONArray) value;
+                    if (array.length() >= 2) {
+                        return new int[]{Math.max(1, array.optInt(0, fallbackWidth)),
+                                Math.max(1, array.optInt(1, fallbackHeight))};
+                    }
+                }
+                if (value instanceof JSONObject) {
+                    JSONObject object = (JSONObject) value;
+                    return new int[]{Math.max(1, object.optInt("width", fallbackWidth)),
+                            Math.max(1, object.optInt("height", fallbackHeight))};
+                }
+            }
+            return new int[]{fallbackWidth, fallbackHeight};
+        }
+
+        private Bitmap resolveFaceTexture(String token, JSONObject shapeTextures,
+                                          Map<String, String> entityTexturePaths) throws IOException {
+            String textureCode = token == null ? "" : (token.startsWith("#") ? token.substring(1) : token);
+            Bitmap attached = bitmaps.get("key:" + textureCode);
+            if (attached != null) return attached;
+            String path = resolveTexturePath(token, shapeTextures, entityTexturePaths);
+            if ("$main".equals(path)) return mainTexture;
+            if (path == null || path.isEmpty()) return mainTexture;
+            if (path.startsWith("@key:")) return bitmaps.get("key:" + path.substring(5));
+            Bitmap known = bitmaps.get(path);
+            if (known != null) return known;
+            Bitmap bitmap = store.readTexture(path);
+            if (bitmap != null) bitmaps.put(path, bitmap);
+            return bitmap == null ? mainTexture : bitmap;
+        }
+
+        private String textureKey(String token, JSONObject shapeTextures,
+                                  Map<String, String> entityTexturePaths) {
+            String path = resolveTexturePath(token, shapeTextures, entityTexturePaths);
+            if ("$main".equals(path)) return "main:" + mainTextureKey;
+            if (path != null && path.startsWith("@key:")) return path;
+            return path == null || path.isEmpty() ? "main:" + mainTextureKey : path;
+        }
+
+        private String resolveTexturePath(String token, JSONObject shapeTextures,
+                                          Map<String, String> entityTexturePaths) {
+            if (token == null || token.isEmpty()) return "$main";
+            String key = token.startsWith("#") ? token.substring(1) : token;
+            if (bitmaps.containsKey("key:" + key)) return "@key:" + key;
+            if ("all".equalsIgnoreCase(key)) return "$main";
+            String path = shapeTextures == null ? "" : texturePath(shapeTextures.opt(key));
+            if (!path.isEmpty()) {
+                if (key.equals(mainTextureKey)) return "$main";
+                return path;
+            }
+            path = entityTexturePaths.get(key);
+            if (path != null && !path.isEmpty()) {
+                if (key.equals(mainTextureKey)) return "$main";
+                return path;
+            }
+            if (key.equals(mainTextureKey) || key.equals("seraph")) return "$main";
+            return key.contains("/") ? key : "$main";
+        }
+
+        private static String compositeBase(Object value) {
+            if (value instanceof String) return ((String) value).trim();
+            if (value instanceof JSONObject) {
+                JSONObject object = (JSONObject) value;
+                String base = object.optString("base", "");
+                if (base.isEmpty()) base = object.optString("Base", "");
+                return base.trim();
+            }
+            return "";
+        }
+
+        private static String texturePath(Object value) {
+            String path = compositeBase(value);
+            if (path.isEmpty() && value instanceof String) path = ((String) value).trim();
+            return path;
+        }
+
+        private static JSONObject findVariant(JSONArray variants, String selected) {
+            if (variants == null || selected == null) return null;
+            for (int i = 0; i < variants.length(); i++) {
+                JSONObject variant = variants.optJSONObject(i);
+                if (variant != null && selected.equals(variant.optString("code", ""))) return variant;
+            }
+            return null;
+        }
+
+        private static int[] intPair(Object value) {
+            if (value instanceof JSONArray) {
+                JSONArray array = (JSONArray) value;
+                return new int[]{array.optInt(0, 0), array.optInt(1, 0)};
+            }
+            if (value instanceof JSONObject) {
+                JSONObject object = (JSONObject) value;
+                return new int[]{object.optInt("x", 0), object.optInt("y", 0)};
+            }
+            return new int[]{0, 0};
+        }
+
+        private static float[] floatArray(JSONArray array, float[] fallback) {
+            if (array == null || array.length() < fallback.length) return fallback.clone();
+            float[] values = new float[fallback.length];
+            for (int i = 0; i < values.length; i++) {
+                values[i] = (float) array.optDouble(i, fallback[i]);
+            }
+            return values;
+        }
+
+        private static float[] identity() {
+            float[] matrix = new float[16];
+            Matrix.setIdentityM(matrix, 0);
+            return matrix;
+        }
+
+        private static void applyModelTransform(float[] parent, JSONObject data) {
+            if (data == null) return;
+
+            // Vintage Story ModelTransformNoDefaults stores its vectors as
+            // {x,y,z} objects and applies T(translation) T(origin) Rx Ry Rz
+            // S(scaleXYZ) T(-origin). A scalar "scale" multiplies all axes.
+            float[] translation = vector3(data.opt("translation"), new float[]{0, 0, 0});
+            float[] rotation = vector3(data.opt("rotation"), new float[]{0, 0, 0});
+            float[] origin = vector3(data.opt("origin"), new float[]{0.5f, 0.5f, 0.5f});
+            float[] scale = vector3(data.opt("scaleXYZ"), new float[]{1, 1, 1});
+            float uniform = (float) data.optDouble("scale", 1);
+            scale[0] *= uniform;
+            scale[1] *= uniform;
+            scale[2] *= uniform;
+
+            Matrix.translateM(parent, 0, translation[0], translation[1], translation[2]);
+            Matrix.translateM(parent, 0, origin[0], origin[1], origin[2]);
+            Matrix.rotateM(parent, 0, rotation[0], 1f, 0f, 0f);
+            Matrix.rotateM(parent, 0, rotation[1], 0f, 1f, 0f);
+            Matrix.rotateM(parent, 0, rotation[2], 0f, 0f, 1f);
+            Matrix.scaleM(parent, 0, scale[0], scale[1], scale[2]);
+            Matrix.translateM(parent, 0, -origin[0], -origin[1], -origin[2]);
+        }
+
+        private static float[] vector3(Object value, float[] fallback) {
+            if (value instanceof JSONArray) return floatArray((JSONArray) value, fallback);
+            if (value instanceof JSONObject) {
+                JSONObject object = (JSONObject) value;
+                return new float[]{
+                        (float) object.optDouble("x", fallback[0]),
+                        (float) object.optDouble("y", fallback[1]),
+                        (float) object.optDouble("z", fallback[2])
+                };
+            }
+            return fallback.clone();
+        }
+
+        private static Bitmap copyBitmap(Bitmap source) {
+            Bitmap.Config config = source.getConfig() == null ? Bitmap.Config.ARGB_8888 : source.getConfig();
+            return source.copy(config, true);
+        }
+
+        private void addFace(MeshBucket bucket, String face, float[] size,
+                             float[] uv, int textureWidth, int textureHeight,
+                             float faceRotation, float[] transform) {
+            // Each ShapeElement cube is built from its local zero corner; the
+            // From translation is already part of its local transform matrix.
+            float x1 = 0f, y1 = 0f, z1 = 0f;
+            float x2 = size[0], y2 = size[1], z2 = size[2];
+            float[][] points;
+            float[] normal;
+            switch (face) {
+                case "north":
+                    points = new float[][]{{x1,y1,z1},{x2,y1,z1},{x2,y2,z1},{x1,y2,z1}};
+                    normal = new float[]{0,0,-1}; break;
+                case "south":
+                    points = new float[][]{{x2,y1,z2},{x1,y1,z2},{x1,y2,z2},{x2,y2,z2}};
+                    normal = new float[]{0,0,1}; break;
+                case "east":
+                    points = new float[][]{{x2,y1,z1},{x2,y1,z2},{x2,y2,z2},{x2,y2,z1}};
+                    normal = new float[]{1,0,0}; break;
+                case "west":
+                    points = new float[][]{{x1,y1,z2},{x1,y1,z1},{x1,y2,z1},{x1,y2,z2}};
+                    normal = new float[]{-1,0,0}; break;
+                case "up":
+                    points = new float[][]{{x1,y2,z1},{x2,y2,z1},{x2,y2,z2},{x1,y2,z2}};
+                    normal = new float[]{0,1,0}; break;
+                default:
+                    points = new float[][]{{x1,y1,z2},{x2,y1,z2},{x2,y1,z1},{x1,y1,z1}};
+                    normal = new float[]{0,-1,0}; break;
+            }
+
+            // Shape UV values are already in texture pixels. Shape.TextureWidth,
+            // TextureHeight and per-texture TextureSizes are the exact UV domains.
+            float u1 = uv[0], v1 = uv[1];
+            float u2 = uv[2], v2 = uv[3];
+            float[][] baseTex = {{u1,v2},{u2,v2},{u2,v1},{u1,v1}};
+            float[][] tex = new float[4][2];
+            int quarterTurns = ((int) Math.round(faceRotation / 90f)) % 4;
+            if (quarterTurns < 0) quarterTurns += 4;
+            for (int i = 0; i < 4; i++) {
+                int sourceIndex = (i + quarterTurns) & 3;
+                tex[i][0] = baseTex[sourceIndex][0];
+                tex[i][1] = baseTex[sourceIndex][1];
+            }
+            int[] order = {0,1,2,0,2,3};
+            for (int index : order) {
+                float[] point = points[index];
+                float[] in = {point[0], point[1], point[2], 1f};
+                float[] out = new float[4];
+                Matrix.multiplyMV(out, 0, transform, 0, in, 0);
+                float[] nIn = {normal[0], normal[1], normal[2], 0f};
+                float[] nOut = new float[4];
+                Matrix.multiplyMV(nOut, 0, transform, 0, nIn, 0);
+                float length = (float) Math.sqrt(nOut[0]*nOut[0] + nOut[1]*nOut[1] + nOut[2]*nOut[2]);
+                if (length < 0.0001f) length = 1f;
+                float px = out[0], py = out[1], pz = out[2];
+                bounds.add(px, py, pz);
+                float u = tex[index][0] / Math.max(1f, textureWidth);
+                float v = 1f - tex[index][1] / Math.max(1f, textureHeight);
+                bucket.vertex(px, py, pz, u, v,
+                        nOut[0]/length, nOut[1]/length, nOut[2]/length);
+            }
+        }
+    }
+}
+).toString());
+        }
+
+        private JSONObject resolveAttachedShape(JSONObject attachable, String shapeVariant) {
+            if (attachable == null) return null;
+            JSONObject byVariantBySlot = attachable.optJSONObject("attachedShapeByVariantBySlotCode");
+            if (byVariantBySlot != null) {
+                JSONObject byVariant = byVariantBySlot.optJSONObject("default");
+                JSONObject match = selectVariantShape(byVariant, shapeVariant);
+                if (match != null) return match;
+            }
+            JSONObject match = selectVariantShape(attachable.optJSONObject("attachedShapeByVariant"), shapeVariant);
+            if (match != null) return match;
+            JSONObject bySlot = attachable.optJSONObject("attachedShapeBySlotCode");
+            if (bySlot != null) {
+                JSONObject selected = bySlot.optJSONObject("default");
+                if (selected != null) return selected;
+            }
+            return attachable.optJSONObject("attachedShape");
+        }
+
+        private JSONObject selectVariantShape(JSONObject variants, String shapeVariant) {
+            if (variants == null || shapeVariant == null || shapeVariant.isEmpty()) return null;
+            JSONArray names = variants.names();
+            for (int i = 0; names != null && i < names.length(); i++) {
+                String pattern = names.optString(i, "");
+                if (matchesWildcard(pattern, shapeVariant)) return variants.optJSONObject(pattern);
+            }
+            return null;
+        }
+
+        private static JSONObject resolveAttachedTextures(JSONObject attachable, String shapeVariant) {
+            if (attachable == null) return null;
+            JSONObject byVariantBySlot = attachable.optJSONObject("attachedTexturesByVariantBySlotCode");
+            if (byVariantBySlot != null) {
+                JSONObject byVariant = byVariantBySlot.optJSONObject("default");
+                JSONObject match = selectVariantObject(byVariant, shapeVariant);
+                if (match != null) return match;
+            }
+            JSONObject match = selectVariantObject(attachable.optJSONObject("attachedTexturesByVariant"), shapeVariant);
+            if (match != null) return match;
+            JSONObject bySlot = attachable.optJSONObject("attachedTexturesBySlotCode");
+            if (bySlot != null) {
+                JSONObject selected = bySlot.optJSONObject("default");
+                if (selected != null) return selected;
+            }
+            return attachable.optJSONObject("attachedTextures");
+        }
+
+        private static JSONObject selectVariantObject(JSONObject variants, String shapeVariant) {
+            if (variants == null || shapeVariant == null || shapeVariant.isEmpty()) return null;
+            JSONArray names = variants.names();
+            for (int i = 0; names != null && i < names.length(); i++) {
+                String pattern = names.optString(i, "");
+                if (matchesWildcard(pattern, shapeVariant)) return variants.optJSONObject(pattern);
+            }
+            return null;
+        }
+
+        private static void copyJsonMembers(JSONObject source, JSONObject target) throws org.json.JSONException {
+            JSONArray names = source.names();
+            for (int i = 0; names != null && i < names.length(); i++) {
+                String key = names.optString(i, "");
+                if (!key.isEmpty()) target.put(key, source.opt(key));
+            }
+        }
+
+        private static String firstTexturePath(JSONObject textures) {
+            if (textures == null) return "";
+            JSONArray names = textures.names();
+            if (names == null || names.length() == 0) return "";
+            return texturePath(textures.opt(names.optString(0, "")));
+        }
+
+        private static String resolveGearTemplate(String path, String shapeVariant, String textureVariant) {
+            if (path == null) return "";
+            String resolved = path;
+            if (shapeVariant != null) {
+                resolved = resolved.replace("{variant}", shapeVariant)
+                        .replace("{shapevariant}", shapeVariant)
+                        .replace("{shapeVariant}", shapeVariant);
+            }
+            if (textureVariant != null) {
+                resolved = resolved.replace("{additionalvariant}", textureVariant)
+                        .replace("{texturevariant}", textureVariant)
+                        .replace("{textureVariant}", textureVariant);
+            }
+            return resolved;
+        }
+
+        private void collectWornGearDisabledElements() throws IOException {
+            if (profile.equippedItems == null) return;
+            for (CarlPlayerProfile.EquippedItem worn : profile.equippedItems) {
+                if (worn.itemClass != 1 || worn.code == null || worn.code.isEmpty()) continue;
+                JSONObject item = store.readJson("itemtypes", worn.code);
+                if (item == null) continue;
+                JSONObject attributes = item.optJSONObject("attributes");
+                JSONObject attachable = attributes == null ? null : attributes.optJSONObject("attachableToEntity");
+                JSONArray disabled = attachable == null ? null : attachable.optJSONArray("disableElements");
+                if (disabled == null && attributes != null) disabled = attributes.optJSONArray("disableElements");
+                if (disabled == null) continue;
+                for (int n = 0; n < disabled.length(); n++) {
+                    String name = disabled.optString(n, "");
+                    if (!name.isEmpty()) disabledElements.add(name.toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+
+        private void applyWornSkinTextures() throws IOException {
+            if (profile.equippedItems == null || profile.equippedItems.isEmpty() || mainTexture == null) return;
+            int[] renderOrder = {3, 4, 2, 11, 9, 1, 7, 6, 0, 5, 10, 8};
+            Bitmap composed = mainTexture;
+            boolean changed = false;
+            for (int slotId : renderOrder) {
+                for (CarlPlayerProfile.EquippedItem worn : profile.equippedItems) {
+                    if (worn.slotId != slotId || worn.itemClass != 1 || worn.code == null || worn.code.isEmpty()) continue;
+                    JSONObject item = store.readJson("itemtypes", worn.code);
+                    if (item == null) continue;
+                    JSONObject attributes = item.optJSONObject("attributes");
+                    if (attributes == null || !attributes.optBoolean("renderOntoSkin", false)) continue;
+                    JSONObject gearTextures = item.optJSONObject("textures");
+                    JSONObject attachable = attributes.optJSONObject("attachableToEntity");
+                    JSONObject attached = resolveAttachedTextures(attachable, worn.shapeVariant);
+                    if (attached != null) gearTextures = attached;
+                    String texturePath = resolveGearTemplate(firstTexturePath(gearTextures),
+                            worn.shapeVariant, worn.textureVariant);
+                    if (texturePath.isEmpty()) continue;
+                    Bitmap overlay = store.readTexture(texturePath);
+                    if (overlay == null) continue;
+                    if (!changed) composed = copyBitmap(composed);
+                    Canvas canvas = new Canvas(composed);
+                    Paint paint = new Paint();
+                    paint.setFilterBitmap(false);
+                    canvas.drawBitmap(overlay, 0f, 0f, paint);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                mainTexture = composed;
+                bitmaps.put("main:" + mainTextureKey, composed);
+            }
+        }
+
+        private void addWornGear(Map<String, String> entityTexturePaths) throws IOException {
+            if (profile.equippedItems == null || profile.equippedItems.isEmpty()) return;
+            for (CarlPlayerProfile.EquippedItem worn : profile.equippedItems) {
+                if (worn.itemClass != 1 || worn.code == null || worn.code.isEmpty()) continue;
+                JSONObject item = store.readJson("itemtypes", worn.code);
+                if (item == null) continue;
+                JSONObject attributes = item.optJSONObject("attributes");
+                JSONObject attachable = attributes == null ? null : attributes.optJSONObject("attachableToEntity");
+                String shapeVariant = worn.shapeVariant == null ? "" : worn.shapeVariant;
+                String textureVariant = worn.textureVariant == null ? "" : worn.textureVariant;
+                JSONObject shapeSource = resolveAttachedShape(attachable, shapeVariant);
+                if (shapeSource == null) shapeSource = item.optJSONObject("shape");
+                if (shapeSource == null) continue;
+
+                String shapePath = resolveGearTemplate(compositeBase(shapeSource), shapeVariant, textureVariant);
+                if (shapePath.isEmpty()) continue;
+                JSONObject shape = store.readJson("shapes", shapePath);
+                if (shape == null) continue;
+
+                JSONObject gearTextures = item.optJSONObject("textures");
+                JSONObject attachedTextures = resolveAttachedTextures(attachable, shapeVariant);
+                if (attachedTextures != null) gearTextures = attachedTextures;
+                JSONObject combinedTextures = new JSONObject();
+                JSONObject shapeTextures = shape.optJSONObject("textures");
+                if (shapeTextures != null) copyJsonMembers(shapeTextures, combinedTextures);
+                if (gearTextures != null) copyJsonMembers(gearTextures, combinedTextures);
+
+                Map<String, String> gearPaths = new HashMap<>(entityTexturePaths);
+                if (gearTextures != null) {
+                    JSONArray names = gearTextures.names();
+                    for (int n = 0; names != null && n < names.length(); n++) {
+                        String key = names.optString(n, "");
+                        String path = resolveGearTemplate(texturePath(gearTextures.opt(key)),
+                                shapeVariant, textureVariant);
+                        if (!key.isEmpty() && !path.isEmpty()) gearPaths.put(key, path);
+                    }
+                }
+                addShape(shape, identity(), gearPaths, combinedTextures, false);
+            }
+        }
+
+        private Map<String, String> readEntityTexturePaths(JSONObject textures,
+                                                            JSONObject client, JSONObject player) {
+            Map<String, String> result = new HashMap<>();
+            if (textures != null) {
+                JSONArray names = textures.names();
+                if (names != null) {
+                    for (int i = 0; i < names.length(); i++) {
+                        String name = names.optString(i, "");
+                        String path = compositeBase(textures.opt(name));
+                        if (!name.isEmpty() && !path.isEmpty()) result.put(name, path);
+                    }
+                }
+            }
+            String defaultTexture = compositeBase(client.opt("texture"));
+            if (defaultTexture.isEmpty()) defaultTexture = compositeBase(player.opt("texture"));
+            if (!defaultTexture.isEmpty()) result.put("all", defaultTexture);
+            return result;
+        }
+
+        private Bitmap findMainTexture(Map<String, String> paths, String key, JSONObject shape) throws IOException {
+            String path = paths.get(key);
+            if (path == null || path.isEmpty()) path = paths.get("all");
+            if (path == null || path.isEmpty()) {
+                JSONObject shapeMap = shape.optJSONObject("textures");
+                if (shapeMap != null) path = texturePath(shapeMap.opt(key));
+                if ((path == null || path.isEmpty()) && shapeMap != null) {
+                    JSONArray names = shapeMap.names();
+                    if (names != null && names.length() > 0) path = texturePath(shapeMap.opt(names.optString(0)));
+                }
+            }
+            if (path == null || path.isEmpty()) path = "entity/humanoid/player";
+            Bitmap bitmap = store.readTexture(path);
+            if (bitmap == null && !"entity/humanoid/player".equals(path)) {
+                bitmap = store.readTexture("entity/humanoid/player");
+            }
+            return bitmap;
+        }
+
+        private void collectDisabledElements(JSONArray parts) {
+            for (int i = 0; i < parts.length(); i++) {
+                JSONObject part = parts.optJSONObject(i);
+                if (part == null) continue;
+                String selected = profile.skinParts.get(part.optString("code", ""));
+                if (selected == null || selected.isEmpty()
+                        || "none".equalsIgnoreCase(selected) || "null".equalsIgnoreCase(selected)) continue;
+                JSONArray disabled = part.optJSONArray("disableElements");
+                if (disabled == null) continue;
+                for (int n = 0; n < disabled.length(); n++) {
+                    String name = disabled.optString(n, "");
+                    if (!name.isEmpty()) disabledElements.add(name.toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+
+        private void applyTextureParts(JSONArray parts, Map<String, String> entityTexturePaths) throws IOException {
+            Map<String, Bitmap> composed = new HashMap<>();
+            for (int i = 0; i < parts.length(); i++) {
+                JSONObject part = parts.optJSONObject(i);
+                if (part == null || !"texture".equalsIgnoreCase(part.optString("type", ""))) continue;
+                String code = part.optString("code", "");
+                String selected = profile.skinParts.get(code);
+                if (selected == null || selected.isEmpty()) continue;
+                JSONObject variant = findVariant(part.optJSONArray("variants"), selected);
+                if (variant == null) continue;
+
+                String overlayPath = texturePath(variant.opt("texture"));
+                if (overlayPath.isEmpty()) {
+                    overlayPath = texturePath(part.opt("textureTemplate"));
+                    overlayPath = resolveSkinTemplate(overlayPath, selected, parts);
+                }
+                if (overlayPath.isEmpty()) continue;
+                Bitmap overlay = store.readTexture(overlayPath);
+                if (overlay == null) continue;
+
+                String target = part.optString("textureTarget", mainTextureKey);
+                if (target.isEmpty() || "null".equalsIgnoreCase(target)) target = mainTextureKey;
+                if (!target.equals(mainTextureKey)) {
+                    // Vanilla stores secondary texture targets under skinpart-{target};
+                    // these are separate shape textures rather than overlays on the body.
+                    bitmaps.put("key:skinpart-" + target, overlay);
+                    continue;
+                }
+
+                Bitmap base = composed.get(target);
+                if (base == null) base = mainTexture;
+                if (base == null) continue;
+
+                Bitmap copy = copyBitmap(base);
+                Canvas canvas = new Canvas(copy);
+                int[] offset = intPair(part.opt("textureRenderTo"));
+                Paint paint = new Paint();
+                paint.setFilterBitmap(false);
+                canvas.drawBitmap(overlay, offset[0], offset[1], paint);
+                composed.put(target, copy);
+            }
+            for (Map.Entry<String, Bitmap> entry : composed.entrySet()) {
+                String key = entry.getKey();
+                Bitmap value = entry.getValue();
+                bitmaps.put("main:" + key, value);
+                if (key.equals(mainTextureKey)) mainTexture = value;
+            }
+        }
+
+        private String resolveSkinTemplate(String template, String code, JSONArray parts) {
+            if (template == null) return "";
+            String result = template.replace("{code}", code == null ? "" : code);
+            for (int i = 0; i < parts.length(); i++) {
+                JSONObject part = parts.optJSONObject(i);
+                if (part == null) continue;
+                String partCode = part.optString("code", "");
+                if (partCode.isEmpty()) continue;
+                String placeholder = "{" + partCode + "}";
+                if (!result.contains(placeholder)) continue;
+                String selected = profile.skinParts.get(partCode);
+                if (selected == null || selected.isEmpty()) {
+                    JSONArray variants = part.optJSONArray("variants");
+                    JSONObject first = variants == null ? null : variants.optJSONObject(0);
+                    if (first != null) selected = first.optString("code", "");
+                }
+                if (selected != null && !selected.isEmpty()) result = result.replace(placeholder, selected);
+            }
+            return result;
+        }
+
+        private void addShape(JSONObject shape, float[] parentTransform,
+                              Map<String, String> entityTexturePaths,
+                              JSONObject shapeTextures, boolean recordAnchors) throws IOException {
+            if (shape == null) return;
+            int texWidth = Math.max(1, shape.optInt("textureWidth", 16));
+            int texHeight = Math.max(1, shape.optInt("textureHeight", 16));
+            JSONArray elements = shape.optJSONArray("elements");
+            if (elements == null) elements = shape.optJSONArray("Elements");
+            if (elements == null) return;
+            for (int i = 0; i < elements.length(); i++) {
+                JSONObject element = elements.optJSONObject(i);
+                if (element != null) addElement(element, parentTransform, entityTexturePaths,
+                        shapeTextures, texWidth, texHeight, recordAnchors);
+            }
+        }
+
+        private void addElement(JSONObject element, float[] parentTransform,
+                                Map<String, String> entityTexturePaths,
+                                JSONObject shapeTextures, int texWidth, int texHeight,
+                                boolean recordAnchors) throws IOException {
+            float[] from = floatArray(element.optJSONArray("from"), new float[]{0, 0, 0});
+            float[] to = floatArray(element.optJSONArray("to"), new float[]{0, 0, 0});
+            float[] origin = floatArray(element.optJSONArray("rotationOrigin"), new float[]{0, 0, 0});
+            float[] size = new float[]{
+                    (to[0] - from[0]) / 16f,
+                    (to[1] - from[1]) / 16f,
+                    (to[2] - from[2]) / 16f
+            };
+            float originX = origin[0] / 16f;
+            float originY = origin[1] / 16f;
+            float originZ = origin[2] / 16f;
+
+            // Vintage Story ShapeElement.GetLocalTransformMatrix(0):
+            // T(origin) * Rx * Ry * Rz * S * T(from - origin), with model
+            // coordinates converted from 16-pixel units to world units.
+            float[] local = identity();
+            Matrix.translateM(local, 0, originX, originY, originZ);
+            Matrix.rotateM(local, 0, (float) element.optDouble("rotationX", 0), 1f, 0f, 0f);
+            Matrix.rotateM(local, 0, (float) element.optDouble("rotationY", 0), 0f, 1f, 0f);
+            Matrix.rotateM(local, 0, (float) element.optDouble("rotationZ", 0), 0f, 0f, 1f);
+            Matrix.scaleM(local, 0,
+                    (float) element.optDouble("scaleX", 1),
+                    (float) element.optDouble("scaleY", 1),
+                    (float) element.optDouble("scaleZ", 1));
+            Matrix.translateM(local, 0,
+                    from[0] / 16f - originX,
+                    from[1] / 16f - originY,
+                    from[2] / 16f - originZ);
+
+            String stepParentName = element.optString("stepParentName", "");
+            float[] effectiveParent = parentTransform;
+            if (!stepParentName.isEmpty()) {
+                float[] attachment = anchors.get(stepParentName.toLowerCase(Locale.ROOT));
+                // Vintage Story step-parented wearable/skin elements attach to a
+                // named limb on the original Seraph, rather than to world origin.
+                if (attachment == null) return;
+                effectiveParent = attachment;
+            }
+
+            float[] transform = new float[16];
+            Matrix.multiplyMM(transform, 0, effectiveParent, 0, local, 0);
+
+            String elementName = element.optString("name", "");
+            // Keep the attachment transform even when this base element is hidden
+            // and replaced by a skinnable head/hair/beard shape.
+            if (recordAnchors && !elementName.isEmpty()) {
+                anchors.put(elementName.toLowerCase(Locale.ROOT), transform.clone());
+            }
+            if (recordAnchors && !elementName.isEmpty()
+                    && disabledElements.contains(elementName.toLowerCase(Locale.ROOT))) {
+                return;
+            }
+
+            JSONObject faces = element.optJSONObject("faces");
+            if (faces != null) {
+                for (String face : new String[]{"north", "south", "east", "west", "up", "down"}) {
+                    JSONObject faceData = faces.optJSONObject(face);
+                    if (faceData == null || !faceData.optBoolean("enabled", true)) continue;
+                    String textureCode = faceData.optString("texture", "");
+                    Bitmap texture = resolveFaceTexture(textureCode, shapeTextures, entityTexturePaths);
+                    if (texture == null) continue;
+                    String textureKey = textureKey(textureCode, shapeTextures, entityTexturePaths);
+                    if (textureKey == null) textureKey = "texture-" + System.identityHashCode(texture);
+                    MeshBucket bucket = buckets.get(textureKey);
+                    if (bucket == null) {
+                        bucket = new MeshBucket(textureKey, texture);
+                        buckets.put(textureKey, bucket);
+                    }
+                    float[] uv = floatArray(faceData.optJSONArray("uv"), new float[]{0, 0, 16, 16});
+                    int[] dimensions = textureDimensions(shape, textureCode, texWidth, texHeight);
+                    addFace(bucket, face, size, uv, dimensions[0], dimensions[1],
+                            (float) faceData.optDouble("rotation", 0), transform);
+                }
+            }
+
+            JSONArray children = element.optJSONArray("children");
+            if (children != null) {
+                for (int i = 0; i < children.length(); i++) {
+                    JSONObject child = children.optJSONObject(i);
+                    if (child != null) addElement(child, transform, entityTexturePaths,
+                            shapeTextures, texWidth, texHeight, recordAnchors);
+                }
+            }
+        }
+
+
+        private static int[] textureDimensions(JSONObject shape, String textureCode,
+                                                int fallbackWidth, int fallbackHeight) {
+            JSONObject sizes = shape.optJSONObject("textureSizes");
+            if (sizes != null && textureCode != null) {
+                Object value = sizes.opt(textureCode);
+                if (value == null && textureCode.startsWith("#")) value = sizes.opt(textureCode.substring(1));
+                if (value instanceof JSONArray) {
+                    JSONArray array = (JSONArray) value;
+                    if (array.length() >= 2) {
+                        return new int[]{Math.max(1, array.optInt(0, fallbackWidth)),
+                                Math.max(1, array.optInt(1, fallbackHeight))};
+                    }
+                }
+                if (value instanceof JSONObject) {
+                    JSONObject object = (JSONObject) value;
+                    return new int[]{Math.max(1, object.optInt("width", fallbackWidth)),
+                            Math.max(1, object.optInt("height", fallbackHeight))};
+                }
+            }
+            return new int[]{fallbackWidth, fallbackHeight};
+        }
+
+        private Bitmap resolveFaceTexture(String token, JSONObject shapeTextures,
+                                          Map<String, String> entityTexturePaths) throws IOException {
+            String textureCode = token == null ? "" : (token.startsWith("#") ? token.substring(1) : token);
+            Bitmap attached = bitmaps.get("key:" + textureCode);
+            if (attached != null) return attached;
+            String path = resolveTexturePath(token, shapeTextures, entityTexturePaths);
+            if ("$main".equals(path)) return mainTexture;
+            if (path == null || path.isEmpty()) return mainTexture;
+            if (path.startsWith("@key:")) return bitmaps.get("key:" + path.substring(5));
+            Bitmap known = bitmaps.get(path);
+            if (known != null) return known;
+            Bitmap bitmap = store.readTexture(path);
+            if (bitmap != null) bitmaps.put(path, bitmap);
+            return bitmap == null ? mainTexture : bitmap;
+        }
+
+        private String textureKey(String token, JSONObject shapeTextures,
+                                  Map<String, String> entityTexturePaths) {
+            String path = resolveTexturePath(token, shapeTextures, entityTexturePaths);
+            if ("$main".equals(path)) return "main:" + mainTextureKey;
+            if (path != null && path.startsWith("@key:")) return path;
+            return path == null || path.isEmpty() ? "main:" + mainTextureKey : path;
+        }
+
+        private String resolveTexturePath(String token, JSONObject shapeTextures,
+                                          Map<String, String> entityTexturePaths) {
+            if (token == null || token.isEmpty()) return "$main";
+            String key = token.startsWith("#") ? token.substring(1) : token;
+            if (bitmaps.containsKey("key:" + key)) return "@key:" + key;
+            if ("all".equalsIgnoreCase(key)) return "$main";
+            String path = shapeTextures == null ? "" : texturePath(shapeTextures.opt(key));
+            if (!path.isEmpty()) {
+                if (key.equals(mainTextureKey)) return "$main";
+                return path;
+            }
+            path = entityTexturePaths.get(key);
+            if (path != null && !path.isEmpty()) {
+                if (key.equals(mainTextureKey)) return "$main";
+                return path;
+            }
+            if (key.equals(mainTextureKey) || key.equals("seraph")) return "$main";
+            return key.contains("/") ? key : "$main";
+        }
+
+        private static String compositeBase(Object value) {
+            if (value instanceof String) return ((String) value).trim();
+            if (value instanceof JSONObject) {
+                JSONObject object = (JSONObject) value;
+                String base = object.optString("base", "");
+                if (base.isEmpty()) base = object.optString("Base", "");
+                return base.trim();
+            }
+            return "";
+        }
+
+        private static String texturePath(Object value) {
+            String path = compositeBase(value);
+            if (path.isEmpty() && value instanceof String) path = ((String) value).trim();
+            return path;
+        }
+
+        private static JSONObject findVariant(JSONArray variants, String selected) {
+            if (variants == null || selected == null) return null;
+            for (int i = 0; i < variants.length(); i++) {
+                JSONObject variant = variants.optJSONObject(i);
+                if (variant != null && selected.equals(variant.optString("code", ""))) return variant;
+            }
+            return null;
+        }
+
+        private static int[] intPair(Object value) {
+            if (value instanceof JSONArray) {
+                JSONArray array = (JSONArray) value;
+                return new int[]{array.optInt(0, 0), array.optInt(1, 0)};
+            }
+            if (value instanceof JSONObject) {
+                JSONObject object = (JSONObject) value;
+                return new int[]{object.optInt("x", 0), object.optInt("y", 0)};
+            }
+            return new int[]{0, 0};
+        }
+
+        private static float[] floatArray(JSONArray array, float[] fallback) {
+            if (array == null || array.length() < fallback.length) return fallback.clone();
+            float[] values = new float[fallback.length];
+            for (int i = 0; i < values.length; i++) {
+                values[i] = (float) array.optDouble(i, fallback[i]);
+            }
+            return values;
+        }
+
+        private static float[] identity() {
+            float[] matrix = new float[16];
+            Matrix.setIdentityM(matrix, 0);
+            return matrix;
+        }
+
+        private static void applyModelTransform(float[] parent, JSONObject data) {
+            if (data == null) return;
+
+            // Vintage Story ModelTransformNoDefaults stores its vectors as
+            // {x,y,z} objects and applies T(translation) T(origin) Rx Ry Rz
+            // S(scaleXYZ) T(-origin). A scalar "scale" multiplies all axes.
+            float[] translation = vector3(data.opt("translation"), new float[]{0, 0, 0});
+            float[] rotation = vector3(data.opt("rotation"), new float[]{0, 0, 0});
+            float[] origin = vector3(data.opt("origin"), new float[]{0.5f, 0.5f, 0.5f});
+            float[] scale = vector3(data.opt("scaleXYZ"), new float[]{1, 1, 1});
+            float uniform = (float) data.optDouble("scale", 1);
+            scale[0] *= uniform;
+            scale[1] *= uniform;
+            scale[2] *= uniform;
+
+            Matrix.translateM(parent, 0, translation[0], translation[1], translation[2]);
+            Matrix.translateM(parent, 0, origin[0], origin[1], origin[2]);
+            Matrix.rotateM(parent, 0, rotation[0], 1f, 0f, 0f);
+            Matrix.rotateM(parent, 0, rotation[1], 0f, 1f, 0f);
+            Matrix.rotateM(parent, 0, rotation[2], 0f, 0f, 1f);
+            Matrix.scaleM(parent, 0, scale[0], scale[1], scale[2]);
+            Matrix.translateM(parent, 0, -origin[0], -origin[1], -origin[2]);
+        }
+
+        private static float[] vector3(Object value, float[] fallback) {
+            if (value instanceof JSONArray) return floatArray((JSONArray) value, fallback);
+            if (value instanceof JSONObject) {
+                JSONObject object = (JSONObject) value;
+                return new float[]{
+                        (float) object.optDouble("x", fallback[0]),
+                        (float) object.optDouble("y", fallback[1]),
+                        (float) object.optDouble("z", fallback[2])
+                };
+            }
+            return fallback.clone();
+        }
+
+        private static Bitmap copyBitmap(Bitmap source) {
+            Bitmap.Config config = source.getConfig() == null ? Bitmap.Config.ARGB_8888 : source.getConfig();
+            return source.copy(config, true);
+        }
+
+        private void addFace(MeshBucket bucket, String face, float[] size,
+                             float[] uv, int textureWidth, int textureHeight,
+                             float faceRotation, float[] transform) {
+            // Each ShapeElement cube is built from its local zero corner; the
+            // From translation is already part of its local transform matrix.
+            float x1 = 0f, y1 = 0f, z1 = 0f;
+            float x2 = size[0], y2 = size[1], z2 = size[2];
+            float[][] points;
+            float[] normal;
+            switch (face) {
+                case "north":
+                    points = new float[][]{{x1,y1,z1},{x2,y1,z1},{x2,y2,z1},{x1,y2,z1}};
+                    normal = new float[]{0,0,-1}; break;
+                case "south":
+                    points = new float[][]{{x2,y1,z2},{x1,y1,z2},{x1,y2,z2},{x2,y2,z2}};
+                    normal = new float[]{0,0,1}; break;
+                case "east":
+                    points = new float[][]{{x2,y1,z1},{x2,y1,z2},{x2,y2,z2},{x2,y2,z1}};
+                    normal = new float[]{1,0,0}; break;
+                case "west":
+                    points = new float[][]{{x1,y1,z2},{x1,y1,z1},{x1,y2,z1},{x1,y2,z2}};
+                    normal = new float[]{-1,0,0}; break;
+                case "up":
+                    points = new float[][]{{x1,y2,z1},{x2,y2,z1},{x2,y2,z2},{x1,y2,z2}};
+                    normal = new float[]{0,1,0}; break;
+                default:
+                    points = new float[][]{{x1,y1,z2},{x2,y1,z2},{x2,y1,z1},{x1,y1,z1}};
+                    normal = new float[]{0,-1,0}; break;
+            }
+
+            // Shape UV values are already in texture pixels. Shape.TextureWidth,
+            // TextureHeight and per-texture TextureSizes are the exact UV domains.
+            float u1 = uv[0], v1 = uv[1];
+            float u2 = uv[2], v2 = uv[3];
+            float[][] baseTex = {{u1,v2},{u2,v2},{u2,v1},{u1,v1}};
+            float[][] tex = new float[4][2];
+            int quarterTurns = ((int) Math.round(faceRotation / 90f)) % 4;
+            if (quarterTurns < 0) quarterTurns += 4;
+            for (int i = 0; i < 4; i++) {
+                int sourceIndex = (i + quarterTurns) & 3;
+                tex[i][0] = baseTex[sourceIndex][0];
+                tex[i][1] = baseTex[sourceIndex][1];
+            }
+            int[] order = {0,1,2,0,2,3};
+            for (int index : order) {
+                float[] point = points[index];
+                float[] in = {point[0], point[1], point[2], 1f};
+                float[] out = new float[4];
+                Matrix.multiplyMV(out, 0, transform, 0, in, 0);
+                float[] nIn = {normal[0], normal[1], normal[2], 0f};
+                float[] nOut = new float[4];
+                Matrix.multiplyMV(nOut, 0, transform, 0, nIn, 0);
+                float length = (float) Math.sqrt(nOut[0]*nOut[0] + nOut[1]*nOut[1] + nOut[2]*nOut[2]);
+                if (length < 0.0001f) length = 1f;
+                float px = out[0], py = out[1], pz = out[2];
+                bounds.add(px, py, pz);
+                float u = tex[index][0] / Math.max(1f, textureWidth);
+                float v = 1f - tex[index][1] / Math.max(1f, textureHeight);
+                bucket.vertex(px, py, pz, u, v,
+                        nOut[0]/length, nOut[1]/length, nOut[2]/length);
+            }
+        }
+    }
+}
+).toString());
+        }
+
+        private static String resolveGearTemplate(String path, String shapeVariant, String textureVariant) {
+            if (path == null) return "";
+            return path.replace("{variant}", shapeVariant == null ? "" : shapeVariant)
+                    .replace("{shapevariant}", shapeVariant == null ? "" : shapeVariant)
+                    .replace("{texturevariant}", textureVariant == null ? "" : textureVariant);
+        }
+
+        private void addWornGear(Map<String, String> entityTexturePaths) throws IOException {
+            if (profile.equippedItems == null || profile.equippedItems.isEmpty()) return;
+            for (CarlPlayerProfile.EquippedItem worn : profile.equippedItems) {
+                if (worn.itemClass != 1 || worn.code == null || worn.code.isEmpty()) continue;
+                JSONObject item = store.readJson("itemtypes", worn.code);
+                if (item == null) continue;
+                JSONObject attributes = item.optJSONObject("attributes");
+                JSONObject attachable = attributes == null ? null : attributes.optJSONObject("attachableToEntity");
+                String shapeVariant = worn.shapeVariant == null ? "" : worn.shapeVariant;
+                String textureVariant = worn.textureVariant == null ? "" : worn.textureVariant;
+                JSONObject shapeSource = resolveAttachedShape(attachable, shapeVariant);
+                if (shapeSource == null) shapeSource = item.optJSONObject("shape");
+                if (shapeSource == null) continue;
+
+                String shapePath = resolveGearTemplate(compositeBase(shapeSource), shapeVariant, textureVariant);
                 if (shapePath.isEmpty()) continue;
                 JSONObject shape = store.readJson("shapes", shapePath);
                 if (shape == null) continue;
