@@ -66,6 +66,10 @@ jobs:
           (cd upstream && git rev-parse HEAD) > UPSTREAM_COMMIT.txt
           cat UPSTREAM_COMMIT.txt
 
+      - name: "CARLBOOTSTRAP: test Android version and update identity"
+        shell: bash
+        run: python3 tools/test_prepare_upstream_version.py
+
       - name: Apply private-test CARLBOOTSTRAP modifications
         shell: bash
         run: python3 tools/prepare_upstream.py upstream
