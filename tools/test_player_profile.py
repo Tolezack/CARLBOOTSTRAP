@@ -23,6 +23,9 @@ def main():
         "selectWorld", "WorldSave", "readBinaryString", "valueLength |= (current & 0x7f)",
         "indexOf(byte[] bytes, byte[] pattern, int from)",
         "world == null", "lastSkinSelection belongs to clientsettings",
+        "inventoriesSerialized", "parseWorldPlayerData", "parseItemIdsFromSaveGame",
+        "readWorldAppearance", "character-", "parseEquippedItems", "equippedItems",
+        "shapeVariant", "textureVariant", "readTreeValue", "case 7:",
     ):
         assert token in profile, f"Missing player/profile support: {token}"
 
@@ -35,6 +38,9 @@ def main():
         "entity/humanoid/seraph-faceless",
         "GLES20", "GLSurfaceView", "GL_TEXTURE_2D",
         "skinnableParts", "stepParentElementTo", "textureRenderTo",
+        "seraphskinnableparts", "mergeSkinnableParts", "resolveSkinTemplate",
+        "textureDimensions", "stepParentName", "addWornGear",
+        "applyWornSkinTextures", "collectWornGearDisabledElements",
         "uv[3]", "disableElements", "GL_TEXTURE_2D", "seraph", "textures",
     ):
         assert token in model, f"3D model renderer missing: {token}"
@@ -74,8 +80,13 @@ def main():
     assert "new CarlPlayerModelView(this, profile, null, false, true)" in menu
     assert "profileAvatarView.onResume()" in menu
     assert "profileAvatar.setText" not in menu
+    assert "ROUPAS E ARMADURAS DESTE MUNDO" in menu
+    assert "worn.slotName" in menu
+    assert "worn.armor" in menu
+    assert "equippedItems.toString()" in menu
+    assert "profile.equippedItems.toString()" in model
 
-    print("PASS: per-world save selection, BinaryWriter skin decoding, Vintage Story element transforms and 3D profile thumbnail")
+    print("PASS: per-world appearance, equipped item parsing, Seraph textures, wearable shapes, UV mapping and centered 3D profile icon")
 
 
 if __name__ == "__main__":
