@@ -112,8 +112,15 @@ def main():
     assert "texturePrefixCode, texWidth, texHeight" in model
     assert 'bitmaps.put("key:skinpart-" + mainTextureKey, composed)' in model
     assert "canvas.drawBitmap(overlay, offset[0], offset[1], paint)" in model
+    assert "String templatePath = texturePath(part.opt(\"textureTemplate\"))" in model
+    assert 'templatePath.isEmpty() ?' in model
+    assert "selectedSkin" not in model
+    assert "underwearTexture" not in model
+    assert "TesselationMetaData" not in model
+    assert "removeIgnoredElements" in model
+    assert "KeepElements" in model or "keepElements" in model
 
-    print("PASS: per-world appearance, correct Seraph texture targets, step-parented clothing, skin overlays and front-facing 3D profile")
+    print("PASS: per-world appearance, vanilla player yaw, skin-part attachment, texture templates, wearable texture precedence and front-facing profile")
 
 
 if __name__ == "__main__":
