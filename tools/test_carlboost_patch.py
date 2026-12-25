@@ -50,7 +50,7 @@ class CarlSettingsActivity {
     assert 'restoreLegacyShaderSettings' in safe_source
     assert 'shadowMapQuality' in safe_source  # legacy settings are restored, never lowered
     assert 'Correção GLSL: ATIVADA' in settings
-    assert 'não reduz shadowMapQuality' in settings
+    assert 'Não reduz shadowMapQuality' in settings
     try:
         move(root)
     except RuntimeError:
