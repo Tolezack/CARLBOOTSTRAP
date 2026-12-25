@@ -776,6 +776,15 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                     String name = disabled.optString(n, "");
                     if (!name.isEmpty()) disabledElements.add(name.toLowerCase(Locale.ROOT));
                 }
+
+                // BehaviorContainer applies KeepElements after DisableElements so
+                // one wearable can preserve a body element covered by another.
+                JSONArray keep = attachable == null ? null : attachable.optJSONArray("keepElements");
+                if (keep == null && attrs != null) keep = attrs.optJSONArray("keepElements");
+                if (keep != null) for (int n = 0; n < keep.length(); n++) {
+                    String name = keep.optString(n, "");
+                    if (!name.isEmpty()) disabledElements.remove(name.toLowerCase(Locale.ROOT));
+                }
             }
         }
 
