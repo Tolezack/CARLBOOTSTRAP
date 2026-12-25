@@ -23,6 +23,7 @@ import android.graphics.Color;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -71,7 +72,10 @@ public final class CarlMenuActivity extends Activity {
     private LinearLayout navigationBar;
     private TextView[] navigationItems = new TextView[6];
     private int currentPage = 0;
-    private Button footerPlayButton;
+    private TextView profileNameView;
+    private TextView profileSubtitleView;
+    private ImageView profileAvatar;
+    private CarlPlayerProfile.Profile currentProfile;
 
     private static final int PAGE_HOME = 0;
     private static final int PAGE_INSTALLS = 1;
@@ -128,25 +132,31 @@ public final class CarlMenuActivity extends Activity {
         LinearLayout brandRow = new LinearLayout(this);
         brandRow.setOrientation(LinearLayout.HORIZONTAL);
         brandRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView logo = new TextView(this);
-        logo.setText("V");
-        logo.setTextColor(Color.WHITE);
-        logo.setTextSize(22);
-        logo.setGravity(Gravity.CENTER);
-        logo.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        logo.setBackground(makeBackground(new int[]{0xb47c9850, 0x99506439},
-                GradientDrawable.Orientation.TL_BR, 0, 0x557f985e));
-        brandRow.addView(logo, new LinearLayout.LayoutParams(dp(39), dp(39)));
+        brandRow.setPadding(dp(2), dp(2), dp(2), dp(2));
+        brandRow.setBackground(makeBackground(new int[]{0x442b3828, 0x2210170f},
+                GradientDrawable.Orientation.TOP_BOTTOM, 0, 0x557f9565));
+
+        profileAvatar = new ImageView(this);
+        profileAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        profileAvatar.setBackground(makeBackground(new int[]{0xff263526, 0xff263526},
+                GradientDrawable.Orientation.TOP_BOTTOM, dp(22), 0xff91ad65));
+        profileAvatar.setClipToOutline(true);
+        brandRow.addView(profileAvatar, new LinearLayout.LayoutParams(dp(42), dp(42)));
 
         LinearLayout brandText = new LinearLayout(this);
         brandText.setOrientation(LinearLayout.VERTICAL);
         brandText.setPadding(dp(9), 0, 0, 0);
-        TextView brand = addText(brandText, "CARLBOOTSTRAP", 13, Color.WHITE);
-        brand.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        TextView subtitle = addText(brandText, "VINTAGE STORY", 8, TEXT_MUTED);
-        subtitle.setLetterSpacing(0.08f);
+        profileNameView = addText(brandText, "Jogador", 13, Color.WHITE);
+        profileNameView.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        profileNameView.setMaxLines(1);
+        profileNameView.setEllipsize(TextUtils.TruncateAt.END);
+        profileSubtitleView = addText(brandText, "PERFIL DO JOGADOR", 8, TEXT_MUTED);
+        profileSubtitleView.setLetterSpacing(0.08f);
         brandRow.addView(brandText, new LinearLayout.LayoutParams(0, -2, 1));
         sidebar.addView(brandRow);
+        brandRow.setFocusable(true);
+        brandRow.setOnClickListener(v -> showPlayerProfile());
+        brandRow.setContentDescription("Abrir perfil do jogador");
 
         View railDivider = new View(this);
         railDivider.setBackgroundColor(0x557f9565);
@@ -238,18 +248,7 @@ public final class CarlMenuActivity extends Activity {
         cancelButton.setMinHeight(dp(34));
         operationStatusCard.setVisibility(View.GONE);
 
-        // Compact footer with only the launch action.
-        LinearLayout footer = new LinearLayout(this);
-        footer.setOrientation(LinearLayout.HORIZONTAL);
-        footer.setGravity(Gravity.CENTER);
-        footer.setPadding(dp(8), dp(5), dp(8), dp(5));
-        footer.setBackground(makeBackground(new int[]{0xaa172117, 0x99101610},
-                GradientDrawable.Orientation.TOP_BOTTOM, 0, 0x557f9565));
-        footerPlayButton = addPrimaryButton(footer, "▶  JOGAR", this::launchGame);
-        LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(dp(208), dp(42));
-        footerPlayButton.setLayoutParams(playParams);
-        main.addView(footer, new LinearLayout.LayoutParams(-1, -2));
-
+        // No bottom play button: the page content occupies the available height.
         setContentView(root);
         hideSystemBars();
         refreshInstanceLabel();
@@ -319,7 +318,6 @@ public final class CarlMenuActivity extends Activity {
         else buildSettingsPage();
 
         updateNavigationSelection();
-        if (footerPlayButton != null) footerPlayButton.setEnabled(!busy);
     }
 
     private void buildDownloadsPage() {
@@ -371,7 +369,7 @@ public final class CarlMenuActivity extends Activity {
                 ? "Sua instalação está pronta para preparar o runtime e iniciar."
                 : "Importe o pacote .tar.gz original para começar. Suas instâncias ficam separadas.",
                 12, 0xffe0e5d8);
-        addPrimaryButton(hero, installed ? "ABRIR VERIFICAÇÃO E JOGAR" : "INSTALAR JOGO (.tar.gz)",
+        addPrimaryButton(hero, installed ? "VERIFICAR INSTALAÇÃO" : "INSTALAR JOGO (.tar.gz)",
                 this::launchGame);
 
         LinearLayout instanceCard = makeCard(contentColumn, BG_CARD);
@@ -820,7 +818,80 @@ public final class CarlMenuActivity extends Activity {
     }
 
     private void refreshInstanceLabel() {
-        if (footerPlayButton != null) footerPlayButton.setEnabled(!busy);
+        currentProfile = CarlPlayerProfile.load(this);
+        if (profileNameView != null) profileNameView.setText(currentProfile.name);
+        if (profileAvatar != null && currentProfile.avatar != null)
+            profileAvatar.setImageBitmap(currentProfile.avatar);
+        if (profileSubtitleView != null) {
+            String world = currentProfile.worldName;
+            profileSubtitleView.setText("PERFIL  •  " + world);
+            profileSubtitleView.setMaxLines(1);
+            profileSubtitleView.setEllipsize(TextUtils.TruncateAt.END);
+        }
+    }
+
+    private void showPlayerProfile() {
+        if (currentProfile == null) refreshInstanceLabel();
+        CarlPlayerProfile.Profile profile = currentProfile;
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(14), dp(8), dp(14), dp(8));
+
+        LinearLayout identity = new LinearLayout(this);
+        identity.setOrientation(LinearLayout.HORIZONTAL);
+        identity.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView portrait = new ImageView(this);
+        portrait.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        portrait.setImageBitmap(profile.avatar);
+        portrait.setBackground(makeBackground(new int[]{0xff263526, 0xff263526},
+                GradientDrawable.Orientation.TOP_BOTTOM, dp(42), 0xff91ad65));
+        portrait.setClipToOutline(true);
+        identity.addView(portrait, new LinearLayout.LayoutParams(dp(82), dp(82)));
+
+        LinearLayout identityText = new LinearLayout(this);
+        identityText.setOrientation(LinearLayout.VERTICAL);
+        identityText.setPadding(dp(12), 0, 0, 0);
+        TextView name = addText(identityText, profile.name, 19, Color.WHITE);
+        name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        addText(identityText, "Vintage Story", 11, ACCENT_GREEN);
+        addText(identityText, "UID: " + profile.playerUid, 9, TEXT_MUTED);
+        identity.addView(identityText, new LinearLayout.LayoutParams(0, -2, 1));
+        content.addView(identity);
+
+        TextView worldTitle = addText(content, "ÚLTIMO MUNDO SALVO", 9, ACCENT_GREEN);
+        worldTitle.setPadding(0, dp(13), 0, dp(3));
+        addText(content, profile.worldName, 13, Color.WHITE);
+
+        TextView appearanceTitle = addText(content, "APARÊNCIA DO ÚLTIMO PERSONAGEM", 9, ACCENT_GREEN);
+        appearanceTitle.setPadding(0, dp(13), 0, dp(5));
+        if (profile.skinParts.isEmpty()) {
+            addText(content, "Ainda não foi encontrada uma seleção de aparência em clientsettings.json.",
+                    11, TEXT_MUTED);
+        } else {
+            for (java.util.Map.Entry<String, String> entry : profile.skinParts.entrySet()) {
+                LinearLayout line = new LinearLayout(this);
+                line.setOrientation(LinearLayout.HORIZONTAL);
+                line.setGravity(Gravity.CENTER_VERTICAL);
+                line.setPadding(dp(2), dp(4), dp(2), dp(4));
+                TextView part = addText(line, CarlPlayerProfile.displayName(entry.getKey()),
+                        11, TEXT_MUTED);
+                part.setMaxLines(1);
+                line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+                TextView value = addText(line, entry.getValue(), 11, Color.WHITE);
+                value.setGravity(Gravity.RIGHT);
+                line.addView(new View(this), new LinearLayout.LayoutParams(dp(5), 1));
+                content.addView(line);
+            }
+        }
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
+        new AlertDialog.Builder(this)
+                .setTitle("PERFIL DO JOGADOR")
+                .setView(scroll)
+                .setPositiveButton("FECHAR", null)
+                .show();
     }
     private void chooseInstance() {
         if(busy) return;

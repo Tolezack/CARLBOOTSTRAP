@@ -32,6 +32,13 @@ def main():
     assert 'operationStatusCard.setVisibility(View.GONE);' in ui
     assert '"INSTALAÇÃO ATIVA"' not in ui
     assert "instanceLabel" not in ui
+    assert "footerPlayButton" not in ui
+    assert '"JOGAR"' not in ui and "JOGAR" not in ui
+    assert "profileNameView" in ui
+    assert "profileAvatar" in ui
+    assert "showPlayerProfile()" in ui
+    assert "CarlPlayerProfile.load(this)" in ui
+    assert "lastSkinSelection" not in ui  # Skin parsing belongs to CarlPlayerProfile.java.
     assert "hideSystemBars()" in ui
     assert "SYSTEM_UI_FLAG_FULLSCREEN" in ui
     assert "SYSTEM_UI_FLAG_HIDE_NAVIGATION" in ui
@@ -62,6 +69,7 @@ def main():
     assert "CarlMenuActivity.java" in folder_patch
     assert "CarlCatalogActivity.java" in folder_patch
     assert "CarlTransferState.java" in folder_patch
+    assert "CarlPlayerProfile.java" in folder_patch
     assert 'android:screenOrientation="landscape"' in folder_patch
     assert 'Reference" / "10.jpg' in folder_patch
     # Instance-install patch still depends on the create-then-open anchor in the template.

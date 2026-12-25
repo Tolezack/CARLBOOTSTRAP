@@ -71,6 +71,7 @@ def main() -> None:
     assert 'Reference" / "10.jpg' in folder_patch
     assert "CarlCatalogActivity.java" in folder_patch
     assert "CarlTransferState.java" in folder_patch
+    assert "CarlPlayerProfile.java" in folder_patch
     assert "carlbootstrap-background.jpg" in folder_patch
     assert "android.permission.INTERNET" in folder_patch
     assert 'for activity_name in ("AssetsCheckActivity", "MainActivity")' in folder_patch
