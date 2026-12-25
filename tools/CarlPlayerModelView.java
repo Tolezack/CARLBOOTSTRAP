@@ -594,17 +594,41 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 JSONObject partShape = store.readJson("shapes", partShapePath);
                 if (partShape == null) continue;
 
+                // Vanilla's EntityBehaviorExtraSkinnable subclasses every skin shape
+                // with "skinpart-" before attaching it. This prefixes element names,
+                // face texture codes and TextureSizes keys. Root elements without a
+                // StepParentName are deliberately invisible.
                 float[] parent = identity();
                 JSONObject parentData = shapeSource.optJSONObject("stepParentElementTo");
                 if (parentData == null) parentData = variant.optJSONObject("stepParentElementTo");
-                String parentName = parentData == null ? "" : parentData.optString("elementName", "");
+                String parentName = parentData == null ? ""
+                        : parentData.optString("elementName", parentData.optString("ElementName", ""));
+                boolean wholePartAttached = false;
                 if (!parentName.isEmpty()) {
                     float[] found = anchors.get(parentName.toLowerCase(Locale.ROOT));
-                    if (found != null) parent = found.clone();
+                    if (found != null) {
+                        parent = found.clone();
+                        wholePartAttached = true;
+                    }
                 }
                 applyModelTransform(parent, parentData);
-                addShape(partShape, parent, entityTexturePaths,
-                        partShape.optJSONObject("textures"), false);
+
+                JSONObject rawPartTextures = partShape.optJSONObject("textures");
+                JSONObject prefixedPartTextures = new JSONObject();
+                Map<String, String> partTexturePaths = new HashMap<>(entityTexturePaths);
+                if (rawPartTextures != null) {
+                    copyTextureMembersWithPrefix(rawPartTextures, prefixedPartTextures, "skinpart-");
+                    JSONArray textureNames = rawPartTextures.names();
+                    for (int t = 0; textureNames != null && t < textureNames.length(); t++) {
+                        String key = textureNames.optString(t, "");
+                        String texture = texturePath(rawPartTextures.opt(key));
+                        if (!key.isEmpty() && !texture.isEmpty()) {
+                            partTexturePaths.put("skinpart-" + key, texture);
+                        }
+                    }
+                }
+                addShape(partShape, parent, partTexturePaths, prefixedPartTextures,
+                        false, !wholePartAttached, "skinpart-");
             }
 
             addWornGear(entityTexturePaths);
@@ -646,6 +670,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             bitmaps.put("key:" + mainTextureKey, mainTexture);
             bitmaps.put("key:seraph", mainTexture);
             bitmaps.put("key:skin", mainTexture);
+            bitmaps.put("key:skinpart-" + mainTextureKey, mainTexture);
 
             String eyeColor = profile.skinParts.get("eyecolor");
             if (eyeColor == null || eyeColor.isEmpty() || "none".equalsIgnoreCase(eyeColor)) {
@@ -653,7 +678,10 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             }
             Bitmap eyeTexture = store.readTexture(
                     "entity/humanoid/seraphskinparts/eyes/" + eyeColor);
-            if (eyeTexture != null) bitmaps.put("key:eye", eyeTexture);
+            if (eyeTexture != null) {
+                bitmaps.put("key:eye", eyeTexture);
+                bitmaps.put("key:skinpart-eye", eyeTexture);
+            }
 
             String hairColor = profile.skinParts.get("haircolor");
             if (hairColor == null || hairColor.isEmpty() || "none".equalsIgnoreCase(hairColor)) {
@@ -661,7 +689,10 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             }
             Bitmap hairTexture = store.readTexture(
                     "entity/humanoid/seraphskinparts/hair/" + hairColor);
-            if (hairTexture != null) bitmaps.put("key:hair", hairTexture);
+            if (hairTexture != null) {
+                bitmaps.put("key:hair", hairTexture);
+                bitmaps.put("key:skinpart-hair", hairTexture);
+            }
 
             // Underwear is composited into the base Seraph skin in the same way
             // EntityBehaviorTexturedClothing builds its skin atlas.
@@ -680,6 +711,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                     bitmaps.put("key:" + mainTextureKey, composed);
                     bitmaps.put("key:seraph", composed);
                     bitmaps.put("key:skin", composed);
+                    bitmaps.put("key:skinpart-" + mainTextureKey, composed);
                 }
             }
         }
@@ -804,6 +836,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 bitmaps.put("key:" + mainTextureKey, composed);
                 bitmaps.put("key:seraph", composed);
                 bitmaps.put("key:skin", composed);
+                bitmaps.put("key:skinpart-" + mainTextureKey, composed);
             }
         }
 
@@ -1054,15 +1087,13 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 String target = part.optString("textureTarget", mainTextureKey).trim();
                 if (target.isEmpty() || "null".equalsIgnoreCase(target)) target = mainTextureKey;
 
-                Bitmap base = composed.get(target);
-                if (base == null) base = bitmaps.get("key:" + target);
-                if (base == null && target.equals(mainTextureKey)) base = mainTexture;
-                if (base == null) {
-                    String targetPath = entityTexturePaths.get(target);
-                    if (targetPath != null && !targetPath.isEmpty()) {
-                        base = store.readTexture(targetPath);
-                    }
+                if (!target.equals(mainTextureKey)) {
+                    bitmaps.put("key:skinpart-" + target, overlay);
+                    continue;
                 }
+
+                Bitmap base = composed.get(target);
+                if (base == null) base = mainTexture;
                 if (base == null) continue;
 
                 Bitmap copy = copyBitmap(base);
@@ -1075,7 +1106,6 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             for (Map.Entry<String, Bitmap> entry : composed.entrySet()) {
                 String target = entry.getKey();
                 Bitmap result = entry.getValue();
-                // Face texture codes in ShapeElementFace are short texture keys.
                 bitmaps.put("key:" + target, result);
                 bitmaps.put("main:" + target, result);
                 if (target.equals(mainTextureKey)) {
@@ -1083,6 +1113,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                     bitmaps.put("key:" + mainTextureKey, result);
                     bitmaps.put("key:seraph", result);
                     bitmaps.put("key:skin", result);
+                    bitmaps.put("key:skinpart-" + mainTextureKey, result);
                 }
             }
         }
@@ -1198,7 +1229,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                         }
                         float[] uv = floatArray(faceData.optJSONArray("uv"),
                                 floatArray(faceData.optJSONArray("Uv"), new float[]{0, 0, 16, 16}));
-                        int[] dimensions = textureDimensions(shapeData, rawTextureCode, texWidth, texHeight);
+                        int[] dimensions = textureDimensions(shapeData, textureCode, texWidth, texHeight);
                         addFace(bucket, face, size, uv, dimensions[0], dimensions[1],
                                 (float) faceData.optDouble("rotation", faceData.optDouble("Rotation", 0)),
                                 transform);
