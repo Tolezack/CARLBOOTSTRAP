@@ -93,7 +93,9 @@ public final class CarlShaderSafe {
                     String continuation=lines[n].trim();
                     if (continuation.isEmpty()
                             || continuation.matches("^\\d{1,2}\\.\\d{1,2}\\.\\d{4}.*")
-                            || continuation.matches("^\\[[^]]+\\]\\s*(Error|Warning|Notification).*")) break;
+                            || continuation.contains("[Error]")
+                            || continuation.contains("[Warning]")
+                            || continuation.contains("[Notification]")) break;
                     if (detail.length()>1100) break;
                     detail.append("\\n  ").append(continuation);
                 }
