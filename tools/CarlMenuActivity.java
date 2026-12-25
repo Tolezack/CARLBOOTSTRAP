@@ -22,6 +22,8 @@ import android.widget.Toast;
 import android.graphics.Color;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -47,6 +49,8 @@ public final class CarlMenuActivity extends Activity {
     private static final int REQUEST_FILES = 1132;
     private static final int REQUEST_RUNTIME = 2103;
     private static final int REQUEST_DEBUG_LOG = 1133;
+    private static final int REQUEST_PROFILE_PHOTO = 1134;
+    private static final long MAX_PROFILE_PHOTO_BYTES = 32L * 1024 * 1024;
     private TextView runtimeSettingsInfo;
     private volatile boolean runtimePreparing;
     private volatile boolean runtimeImporting;
@@ -77,6 +81,7 @@ public final class CarlMenuActivity extends Activity {
     private TextView profileSubtitleView;
     private FrameLayout profileAvatarFrame;
     private CarlPlayerModelView profileAvatarView;
+    private ImageView profileAvatarPhotoView;
     private String profileAvatarKey = "";
     private boolean activityResumed;
     private TextView profileModelStatus;
@@ -900,25 +905,48 @@ public final class CarlMenuActivity extends Activity {
         }
     }
 
+    private File profilePhotoFile() {
+        return new File(new File(getFilesDir(), "profile"), "player-photo.img");
+    }
+
     private void updateProfileAvatar(CarlPlayerProfile.Profile profile) {
         if (profileAvatarFrame == null || profile == null) return;
+        File photoFile = profilePhotoFile();
+        String photoVersion = photoFile.isFile()
+                ? photoFile.lastModified() + ":" + photoFile.length() : "none";
         String key = CarlInstances.active(getFilesDir()) + "|" + profile.worldFileName
-                + "|" + profile.skinParts.toString() + "|" + profile.equippedItems.toString();
-        if (key.equals(profileAvatarKey) && profileAvatarView != null) return;
+                + "|" + profile.skinParts.toString() + "|" + profile.equippedItems.toString()
+                + "|photo:" + photoVersion;
+        if (key.equals(profileAvatarKey)
+                && ((photoFile.isFile() && profileAvatarPhotoView != null)
+                || (!photoFile.isFile() && profileAvatarView != null))) return;
 
         if (profileAvatarView != null) {
             profileAvatarView.onPause();
-            profileAvatarFrame.removeView(profileAvatarView);
             profileAvatarView = null;
         }
+        profileAvatarPhotoView = null;
+        profileAvatarFrame.removeAllViews();
         profileAvatarKey = key;
+
+        if (photoFile.isFile()) {
+            Bitmap photo = loadProfilePhoto(photoFile, 1200);
+            if (photo != null) {
+                profileAvatarPhotoView = new ImageView(this);
+                profileAvatarPhotoView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                profileAvatarPhotoView.setImageBitmap(photo);
+                profileAvatarPhotoView.setContentDescription("Foto personalizada da galeria");
+                profileAvatarFrame.addView(profileAvatarPhotoView,
+                        new FrameLayout.LayoutParams(-1, -1));
+                return;
+            }
+        }
 
         File game = CarlInstances.gameDir(this);
         if (!new File(game, "Vintagestory.dll").isFile()
                 || !new File(game, "assets").isDirectory()) return;
 
-        // The sidebar uses the exact same Seraph renderer and skin as the full
-        // profile. It is passive so taps still open the profile panel.
+        // Without a custom gallery photo, keep the original 3D character preview.
         profileAvatarView = new CarlPlayerModelView(this, profile, null, false, true);
         profileAvatarView.setClickable(false);
         profileAvatarView.setFocusable(false);
@@ -945,11 +973,23 @@ public final class CarlMenuActivity extends Activity {
         modelFrame.setBackground(makeBackground(new int[]{0xff121b14, 0xff1d2a1e},
                 GradientDrawable.Orientation.TOP_BOTTOM, dp(4), 0x557f9565));
         modelFrame.setClipToOutline(true);
-        profileModelView = new CarlPlayerModelView(this, profile, status -> {
-            // The model status is shown in the text area to the right of the viewport.
-            if (profileModelStatus != null) profileModelStatus.setText(status);
-        });
-        modelFrame.addView(profileModelView, new FrameLayout.LayoutParams(-1, -1));
+        File selectedPhoto = profilePhotoFile();
+        Bitmap selectedPhotoBitmap = selectedPhoto.isFile()
+                ? loadProfilePhoto(selectedPhoto, 1600) : null;
+        if (selectedPhotoBitmap != null) {
+            ImageView photoView = new ImageView(this);
+            photoView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            photoView.setImageBitmap(selectedPhotoBitmap);
+            photoView.setContentDescription("Foto personalizada escolhida na galeria");
+            modelFrame.addView(photoView, new FrameLayout.LayoutParams(-1, -1));
+            profileModelView = null;
+        } else {
+            profileModelView = new CarlPlayerModelView(this, profile, status -> {
+                // The model status is shown in the text area to the right of the viewport.
+                if (profileModelStatus != null) profileModelStatus.setText(status);
+            });
+            modelFrame.addView(profileModelView, new FrameLayout.LayoutParams(-1, -1));
+        }
         LinearLayout.LayoutParams modelParams =
                 new LinearLayout.LayoutParams(dp(168), dp(222));
         modelParams.rightMargin = dp(14);
@@ -963,9 +1003,20 @@ public final class CarlMenuActivity extends Activity {
         addText(identityText, "VINTAGE STORY • SERAPH", 10, ACCENT_GREEN);
         addText(identityText, "Mundo: " + profile.worldName, 12, Color.WHITE);
         addText(identityText, profile.skinSource, 10, TEXT_MUTED);
-        profileModelStatus = addText(identityText, "Carregando modelo 3D original...", 10, TEXT_MUTED);
+        profileModelStatus = addText(identityText, selectedPhotoBitmap != null
+                ? "Foto personalizada da galeria" : "Carregando modelo 3D original...", 10, TEXT_MUTED);
         identity.addView(identityText, new LinearLayout.LayoutParams(0, -2, 1));
         content.addView(identity);
+
+        Button photoButton = addButton(content,
+                selectedPhotoBitmap != null ? "TROCAR FOTO DA GALERIA" : "ESCOLHER UMA FOTO DA GALERIA",
+                this::chooseProfilePhoto);
+        photoButton.setTextSize(11);
+        if (selectedPhotoBitmap != null) {
+            Button useModelButton = addButton(content, "REMOVER FOTO E VOLTAR AO MODELO 3D",
+                    this::clearProfilePhoto);
+            useModelButton.setTextSize(11);
+        }
 
         Button worldButton = addButton(content, "ESCOLHER APARÊNCIA DE OUTRO MUNDO", () -> {
             AlertDialog current = profileDialog;
@@ -1033,6 +1084,135 @@ public final class CarlMenuActivity extends Activity {
             profileDialog = null;
         });
         profileDialog.show();
+    }
+
+    private void chooseProfilePhoto() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("image/*");
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(intent, REQUEST_PROFILE_PHOTO);
+        } catch (ActivityNotFoundException e) {
+            message("A galeria/seletor de imagens não está disponível.");
+        }
+    }
+
+    private void clearProfilePhoto() {
+        File photo = profilePhotoFile();
+        if (photo.exists() && !photo.delete()) {
+            message("Não foi possível remover a foto personalizada.");
+            return;
+        }
+        refreshProfileAfterPhotoChange();
+        message("Foto removida. O modelo 3D voltou a ser usado.");
+    }
+
+    private void refreshProfileAfterPhotoChange() {
+        if (profileDialog != null) profileDialog.dismiss();
+        profileAvatarKey = "";
+        refreshInstanceLabel();
+        showPlayerProfile();
+    }
+
+    private void saveProfilePhoto(Uri source) throws IOException {
+        if (source == null) throw new IOException("Nenhuma foto foi selecionada.");
+        File destination = profilePhotoFile();
+        File folder = destination.getParentFile();
+        if (!folder.isDirectory() && !folder.mkdirs()) {
+            throw new IOException("Não foi possível criar a pasta privada da foto.");
+        }
+        File temporary = new File(folder, "player-photo.tmp");
+        try {
+            long copied = 0;
+            try (InputStream input = getContentResolver().openInputStream(source);
+                 FileOutputStream output = new FileOutputStream(temporary, false)) {
+                if (input == null) throw new IOException("Não foi possível abrir a imagem da galeria.");
+                byte[] buffer = new byte[64 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    copied += count;
+                    if (copied > MAX_PROFILE_PHOTO_BYTES) {
+                        throw new IOException("A foto excede o limite de 32 MiB.");
+                    }
+                    output.write(buffer, 0, count);
+                }
+                output.flush();
+                output.getFD().sync();
+            }
+
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(temporary.getAbsolutePath(), bounds);
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0
+                    || bounds.outWidth > 16000 || bounds.outHeight > 16000
+                    || (long) bounds.outWidth * bounds.outHeight > 100_000_000L) {
+                throw new IOException("O arquivo selecionado não é uma imagem válida ou tem dimensões excessivas.");
+            }
+            Files.move(temporary.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            if (temporary.exists()) temporary.delete();
+        }
+    }
+
+    private Bitmap loadProfilePhoto(File file, int maxDimension) {
+        if (file == null || !file.isFile() || file.length() <= 0) return null;
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = 1;
+        while (bounds.outWidth / options.inSampleSize > maxDimension
+                || bounds.outHeight / options.inSampleSize > maxDimension) {
+            options.inSampleSize *= 2;
+        }
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        Bitmap bitmap = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
+        if (bitmap == null) return null;
+
+        try {
+            ExifInterface exif = new ExifInterface(file.getAbsolutePath());
+            int orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL);
+            Matrix transform = new Matrix();
+            switch (orientation) {
+                case ExifInterface.ORIENTATION_FLIP_HORIZONTAL:
+                    transform.setScale(-1f, 1f);
+                    break;
+                case ExifInterface.ORIENTATION_ROTATE_180:
+                    transform.setRotate(180f);
+                    break;
+                case ExifInterface.ORIENTATION_FLIP_VERTICAL:
+                    transform.setScale(1f, -1f);
+                    break;
+                case ExifInterface.ORIENTATION_TRANSPOSE:
+                    transform.setRotate(90f);
+                    transform.postScale(-1f, 1f);
+                    break;
+                case ExifInterface.ORIENTATION_ROTATE_90:
+                    transform.setRotate(90f);
+                    break;
+                case ExifInterface.ORIENTATION_TRANSVERSE:
+                    transform.setRotate(270f);
+                    transform.postScale(-1f, 1f);
+                    break;
+                case ExifInterface.ORIENTATION_ROTATE_270:
+                    transform.setRotate(270f);
+                    break;
+                default:
+                    return bitmap;
+            }
+            Bitmap oriented = Bitmap.createBitmap(bitmap, 0, 0,
+                    bitmap.getWidth(), bitmap.getHeight(), transform, true);
+            if (oriented != bitmap) bitmap.recycle();
+            return oriented;
+        } catch (Exception ignored) {
+            // Some gallery formats omit EXIF; the image is still usable as decoded.
+            return bitmap;
+        }
     }
 
     private void chooseProfileWorld() {
@@ -1242,6 +1422,18 @@ public final class CarlMenuActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_PROFILE_PHOTO) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                try {
+                    saveProfilePhoto(data.getData());
+                    refreshProfileAfterPhotoChange();
+                    message("Foto escolhida e salva no CARLBOOTSTRAP.");
+                } catch (IOException e) {
+                    message("Não foi possível usar essa foto: " + e.getMessage());
+                }
+            }
+            return;
+        }
         if (requestCode == REQUEST_DEBUG_LOG) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
                 try {
