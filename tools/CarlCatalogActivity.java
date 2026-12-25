@@ -258,7 +258,7 @@ public final class CarlCatalogActivity extends Activity {
             }
             return false;
         }
-        if (!modsBrowser && isVersionsHost(host)) return false;
+        if (!modsBrowser && (isVersionsHost(host) || isVersionsDownloadHost(host))) return false;
         if ("https".equalsIgnoreCase(uri.getScheme())) {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, uri));
@@ -523,6 +523,11 @@ public final class CarlCatalogActivity extends Activity {
 
     private boolean isVersionsHost(String host) {
         return "vsversions.com".equals(host) || "www.vsversions.com".equals(host);
+    }
+
+    private boolean isVersionsDownloadHost(String host) {
+        return "cdn.vintagestory.at".equals(host)
+                || "account.vintagestory.at".equals(host);
     }
 
     private String lower(String host) {
