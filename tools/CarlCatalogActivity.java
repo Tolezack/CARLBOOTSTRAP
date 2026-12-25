@@ -425,8 +425,7 @@ public final class CarlCatalogActivity extends Activity {
             Enumeration<? extends ZipEntry> entries = zip.entries();
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
-                if (!entry.isDirectory() && "modinfo.json".equalsIgnoreCase(
-                        new File(entry.getName()).getName())) return true;
+                if (!entry.isDirectory() && "modinfo.json".equalsIgnoreCase(entry.getName())) return true;
             }
         } catch (IOException ignored) {}
         return false;
