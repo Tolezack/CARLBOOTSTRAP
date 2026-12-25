@@ -530,6 +530,26 @@ public final class CarlPlayerModelView extends GLSurfaceView {
         private final Set<String> disabledElements = new HashSet<>();
         private final Bounds bounds = new Bounds();
         private String mainTextureKey = "seraph";
+
+        // Ported from the official VSMC2 ShapeTesselator: face order, vertex
+        // winding and UV corners must stay together to preserve the Seraph atlas.
+        private static final int[] VSMC_CUBE_VERTICES = {
+                -1,-1,-1,  -1, 1,-1,   1, 1,-1,   1,-1,-1,
+                 1,-1,-1,   1, 1,-1,   1, 1, 1,   1,-1, 1,
+                -1,-1, 1,   1,-1, 1,   1, 1, 1,  -1, 1, 1,
+                -1,-1,-1,  -1,-1, 1,  -1, 1, 1,  -1, 1,-1,
+                -1, 1,-1,  -1, 1, 1,   1, 1, 1,   1, 1,-1,
+                -1,-1,-1,   1,-1,-1,   1,-1, 1,  -1,-1, 1
+        };
+        private static final int[] VSMC_CUBE_UV = {
+                1,0, 1,1, 0,1, 0,0,
+                1,0, 1,1, 0,1, 0,0,
+                0,0, 1,0, 1,1, 0,1,
+                0,0, 1,0, 1,1, 0,1,
+                0,1, 0,0, 1,0, 1,1,
+                1,1, 0,1, 0,0, 1,0
+        };
+        private static final int[] VSMC_TRIANGLES = {0, 2, 1, 0, 3, 2};
         private Bitmap mainTexture;
         private boolean useSlotPrefix;
 
@@ -992,29 +1012,26 @@ public final class CarlPlayerModelView extends GLSurfaceView {
         private static float[] createPlayerShapeTransform(JSONObject shapeSpec) {
             JSONObject shape = shapeSpec == null ? new JSONObject() : shapeSpec;
             float[] composite = identity();
-            float[] offset = new float[]{
+            Matrix.translateM(composite, 0,
                     (float) shape.optDouble("offsetX", 0),
                     (float) shape.optDouble("offsetY", 0),
-                    (float) shape.optDouble("offsetZ", 0)
-            };
-            Matrix.translateM(composite, 0, offset[0], offset[1], offset[2]);
+                    (float) shape.optDouble("offsetZ", 0));
             Matrix.translateM(composite, 0, 0.5f, 0.5f, 0.5f);
             Matrix.rotateM(composite, 0, (float) shape.optDouble("rotateX", 0), 1f, 0f, 0f);
             Matrix.rotateM(composite, 0, (float) shape.optDouble("rotateY", 0), 0f, 1f, 0f);
             Matrix.rotateM(composite, 0, (float) shape.optDouble("rotateZ", 0), 0f, 0f, 1f);
             Matrix.translateM(composite, 0, -0.5f, -0.5f, -0.5f);
 
-            // EntityPlayerShapeRenderer applies (90 + shape.rotateY) to the model
-            // so its local forward axis faces the same direction as a live player.
-            float[] playerYaw = identity();
-            Matrix.translateM(playerYaw, 0, 0.5f, 0f, 0.5f);
-            Matrix.rotateM(playerYaw, 0, 90f, 0f, 1f, 0f);
-            Matrix.translateM(playerYaw, 0, -0.5f, 0f, -0.5f);
-
+            // VSMC2 mirrors Z in ShapeElementGameObject. Since this renderer
+            // builds vertices in unflipped local space, only the outer Z flip
+            // remains; the in-world player renderer's extra +90° yaw is absent.
+            float[] flipZ = identity();
+            Matrix.scaleM(flipZ, 0, 1f, 1f, -1f);
             float[] result = new float[16];
-            Matrix.multiplyMM(result, 0, playerYaw, 0, composite, 0);
+            Matrix.multiplyMM(result, 0, flipZ, 0, composite, 0);
             return result;
         }
+
 
         private static void copyResolvedTextureMembersWithPrefix(JSONObject source, JSONObject target,
                                                                       String prefix, String shapeVariant,
@@ -1484,77 +1501,64 @@ public final class CarlPlayerModelView extends GLSurfaceView {
         private void addFace(MeshBucket bucket, String face, float[] size,
                              float[] uv, int textureWidth, int textureHeight,
                              float faceRotation, float[] transform) {
-            // Match Vintage Story's CubeMeshUtil.CubeVertices order exactly.
-            float x1 = 0f, y1 = 0f, z1 = 0f;
-            float x2 = size[0], y2 = size[1], z2 = size[2];
-            float[][] points;
-            float[] normal;
+            int faceIndex;
             switch (face) {
-                case "north":
-                    points = new float[][]{
-                            {x1,y1,z1},{x1,y2,z1},{x2,y2,z1},{x2,y1,z1}
-                    };
-                    normal = new float[]{0,0,-1}; break;
-                case "east":
-                    points = new float[][]{
-                            {x2,y1,z1},{x2,y2,z1},{x2,y2,z2},{x2,y1,z2}
-                    };
-                    normal = new float[]{1,0,0}; break;
-                case "south":
-                    points = new float[][]{
-                            {x2,y1,z2},{x2,y2,z2},{x1,y2,z2},{x1,y1,z2}
-                    };
-                    normal = new float[]{0,0,1}; break;
-                case "west":
-                    points = new float[][]{
-                            {x1,y1,z2},{x1,y2,z2},{x1,y2,z1},{x1,y1,z1}
-                    };
-                    normal = new float[]{-1,0,0}; break;
-                case "up":
-                    points = new float[][]{
-                            {x2,y2,z2},{x2,y2,z1},{x1,y2,z1},{x1,y2,z2}
-                    };
-                    normal = new float[]{0,1,0}; break;
-                default:
-                    points = new float[][]{
-                            {x1,y1,z2},{x1,y1,z1},{x2,y1,z1},{x2,y1,z2}
-                    };
-                    normal = new float[]{0,-1,0}; break;
+                case "north": faceIndex = 0; break;
+                case "east":  faceIndex = 1; break;
+                case "south": faceIndex = 2; break;
+                case "west":  faceIndex = 3; break;
+                case "up":    faceIndex = 4; break;
+                case "down":  faceIndex = 5; break;
+                default: return;
             }
 
-            // CubeMeshUtil.CubeUvCoords is identical for each face:
-            // (1,0), (1,1), (0,1), (0,0). Shape face UVs define the
-            // origin and signed size; rotation selects a cyclic corner shift.
-            float u1 = uv[0], v1 = uv[1];
-            float u2 = uv[2], v2 = uv[3];
-            float[] cornerU = {1f, 1f, 0f, 0f};
-            float[] cornerV = {0f, 1f, 1f, 0f};
-            int turns = ((int) Math.round(faceRotation / 90f)) % 4;
+            float centerX = size[0] * 0.5f;
+            float centerY = size[1] * 0.5f;
+            float centerZ = size[2] * 0.5f;
+            float[][] points = new float[4][3];
+            for (int corner = 0; corner < 4; corner++) {
+                int vertexOffset = faceIndex * 12 + corner * 3;
+                float x = centerX + size[0] * VSMC_CUBE_VERTICES[vertexOffset] * 0.5f;
+                float y = centerY + size[1] * VSMC_CUBE_VERTICES[vertexOffset + 1] * 0.5f;
+                float z = centerZ + size[2] * VSMC_CUBE_VERTICES[vertexOffset + 2] * 0.5f;
+                float[] transformed = new float[4];
+                Matrix.multiplyMV(transformed, 0, transform, 0, new float[]{x, y, z, 1f}, 0);
+                points[corner][0] = transformed[0];
+                points[corner][1] = transformed[1];
+                points[corner][2] = transformed[2];
+            }
+
+            int turns = ((int) (faceRotation / 90f)) % 4;
             if (turns < 0) turns += 4;
+            float uStart = uv[0];
+            float vStart = uv[3];
+            float uSize = uv[2] - uv[0];
+            float vSize = uv[1] - uv[3];
 
-            int[] order = {0,1,2,0,2,3};
-            for (int index : order) {
-                float[] point = points[index];
-                float[] in = {point[0], point[1], point[2], 1f};
-                float[] out = new float[4];
-                Matrix.multiplyMV(out, 0, transform, 0, in, 0);
+            // Same triangle winding as the official VSMC2 ShapeTesselator.
+            float[] a = points[0], b = points[2], d = points[1];
+            float abX = b[0] - a[0], abY = b[1] - a[1], abZ = b[2] - a[2];
+            float adX = d[0] - a[0], adY = d[1] - a[1], adZ = d[2] - a[2];
+            float nx = abY * adZ - abZ * adY;
+            float ny = abZ * adX - abX * adZ;
+            float nz = abX * adY - abY * adX;
+            float normalLength = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+            if (normalLength < 0.0001f) normalLength = 1f;
+            nx /= normalLength;
+            ny /= normalLength;
+            nz /= normalLength;
 
-                float[] nIn = {normal[0], normal[1], normal[2], 0f};
-                float[] nOut = new float[4];
-                Matrix.multiplyMV(nOut, 0, transform, 0, nIn, 0);
-                float length = (float) Math.sqrt(
-                        nOut[0] * nOut[0] + nOut[1] * nOut[1] + nOut[2] * nOut[2]);
-                if (length < 0.0001f) length = 1f;
-
-                int uvIndex = (turns + index) & 3;
-                float pixelU = u1 + (u2 - u1) * cornerU[uvIndex];
-                float pixelV = v1 + (v2 - v1) * cornerV[uvIndex];
-                float px = out[0], py = out[1], pz = out[2];
+            for (int index : VSMC_TRIANGLES) {
+                int uvIndex = 2 * ((turns + index) % 4) + faceIndex * 8;
+                float pixelU = uStart + uSize * VSMC_CUBE_UV[uvIndex];
+                float pixelV = vStart + vSize * VSMC_CUBE_UV[uvIndex + 1];
+                float px = points[index][0];
+                float py = points[index][1];
+                float pz = points[index][2];
                 bounds.add(px, py, pz);
                 float u = pixelU / Math.max(1f, textureWidth);
                 float v = 1f - pixelV / Math.max(1f, textureHeight);
-                bucket.vertex(px, py, pz, u, v,
-                        nOut[0] / length, nOut[1] / length, nOut[2] / length);
+                bucket.vertex(px, py, pz, u, v, nx, ny, nz);
             }
         }
     }
