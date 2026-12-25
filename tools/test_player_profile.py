@@ -47,8 +47,11 @@ def main():
         "textureTarget", 'bitmaps.put("key:" + target, result)',
         'bitmaps.put("key:skinpart-" + target, overlay)',
         "prefixedPartTextures", "partTexturePaths", '"skinpart-"',
-        "wholePartAttached", "!wholePartAttached",
         "String textureVariant, String slotCode)",
+        "createPlayerShapeTransform", "playerShapeTransform",
+        'Matrix.rotateM(playerYaw, 0, 90f, 0f, 1f, 0f)',
+        "addTexturePaths", "itemTextures", "attachedTextures",
+        "removeIgnoredElements", "ignoreElements",
         "cameraDistance,",
         "uv[3]", "disableElements", "GL_TEXTURE_2D", "seraph", "textures",
     ):
@@ -96,8 +99,14 @@ def main():
     assert "profile.equippedItems.toString()" in model
     assert 'Matrix.setLookAtM(view, 0, 0f, thumbnail ? 0.02f : 0.15f, -cameraDistance' in model
     assert 'bitmaps.put("key:skinpart-" + target, overlay)' in model
-    assert "addShape(partShape, parent, partTexturePaths, prefixedPartTextures," in model
-    assert 'false, !wholePartAttached, "skinpart-"' in model
+    assert "addShape(partShape, identity(), partTexturePaths, prefixedPartTextures," in model
+    assert 'false, true, "skinpart-"' in model
+    assert "createPlayerShapeTransform(shapeSpec)" in model
+    assert "Matrix.rotateM(playerYaw, 0, 90f, 0f, 1f, 0f)" in model
+    assert "copyTextureMembersWithPrefix(itemTextures, combinedTextures, prefix)" in model
+    assert "copyTextureMembersWithPrefix(attachedTextures, combinedTextures, prefix)" in model
+    assert "addTexturePaths(gearPaths, itemTextures, prefix, shapeVariant, textureVariant, slotCode)" in model
+    assert "removeIgnoredElements(shape, ignoredElements)" in model
     assert "addShape(shape, identity(), gearPaths, combinedTextures," in model
     assert "false, true, prefix" in model
     assert "texturePrefixCode, texWidth, texHeight" in model
