@@ -50,6 +50,19 @@ def patch(root: Path) -> None:
             android:screenOrientation="landscape" />"""
     xml = xml.replace(anchor, activities + "\n" + anchor, 1)
 
+    # Keep the complete launcher flow and actual game surface in landscape.
+    for activity_name in ("AssetsCheckActivity", "MainActivity"):
+        activity_tag = re.compile(
+            r'<activity\b(?=[^>]*android:name="[^"]*' + activity_name + r'")[^>]*>',
+            re.DOTALL,
+        )
+        match = activity_tag.search(xml)
+        if match is None and activity_name == "AssetsCheckActivity":
+            raise RuntimeError("AssetsCheckActivity declaration disappeared")
+        if match is not None and "android:screenOrientation=" not in match.group(0):
+            tag = match.group(0)[:-1] + ' android:screenOrientation="landscape">'
+            xml = xml[:match.start()] + tag + xml[match.end():]
+
     # The .NET installer already needs Internet; fail early if the upstream permission changed.
     if "android.permission.INTERNET" not in xml:
         manifest_open = re.search(r"<manifest\b[^>]*>", xml)
