@@ -45,6 +45,9 @@ def main():
         "attachedShapeByVariantBySlotCode", "attachedTexturesByVariantBySlotCode",
         "findWildcardObject", "matchesWildcard", "texturePrefixCode",
         "textureTarget", 'bitmaps.put("key:" + target, result)',
+        'bitmaps.put("key:skinpart-" + target, overlay)',
+        "prefixedPartTextures", "partTexturePaths", '"skinpart-"',
+        "wholePartAttached", "!wholePartAttached",
         "String textureVariant, String slotCode)",
         "cameraDistance,",
         "uv[3]", "disableElements", "GL_TEXTURE_2D", "seraph", "textures",
@@ -92,9 +95,13 @@ def main():
     assert "equippedItems.toString()" in menu
     assert "profile.equippedItems.toString()" in model
     assert 'Matrix.setLookAtM(view, 0, 0f, thumbnail ? 0.02f : 0.15f, -cameraDistance' in model
-    assert 'bitmaps.put("key:skinpart-" + target' not in model
+    assert 'bitmaps.put("key:skinpart-" + target, overlay)' in model
+    assert "addShape(partShape, parent, partTexturePaths, prefixedPartTextures," in model
+    assert 'false, !wholePartAttached, "skinpart-"' in model
     assert "addShape(shape, identity(), gearPaths, combinedTextures," in model
     assert "false, true, prefix" in model
+    assert "texturePrefixCode, texWidth, texHeight" in model
+    assert 'bitmaps.put("key:skinpart-" + mainTextureKey, composed)' in model
     assert "canvas.drawBitmap(overlay, offset[0], offset[1], paint)" in model
 
     print("PASS: per-world appearance, correct Seraph texture targets, step-parented clothing, skin overlays and front-facing 3D profile")
