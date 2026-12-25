@@ -21,6 +21,7 @@ def main():
         "playerdata", "skinConfig", "appliedParts", "parsePlayerSkinConfig",
         "selected_world_file", "selectedWorldPreferenceKey", "SELECTED_WORLD + \"_\"",
         "selectWorld", "WorldSave", "readBinaryString", "valueLength |= (current & 0x7f)",
+        "indexOf(byte[] bytes, byte[] pattern, int from)",
         "world == null", "lastSkinSelection belongs to clientsettings",
     ):
         assert token in profile, f"Missing player/profile support: {token}"
