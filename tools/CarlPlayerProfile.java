@@ -382,6 +382,9 @@ public final class CarlPlayerProfile {
         return result;
     }
 
+    // ServerWorldPlayerData protobuf field 2 is inventoriesSerialized (map<string, bytes>),
+    // and field 3 is EntityPlayerSerialized. Keeping the field mapping explicit here
+    // avoids treating binary player data as a flat TreeAttribute.
     private static WorldPlayerData parseWorldPlayerData(byte[] data) {
         if (data == null || data.length == 0) return null;
         WorldPlayerData output = new WorldPlayerData();
