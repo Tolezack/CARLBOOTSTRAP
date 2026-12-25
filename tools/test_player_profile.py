@@ -43,9 +43,9 @@ def main():
         "applyWornSkinTextures", "collectWornGearDisabledElements",
         "useSlotPrefix", "prefixTextureCode", "rootRequiresStepParent",
         "attachedShapeByVariantBySlotCode", "attachedTexturesByVariantBySlotCode",
-        "findWildcardObject", "matchesWildcard", "TexturePrefixCode",
+        "findWildcardObject", "matchesWildcard", "texturePrefixCode",
         "textureTarget", 'bitmaps.put("key:" + target, result)',
-        "resolveWearablePath(String path, String shapeVariant, String textureVariant, String slotCode)",
+        "String textureVariant, String slotCode)",
         "cameraDistance,",
         "uv[3]", "disableElements", "GL_TEXTURE_2D", "seraph", "textures",
     ):
