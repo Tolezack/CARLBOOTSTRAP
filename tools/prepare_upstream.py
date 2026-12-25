@@ -42,8 +42,12 @@ def main(root: pathlib.Path) -> None:
     version_name = f"2.0.{build_number}"
     replace_once(
         gradle,
-        '        versionCode 1\\n        versionName "1.0"\\n',
-        f'        versionCode {version_code}\\n        versionName "{version_name}"\\n',
+        """        versionCode 1
+        versionName "1.0"
+""",
+        f"""        versionCode {version_code}
+        versionName "{version_name}"
+""",
     )
     replace_once(strings, '<string name="app_name">dnbootstrap</string>',
                  f'<string name="app_name">{PRODUCT}</string>')
