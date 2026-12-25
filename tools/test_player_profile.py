@@ -117,7 +117,7 @@ def main():
     assert 'bitmaps.put("key:skinpart-" + mainTextureKey, composed)' in model
     assert "canvas.drawBitmap(overlay, offset[0], offset[1], paint)" in model
     assert "String templatePath = texturePath(part.opt(\"textureTemplate\"))" in model
-    assert 'templatePath.isEmpty() ?' in model
+    assert "String overlayPath = templatePath.isEmpty()" in model
     assert "selectedSkin" not in model
     assert "underwearTexture" not in model
     assert "TesselationMetaData" not in model
