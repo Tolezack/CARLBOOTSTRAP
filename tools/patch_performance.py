@@ -58,10 +58,10 @@ def patch(root):
     # The redesigned mobile launcher delegates performance controls to
     # CarlSettingsActivity. Do not inject legacy controls into its navigation.
     menu_source = menu.read_text(encoding='utf-8')
-    if "CARLBOOTSTRAP mobile launcher UI v2" in menu_source:
+    if "CARLBOOTSTRAP landscape launcher UI v3" in menu_source:
         if "buildSettingsPage()" not in menu_source or "CarlSettingsActivity.class" not in menu_source:
             raise RuntimeError("Responsive launcher lost its settings entry point")
-        print("CARLBOOTSTRAP v2 menu: performance options remain in CarlSettingsActivity")
+        print("CARLBOOTSTRAP v3 menu: performance options remain in CarlSettingsActivity")
     else:
         # Compatibility for the older single-column launcher template.
         patch_once(menu,
