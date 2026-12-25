@@ -86,13 +86,25 @@ public final class CarlPlayerProfile {
 
         File savesDir = new File(dataRoot, "Saves");
         List<WorldSave> worlds = listWorlds(savesDir);
-        String selected = context.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE)
-                .getString(selectedWorldPreferenceKey(context), "");
+        android.content.SharedPreferences preferences =
+                context.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE);
+        String preferenceKey = selectedWorldPreferenceKey(context);
+        String selected = preferences.getString(preferenceKey, "");
+
+        // Migrate the former global key once, but keep all future selections isolated
+        // per game instance so identically named saves in other instances cannot collide.
+        if (selected.isEmpty()) {
+            String legacySelection = preferences.getString(SELECTED_WORLD, "");
+            if (findWorld(worlds, legacySelection) != null) {
+                selected = legacySelection;
+                preferences.edit().putString(preferenceKey, selected).apply();
+            }
+        }
+
         WorldSave world = findWorld(worlds, selected);
         if (world == null && !worlds.isEmpty()) {
             world = worlds.get(0);
-            context.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE).edit()
-                    .putString(selectedWorldPreferenceKey(context), world.fileName).apply();
+            preferences.edit().putString(preferenceKey, world.fileName).apply();
         }
 
         LinkedHashMap<String, String> parts = new LinkedHashMap<>();
