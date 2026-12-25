@@ -182,6 +182,57 @@ jobs:
           cp UPSTREAM_COMMIT.txt result/
           cp DISCLAIMER.txt result/
 
+      - name: "CARLBOOTSTRAP: copy build to local CachyOS output directory"
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_ROOT="/home/tolezack/CARLBOOTSTRAP-builds"
+          VERSION="2.0.${GITHUB_RUN_NUMBER}"
+          VERSION_DIR="$BUILD_ROOT/$VERSION"
+          LATEST_DIR="$BUILD_ROOT/latest"
+          OLD_DIR="$BUILD_ROOT/.latest-previous"
+          mkdir -p "$BUILD_ROOT"
+
+          STAGE_DIR="$(mktemp -d "$BUILD_ROOT/.latest-stage.XXXXXX")"
+          cleanup() { rm -rf "$STAGE_DIR"; }
+          trap cleanup EXIT
+
+          cp -a result/. "$STAGE_DIR/"
+          cat > "$STAGE_DIR/BUILD_INFO.txt" <<EOF
+          CARLBOOTSTRAP
+          Version: $VERSION
+          Android versionCode: $((1000 + GITHUB_RUN_NUMBER))
+          GitHub Actions run: $GITHUB_RUN_NUMBER
+          Commit: $GITHUB_SHA
+          Output: $LATEST_DIR
+          EOF
+          (
+            cd "$STAGE_DIR"
+            sha256sum CARLBOOTSTRAP-ARM64-piloto.apk CarlBoost.zip > SHA256SUMS.txt
+          )
+
+          mkdir -p "$VERSION_DIR"
+          cp -a "$STAGE_DIR/." "$VERSION_DIR/"
+
+          rm -rf "$OLD_DIR"
+          if [ -d "$LATEST_DIR" ]; then
+            mv "$LATEST_DIR" "$OLD_DIR"
+          fi
+          if mv "$STAGE_DIR" "$LATEST_DIR"; then
+            trap - EXIT
+            rm -rf "$OLD_DIR"
+          else
+            if [ -d "$OLD_DIR" ] && [ ! -e "$LATEST_DIR" ]; then
+              mv "$OLD_DIR" "$LATEST_DIR"
+            fi
+            exit 1
+          fi
+
+          test -s "$LATEST_DIR/CARLBOOTSTRAP-ARM64-piloto.apk"
+          test -s "$LATEST_DIR/CarlBoost.zip"
+          echo "Build copiado para: $LATEST_DIR"
+          echo "Snapshot versionado: $VERSION_DIR"
+
       - name: Publish verified APK as a GitHub prerelease
         uses: actions/github-script@v7
         with:
