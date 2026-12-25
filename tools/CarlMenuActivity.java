@@ -252,7 +252,7 @@ public final class CarlMenuActivity extends Activity {
 
         setContentView(root);
         hideSystemBars();
-        refreshLauncherActions();
+        refreshInstanceLabel();
         showPage(PAGE_HOME);
     }
 
@@ -762,7 +762,7 @@ public final class CarlMenuActivity extends Activity {
         super.onResume();
         hideSystemBars();
         CarlTransferState.addListener(transferListener);
-        refreshLauncherActions();
+        refreshInstanceLabel();
         if (currentPage == PAGE_SETTINGS && runtimeSettingsInfo != null) refreshRuntimeSettingsInfo();
     }
 
@@ -819,7 +819,7 @@ public final class CarlMenuActivity extends Activity {
         }
     }
 
-    private void refreshLauncherActions() {
+    private void refreshInstanceLabel() {
         if (footerPlayButton != null) footerPlayButton.setEnabled(!busy);
     }
     private void chooseInstance() {
@@ -832,7 +832,7 @@ public final class CarlMenuActivity extends Activity {
                 .setItems(labels, (d, n) -> {
                     try {
                         CarlInstances.select(getFilesDir(),ids.get(n));
-                        refreshLauncherActions();
+                        refreshInstanceLabel();
                         updateStatus("Instância selecionada: " + labels[n]);
                     } catch(IOException e) { message(e.getMessage()); }
                 }).setNegativeButton("Cancelar",null).show();
@@ -848,7 +848,7 @@ public final class CarlMenuActivity extends Activity {
                 .setPositiveButton("Criar",(d,n)->{
                     try {
                         CarlInstances.create(getFilesDir(),input.getText().toString());
-                        refreshLauncherActions();
+                        refreshInstanceLabel();
                         startActivity(new Intent(this,AssetsCheckActivity.class));
                     } catch(IOException e){message(e.getMessage());}
                 }).show();
@@ -874,7 +874,7 @@ public final class CarlMenuActivity extends Activity {
                                     String err=null;
                                     try{CarlInstances.remove(getFilesDir(),id);}catch(IOException e){err=e.getMessage();}
                                     final String result=err==null?"Instância apagada":err;
-                                    runOnUiThread(()->{message(result);refreshLauncherActions();});
+                                    runOnUiThread(()->{message(result);refreshInstanceLabel();});
                                 },"CarlDeleteInstance").start();
                             }).show();
                 }).setNegativeButton("Cancelar",null).show();
