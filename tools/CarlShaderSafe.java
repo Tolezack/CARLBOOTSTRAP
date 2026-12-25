@@ -8,92 +8,113 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
-/** Reversible conservative 1.22.x shader safety profile.
- * Only touches two confirmed client settings, BEFORE the .NET game starts.
- * Does not claim to repair GLSL compilation or volumetric cloud code.
+/**
+ * Installs a local content-mod overlay containing GLSL interface fixes.
+ * It does not lower the user's shadowMapQuality or ssaoQuality settings.
  */
 public final class CarlShaderSafe {
-    private static final String TAG="CARLBOOTSTRAP";
-    private CarlShaderSafe() {}
+    private static final String TAG = "CARLBOOTSTRAP";
+    private CarlShaderSafe() { }
 
     public static void prepare(Context ctx) {
-        boolean enabled=ctx.getSharedPreferences("carl_perf",Context.MODE_PRIVATE)
-                .getBoolean("shader_safe_mode",true);
-        File data = new File(CarlInstances.dataHome(ctx), ".config/VintagestoryData");
-        File setting = new File(data,"clientsettings.json");
-        File backup = new File(data,"carlboost-shader-original-values.json");
-        if (!setting.isFile()) {
-            Log.i(TAG,"SHADER_SAFE: clientsettings not yet created; no changes");
+        restoreLegacyShaderSettings(ctx);
+
+        boolean enabled = ctx.getSharedPreferences("carl_perf", Context.MODE_PRIVATE)
+                .getBoolean("shader_safe_mode", true);
+        File gameDir = CarlInstances.gameDir(ctx);
+
+        if (!enabled) {
+            try {
+                CarlShaderPatcher.remove(gameDir);
+                Log.i(TAG, "GLSL_COMPAT disabled; original game assets and graphics settings preserved");
+            } catch (Exception e) {
+                Log.w(TAG, "GLSL_COMPAT could not remove generated compatibility mod", e);
+            }
             return;
         }
+
         try {
-            JSONObject doc = new JSONObject(new String(Files.readAllBytes(setting.toPath()), StandardCharsets.UTF_8));
-            JSONObject ints = doc.optJSONObject("intSettings");
-            if (ints==null) {
-                Log.i(TAG,"SHADER_SAFE: intSettings missing; preserving user configuration");
-                return;
-            }
-            boolean changed = false;
-            if (enabled) {
-                if (!backup.isFile()) {
-                    JSONObject original = new JSONObject();
-                    if (ints.has("shadowMapQuality")) original.put("shadowMapQuality",ints.getInt("shadowMapQuality"));
-                    if (ints.has("ssaoQuality")) original.put("ssaoQuality",ints.getInt("ssaoQuality"));
-                    atomicWrite(backup,original.toString(2));
-                }
-                if (ints.has("shadowMapQuality") && ints.optInt("shadowMapQuality")!=0) {
-                    ints.put("shadowMapQuality",0); changed=true;
-                }
-                if (ints.has("ssaoQuality") && ints.optInt("ssaoQuality")!=0) {
-                    ints.put("ssaoQuality",0); changed=true;
-                }
-            } else if (backup.isFile()) {
-                JSONObject original = new JSONObject(new String(Files.readAllBytes(backup.toPath()),StandardCharsets.UTF_8));
-                for (String key : new String[]{"shadowMapQuality","ssaoQuality"}) {
-                    if (original.has(key) && ints.has(key) && ints.optInt(key)==0) {
-                        ints.put(key,original.getInt(key)); changed=true;
-                    }
-                }
-                // Preserve backup if restore write fails.
-            }
-            if (changed) atomicWrite(setting,doc.toString(2));
-            if (!enabled && backup.isFile()) Files.deleteIfExists(backup.toPath());
-            Log.i(TAG,"SHADER_SAFE enabled="+enabled+" changed="+changed+
-                "; clouds untouched, no shader patching");
-        } catch(Exception e) {
-            Log.w(TAG,"SHADER_SAFE: could not safely update settings; no overwrite",e);
+            int files = CarlShaderPatcher.install(gameDir);
+            Log.i(TAG, "GLSL_COMPAT ready: overlay files=" + files
+                    + "; shadowMapQuality and ssaoQuality were not changed");
+        } catch (Exception e) {
+            Log.e(TAG, "GLSL_COMPAT could not be installed; original game shaders were not modified", e);
         }
     }
 
-    /** Summarises previous shader failures from the client's own log. Read-only. */
-    public static String lastFailures(Context ctx) {
-        File logs=new File(CarlInstances.dataHome(ctx), ".config/VintagestoryData/Logs");
-        File file=new File(logs,"client-main.log");
-        if (!file.isFile()) file=new File(logs,"client-main.txt");
-        if (!file.isFile()) return "Sem log anterior para diagnosticar";
+    /**
+     * Older CARLBOOTSTRAP builds temporarily forced both values to zero.
+     * Restore only values that are still zero, so a user's later manual change
+     * is never overwritten. The backup is removed only after a successful read.
+     */
+    private static void restoreLegacyShaderSettings(Context ctx) {
+        File data = new File(CarlInstances.dataHome(ctx), ".config/VintagestoryData");
+        File setting = new File(data, "clientsettings.json");
+        File backup = new File(data, "carlboost-shader-original-values.json");
+        if (!setting.isFile() || !backup.isFile()) return;
+
         try {
-            long length=file.length();
-            int wanted=(int)Math.min(length, 768 * 1024);
-            byte[] chunk=new byte[wanted];
-            try (java.io.RandomAccessFile raf=new java.io.RandomAccessFile(file,"r")) {
+            JSONObject doc = new JSONObject(new String(
+                    Files.readAllBytes(setting.toPath()), StandardCharsets.UTF_8));
+            JSONObject ints = doc.optJSONObject("intSettings");
+            if (ints == null) return;
+
+            JSONObject original = new JSONObject(new String(
+                    Files.readAllBytes(backup.toPath()), StandardCharsets.UTF_8));
+            boolean changed = false;
+            for (String key : new String[]{"shadowMapQuality", "ssaoQuality"}) {
+                if (original.has(key) && ints.has(key) && ints.optInt(key) == 0) {
+                    ints.put(key, original.getInt(key));
+                    changed = true;
+                }
+            }
+            if (changed) atomicWrite(setting, doc.toString(2));
+            Files.deleteIfExists(backup.toPath());
+            Log.i(TAG, "GLSL_COMPAT restored legacy graphics settings; changes=" + changed);
+        } catch (Exception e) {
+            Log.w(TAG, "GLSL_COMPAT could not restore legacy settings; backup retained", e);
+        }
+    }
+
+    /** Read-only status and shader-link errors from the previous client log. */
+    public static String lastFailures(Context ctx) {
+        File gameDir = CarlInstances.gameDir(ctx);
+        File mod = new File(new File(gameDir, "Mods"), "CarlShaderCompat");
+        String status = new File(mod, ".carlbootstrap-generated").isFile()
+                ? "Correção GLSL instalada; qualidade de sombras/SSAO preservada."
+                : "Correção GLSL ainda não instalada.";
+
+        File logs = new File(CarlInstances.dataHome(ctx),
+                ".config/VintagestoryData/Logs");
+        File file = new File(logs, "client-main.log");
+        if (!file.isFile()) file = new File(logs, "client-main.txt");
+        if (!file.isFile()) return status + " Sem log anterior para comparar.";
+
+        try {
+            long length = file.length();
+            int wanted = (int) Math.min(length, 768 * 1024);
+            byte[] chunk = new byte[wanted];
+            try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(file, "r")) {
                 raf.seek(length - wanted);
                 raf.readFully(chunk);
             }
-            String text=new String(chunk,StandardCharsets.UTF_8);
-            java.util.regex.Matcher matcher=java.util.regex.Pattern.compile(
+            String text = new String(chunk, StandardCharsets.UTF_8);
+            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(
                     "Link error in shader program for pass ([a-zA-Z0-9_-]+)").matcher(text);
-            java.util.LinkedHashSet<String> found=new java.util.LinkedHashSet<>();
-            while (matcher.find() && found.size()<25) found.add(matcher.group(1));
-            return found.isEmpty()?"Nenhuma falha de shader registrada" :
-                    "Falhas registradas (não corrigidas): "+android.text.TextUtils.join(", ",found);
-        } catch(Exception e) {
-            return "Não foi possível ler log anterior: "+e.getClass().getSimpleName();
+            java.util.LinkedHashSet<String> found = new java.util.LinkedHashSet<>();
+            while (matcher.find() && found.size() < 25) found.add(matcher.group(1));
+            if (found.isEmpty()) return status + " Nenhuma falha de link registrada no último log.";
+            return status + " Passes com falha no último log: "
+                    + android.text.TextUtils.join(", ", found);
+        } catch (Exception e) {
+            return status + " Não foi possível ler o último log: "
+                    + e.getClass().getSimpleName();
         }
     }
 
-    private static void atomicWrite(File target,String text) throws Exception {
-        File tmp=new File(target.getParentFile(),target.getName()+".carl-tmp");
-        Files.write(tmp.toPath(),text.getBytes(StandardCharsets.UTF_8));
-        Files.move(tmp.toPath(),target.toPath(),StandardCopyOption.REPLACE_EXISTING);
+    private static void atomicWrite(File target, String text) throws Exception {
+        File tmp = new File(target.getParentFile(), target.getName() + ".carl-tmp");
+        Files.write(tmp.toPath(), text.getBytes(StandardCharsets.UTF_8));
+        Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 }
