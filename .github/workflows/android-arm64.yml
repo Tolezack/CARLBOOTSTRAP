@@ -7,7 +7,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   pilot-android:
@@ -178,10 +178,69 @@ jobs:
           cp UPSTREAM_COMMIT.txt result/
           cp DISCLAIMER.txt result/
 
-      - name: Make compiled APK available to download
-        uses: actions/upload-artifact@v4
+      - name: Publish verified APK as a GitHub prerelease
+        uses: actions/github-script@v7
         with:
-          name: CARLBOOTSTRAP-ARM64-APK
-          path: result/
-          if-no-files-found: error
-          retention-days: 7
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const tag = `carlbootstrap-pilot-${process.env.GITHUB_RUN_NUMBER}`;
+
+            let release;
+            try {
+              const response = await github.rest.repos.getReleaseByTag({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                tag
+              });
+              release = response.data;
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              const response = await github.rest.repos.createRelease({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                tag_name: tag,
+                target_commitish: context.sha,
+                name: `CARLBOOTSTRAP ARM64 - piloto #${process.env.GITHUB_RUN_NUMBER}`,
+                body: [
+                  'APK de teste ARM64 compilado pelo workflow do CARLBOOTSTRAP.',
+                  '',
+                  `Commit: ${context.sha}`,
+                  'Testes GLSL e verificações do APK concluídos com sucesso.',
+                  'A compilação não substitui o teste real no Galaxy A16.'
+                ].join('\\n'),
+                draft: false,
+                prerelease: true
+              });
+              release = response.data;
+            }
+
+            const files = [
+              ['result/CARLBOOTSTRAP-ARM64-piloto.apk', 'application/vnd.android.package-archive'],
+              ['result/CarlBoost.zip', 'application/zip'],
+              ['result/UPSTREAM_COMMIT.txt', 'text/plain'],
+              ['result/DISCLAIMER.txt', 'text/plain']
+            ];
+
+            for (const [file, contentType] of files) {
+              const name = path.basename(file);
+              if (release.assets.some(asset => asset.name === name)) {
+                core.info(`Já existe no release: ${name}`);
+                continue;
+              }
+              const data = fs.readFileSync(file);
+              const uploaded = await github.rest.repos.uploadReleaseAsset({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                release_id: release.id,
+                name,
+                data,
+                headers: {
+                  'content-type': contentType,
+                  'content-length': data.length
+                }
+              });
+              core.info(`Publicado: ${uploaded.data.browser_download_url}`);
+            }
+
+            core.notice(`Release de teste: ${release.html_url}`);
