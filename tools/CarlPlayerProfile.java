@@ -296,9 +296,10 @@ public final class CarlPlayerProfile {
         return null;
     }
 
-    private static int indexOf(byte[] bytes, byte[] pattern) {
+    private static int indexOf(byte[] bytes, byte[] pattern, int from) {
+        if (bytes == null || pattern == null || pattern.length == 0) return -1;
         outer:
-        for (int i = 0; i <= bytes.length - pattern.length; i++) {
+        for (int i = Math.max(0, from); i <= bytes.length - pattern.length; i++) {
             for (int j = 0; j < pattern.length; j++) {
                 if (bytes[i + j] != pattern[j]) continue outer;
             }
