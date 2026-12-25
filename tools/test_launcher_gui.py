@@ -69,7 +69,10 @@ def main():
     assert 'getBoolean("shader_safe_mode", false)' in ui
     assert "Link error in shader program for pass" in shader_safe
     assert "Shader compile error in" in shader_safe
-    assert "1536 * 1024" in shader_safe
+    assert "client-debug.log" in shader_safe
+    assert "2L * 1024 * 1024" in shader_safe
+    assert "client-debug.log" in diagnostics
+    assert 'new File(logs, "client-debug.log")' in diagnostics
     for token in ("celestialobject", "aurora", "shadowcoords", "framebuffer", "shadowmap"):
         assert token in diagnostics.lower(), f"Missing shader diagnostic coverage: {token}"
     assert "showDebugReportDialog()" in ui
