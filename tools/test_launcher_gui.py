@@ -14,12 +14,17 @@ def main():
     folder_patch = read("patch_folder_menu.py")
     instance_patch = read("patch_instance_install_fix.py")
 
-    assert "CARLBOOTSTRAP mobile launcher UI v2" in ui
+    assert "CARLBOOTSTRAP landscape launcher UI v3" in ui
     # javac rejects duplicate helper signatures; keep exactly one styled implementation.
     assert ui.count("private TextView addText(LinearLayout col, String value, int sp, int color)") == 1
     assert ui.count("private Button addButton(LinearLayout col, String label, Runnable fn)") == 1
     assert "PAGE_HOME" in ui and "PAGE_INSTALLS" in ui
+    assert "PAGE_DOWNLOADS" in ui and "PAGE_MODS" in ui
     assert "PAGE_FILES" in ui and "PAGE_SETTINGS" in ui
+    assert "loadBackgroundBitmap()" in ui
+    assert "carlbootstrap-background.jpg" in ui
+    assert "CarlCatalogActivity.class" in ui
+    assert "GradientDrawable.Orientation.TOP_BOTTOM, 0, 0x667b925f" in ui
     assert "showPage(PAGE_HOME)" in ui
     assert "buildHomePage()" in ui and "buildInstallPage()" in ui
     assert "buildFilesPage()" in ui and "buildSettingsPage()" in ui
@@ -34,9 +39,12 @@ def main():
     ):
         assert symbol in ui, f"Missing launcher action: {symbol}"
 
-    assert "CARLBOOTSTRAP mobile launcher UI v2" in settings_patch
+    assert "CARLBOOTSTRAP landscape launcher UI v3" in settings_patch
     assert "launchGame()" in settings_patch
     assert "CarlMenuActivity.java" in folder_patch
+    assert "CarlCatalogActivity.java" in folder_patch
+    assert 'android:screenOrientation="landscape"' in folder_patch
+    assert 'Reference" / "10.jpg' in folder_patch
     # Instance-install patch still depends on the create-then-open anchor in the template.
     assert 'CarlInstances.create(getFilesDir(),input.getText().toString());' in ui
     assert 'startActivity(new Intent(this,AssetsCheckActivity.class));' in ui
