@@ -99,7 +99,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
         private final boolean thumbnail;
         private final Handler mainHandler = new Handler(Looper.getMainLooper());
         private volatile Scene scene;
-        private volatile float yaw = 0f;
+        private volatile float yaw = 180f;
         private volatile float pitch = 0f;
         private int program;
         private int positionLocation;
@@ -1268,6 +1268,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                     attached = false;
                 } else {
                     effectiveParent = attachment;
+                    attached = true;
                 }
             } else if (isRoot && rootRequiresStepParent) {
                 // Vintage Story skips wearable root elements without a step parent.
@@ -1366,13 +1367,13 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             if (attached != null) return attached;
             String path = resolveTexturePath(token, shapeTextures, entityTexturePaths);
             if ("$main".equals(path)) return mainTexture;
-            if (path == null || path.isEmpty()) return mainTexture;
+            if (path == null || path.isEmpty()) return null;
             if (path.startsWith("@key:")) return bitmaps.get("key:" + path.substring(5));
             Bitmap known = bitmaps.get(path);
             if (known != null) return known;
             Bitmap bitmap = store.readTexture(path);
             if (bitmap != null) bitmaps.put(path, bitmap);
-            return bitmap == null ? mainTexture : bitmap;
+            return bitmap;
         }
 
         private String textureKey(String token, JSONObject shapeTextures,
@@ -1400,7 +1401,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 return path;
             }
             if (key.equals(mainTextureKey) || key.equals("seraph")) return "$main";
-            return key.contains("/") ? key : "$main";
+            return key.contains("/") ? key : null;
         }
 
         private static String compositeBase(Object value) {
