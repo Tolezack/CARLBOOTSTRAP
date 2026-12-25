@@ -38,6 +38,8 @@ def main() -> None:
     assert "setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)" in catalog
     assert "MIXED_CONTENT_NEVER_ALLOW" in catalog
     assert "MAX_MOD_BYTES" in catalog
+    assert "protected void onDestroy()" in catalog
+    assert "browser.destroy()" in catalog
     assert 'getStringExtra("mode")' in catalog
     assert "isVersionsDownloadHost(host)" in catalog
     assert "cdn.vintagestory.at" in catalog
