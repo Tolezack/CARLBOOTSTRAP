@@ -38,6 +38,13 @@ def main():
     assert "profileAvatar" in ui
     assert "showPlayerProfile()" in ui
     assert "CarlPlayerProfile.load(this)" in ui
+    assert "CarlPlayerModelView" in ui
+    assert "chooseProfileWorld()" in ui
+    assert "CarlPlayerProfile.selectWorld" in ui
+    assert "CarlDiagnostics.collectPrevious(this)" in ui
+    assert "showDebugReportDialog()" in ui
+    assert "CarlDiagnostics.setEnabled(this, next)" in ui
+    assert "LAYER_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES" in ui
     assert "lastSkinSelection" not in ui  # Skin parsing belongs to CarlPlayerProfile.java.
     assert "hideSystemBars()" in ui
     assert "SYSTEM_UI_FLAG_FULLSCREEN" in ui
@@ -70,7 +77,10 @@ def main():
     assert "CarlCatalogActivity.java" in folder_patch
     assert "CarlTransferState.java" in folder_patch
     assert "CarlPlayerProfile.java" in folder_patch
+    assert "CarlPlayerModelView.java" in folder_patch
+    assert "CarlDiagnostics.java" in folder_patch
     assert 'android:screenOrientation="landscape"' in folder_patch
+    assert 'getBoolean("use_cutout", true)' in settings_patch
     assert 'Reference" / "10.jpg' in folder_patch
     # Instance-install patch still depends on the create-then-open anchor in the template.
     assert 'CarlInstances.create(getFilesDir(),input.getText().toString());' in ui

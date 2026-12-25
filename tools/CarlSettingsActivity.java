@@ -78,7 +78,7 @@ public final class CarlSettingsActivity extends Activity {
             toast(next ? "Tela cheia ativada" : "Barras do Android visíveis");
         });
         button(col, "Usar área do recorte da câmera (notch)", () -> {
-            boolean next = !pref().getBoolean("use_cutout", false);
+            boolean next = !pref().getBoolean("use_cutout", true);
             pref().edit().putBoolean("use_cutout", next).apply();
             toast(next ? "Recorte permitido" : "Recorte respeitado");
         });

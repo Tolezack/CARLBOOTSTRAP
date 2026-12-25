@@ -1,29 +1,50 @@
 #!/usr/bin/env python3
-"""Static checks for profile metadata parsing and safe, read-only save discovery."""
+"""Regression checks for per-world Vintage Story skin data and original 3D assets."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
+
+def read(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
 def main():
-    profile = (ROOT / "CarlPlayerProfile.java").read_text(encoding="utf-8")
-    menu = (ROOT / "CarlMenuActivity.java").read_text(encoding="utf-8")
+    profile = read("CarlPlayerProfile.java")
+    model = read("CarlPlayerModelView.java")
+    menu = read("CarlMenuActivity.java")
+    folder_patch = read("patch_folder_menu.py")
 
     for token in (
         "clientsettings.json", "stringSettings", "playername", "playeruid",
-        "lastSkinSelection", "LastKnownPlayername", "PlayerUID",
-        "skinParts", "baseskin", "haircolor", "findNewestWorld",
-        ".vcdbs", "openInputStream", "Nenhum mundo encontrado",
+        "lastSkinSelection", ".vcdbs", "SQLiteDatabase.OPEN_READONLY",
+        "playerdata", "skinConfig", "appliedParts", "parsePlayerSkinConfig",
+        "selected_world_file", "selectWorld", "WorldSave",
     ):
-        if token == "openInputStream":
-            continue
-        assert token in profile, f"Missing player profile support: {token}"
+        assert token in profile, f"Missing player/profile support: {token}"
 
-    assert "CarlPlayerProfile.load(this)" in menu
-    assert "showPlayerProfile()" in menu
-    assert "APARÊNCIA DO ÚLTIMO PERSONAGEM" in menu
-    assert "ÚLTIMO MUNDO SALVO" in menu
-    assert "Files.write" not in profile and "FileOutputStream" not in profile
-    print("PASS: profile reads saved player name, skin parts and latest world read-only")
+    # No fabricated 2D portrait; the profile is driven by installed game assets.
+    for token in ("createAvatar", "Bitmap avatar", "Canvas canvas", "skinTone("):
+        assert token not in profile, f"Old 2D avatar generator remains: {token}"
+
+    for token in (
+        "assets/game/entities/humanoid/player.json",
+        "entity/humanoid/seraph-faceless",
+        "GLES20", "GLSurfaceView", "GL_TEXTURE_2D",
+        "skinnableParts", "stepParentElementTo", "textureRenderTo",
+        "uv[3]", "seraph", "textures",
+    ):
+        assert token in model, f"3D model renderer missing: {token}"
+
+    assert "CarlPlayerModelView" in menu
+    assert "chooseProfileWorld()" in menu
+    assert "CarlPlayerProfile.selectWorld" in menu
+    assert "PEÇAS DA APARÊNCIA DESTE MUNDO" in menu
+    assert "CarlPlayerModelView.java" in folder_patch
+    assert "CarlPlayerProfile.java" in folder_patch
+
+    print("PASS: per-world skinConfig lookup, world chooser and original-asset 3D Seraph preview")
+
 
 if __name__ == "__main__":
     main()

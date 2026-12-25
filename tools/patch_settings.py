@@ -51,7 +51,7 @@ def patch(root):
          '''        // CARLBOOTSTRAP: honor display choices without changing the game renderer.
         android.content.SharedPreferences carlPrefs = getSharedPreferences("carl_perf", MODE_PRIVATE);
         InsetUtils.setInsetsMode(this, carlPrefs.getBoolean("fullscreen", true),
-                carlPrefs.getBoolean("use_cutout", false));''')
+                carlPrefs.getBoolean("use_cutout", true));''')
 
     once(starter, '''        MainActivity.runDotnet(appDirs.runtime.getAbsolutePath(), trueVsDir.getAbsolutePath());''',
          '''        // Select the runtime from the framework in the selected game's runtimeconfig.

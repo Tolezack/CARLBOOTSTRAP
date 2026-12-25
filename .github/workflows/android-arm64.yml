@@ -119,6 +119,10 @@ jobs:
         shell: bash
         run: python3 tools/test_player_profile.py
 
+      - name: "CARLBOOTSTRAP: verify shader/crash debug report collection"
+        shell: bash
+        run: python3 tools/test_diagnostics.py
+
       - name: "CARLBOOTSTRAP: modern .NET native hosting and legacy runtime compatibility"
         shell: bash
         run: python3 tools/patch_dotnet10_crash.py upstream

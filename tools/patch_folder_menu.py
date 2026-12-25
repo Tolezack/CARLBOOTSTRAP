@@ -85,8 +85,11 @@ def patch(root: Path) -> None:
     catalog_template = templates / "CarlCatalogActivity.java"
     transfer_template = templates / "CarlTransferState.java"
     profile_template = templates / "CarlPlayerProfile.java"
+    model_template = templates / "CarlPlayerModelView.java"
+    diagnostics_template = templates / "CarlDiagnostics.java"
     background_template = templates.parent / "Reference" / "10.jpg"
-    for item in (menu_template, catalog_template, transfer_template, profile_template, background_template):
+    for item in (menu_template, catalog_template, transfer_template, profile_template,
+                 model_template, diagnostics_template, background_template):
         if not item.is_file():
             raise RuntimeError(f"Required CARLBOOTSTRAP asset/source missing: {item}")
 
@@ -95,6 +98,8 @@ def patch(root: Path) -> None:
     shutil.copy2(catalog_template, java.parent / "CarlCatalogActivity.java")
     shutil.copy2(transfer_template, java.parent / "CarlTransferState.java")
     shutil.copy2(profile_template, java.parent / "CarlPlayerProfile.java")
+    shutil.copy2(model_template, java.parent / "CarlPlayerModelView.java")
+    shutil.copy2(diagnostics_template, java.parent / "CarlDiagnostics.java")
     assets.mkdir(parents=True, exist_ok=True)
     shutil.copy2(background_template, assets / "carlbootstrap-background.jpg")
 

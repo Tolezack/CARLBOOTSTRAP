@@ -74,7 +74,10 @@ public final class CarlMenuActivity extends Activity {
     private int currentPage = 0;
     private TextView profileNameView;
     private TextView profileSubtitleView;
-    private ImageView profileAvatar;
+    private TextView profileAvatar;
+    private TextView profileModelStatus;
+    private AlertDialog profileDialog;
+    private CarlPlayerModelView profileModelView;
     private CarlPlayerProfile.Profile currentProfile;
 
     private static final int PAGE_HOME = 0;
@@ -104,6 +107,7 @@ public final class CarlMenuActivity extends Activity {
             Toast.makeText(this, "Migração de instâncias: " + e.getMessage(),
                     Toast.LENGTH_LONG).show();
         }
+        final boolean previousDebugReport = CarlDiagnostics.collectPrevious(this);
 
         // Full-screen scenic background is optional until Reference/background.png is supplied.
         FrameLayout root = new FrameLayout(this);
@@ -136,11 +140,14 @@ public final class CarlMenuActivity extends Activity {
         brandRow.setBackground(makeBackground(new int[]{0x442b3828, 0x2210170f},
                 GradientDrawable.Orientation.TOP_BOTTOM, 0, 0x557f9565));
 
-        profileAvatar = new ImageView(this);
-        profileAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        profileAvatar = new TextView(this);
+        profileAvatar.setText("VS");
+        profileAvatar.setTextColor(0xffd8e4c2);
+        profileAvatar.setTextSize(14);
+        profileAvatar.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        profileAvatar.setGravity(Gravity.CENTER);
         profileAvatar.setBackground(makeBackground(new int[]{0xff263526, 0xff263526},
                 GradientDrawable.Orientation.TOP_BOTTOM, dp(22), 0xff91ad65));
-        profileAvatar.setClipToOutline(true);
         brandRow.addView(profileAvatar, new LinearLayout.LayoutParams(dp(42), dp(42)));
 
         LinearLayout brandText = new LinearLayout(this);
@@ -253,6 +260,7 @@ public final class CarlMenuActivity extends Activity {
         hideSystemBars();
         refreshInstanceLabel();
         showPage(PAGE_HOME);
+        if (previousDebugReport) root.post(() -> showDebugReportDialog());
     }
 
     private Bitmap loadBackgroundBitmap() {
@@ -431,17 +439,32 @@ public final class CarlMenuActivity extends Activity {
         LinearLayout window = makeCard(contentColumn, BG_CARD);
         addText(window, "JANELA E TELA", 10, ACCENT_GREEN);
         boolean fullscreen = getSharedPreferences("carl_perf", MODE_PRIVATE).getBoolean("fullscreen", true);
-        boolean cutout = getSharedPreferences("carl_perf", MODE_PRIVATE).getBoolean("use_cutout", false);
+        boolean cutout = getSharedPreferences("carl_perf", MODE_PRIVATE).getBoolean("use_cutout", true);
         addButton(window, "TELA CHEIA: " + (fullscreen ? "ATIVADA" : "DESATIVADA"), () -> {
             boolean next = !getSharedPreferences("carl_perf", MODE_PRIVATE).getBoolean("fullscreen", true);
             getSharedPreferences("carl_perf", MODE_PRIVATE).edit().putBoolean("fullscreen", next).apply();
             showPage(PAGE_SETTINGS);
         });
         addButton(window, "USAR RECORTE DA CÂMERA: " + (cutout ? "SIM" : "NÃO"), () -> {
-            boolean next = !getSharedPreferences("carl_perf", MODE_PRIVATE).getBoolean("use_cutout", false);
+            boolean next = !getSharedPreferences("carl_perf", MODE_PRIVATE).getBoolean("use_cutout", true);
             getSharedPreferences("carl_perf", MODE_PRIVATE).edit().putBoolean("use_cutout", next).apply();
             showPage(PAGE_SETTINGS);
         });
+
+        LinearLayout debug = makeCard(contentColumn, BG_CARD);
+        addText(debug, "DIAGNÓSTICO DO JOGO / SHADERS", 10, ACCENT_GREEN);
+        boolean debugEnabled = CarlDiagnostics.enabled(this);
+        addButton(debug, "MODO DEBUG: " + (debugEnabled ? "ATIVADO" : "DESATIVADO"), () -> {
+            boolean next = !CarlDiagnostics.enabled(this);
+            CarlDiagnostics.setEnabled(this, next);
+            message(next
+                    ? "Modo debug ativado. Depois de fechar ou ocorrer crash, o TXT será coletado na próxima abertura do launcher."
+                    : "Modo debug desativado. Nenhum log novo será coletado.");
+            showPage(PAGE_SETTINGS);
+        });
+        addButton(debug, "ABRIR / COPIAR / COMPARTILHAR ÚLTIMO TXT", this::showDebugReportDialog);
+        addText(debug, "O relatório reúne client-main.log, log.txt e mensagens do Android relacionadas a água, GLSL, shaders, EGL e crashes. Ele fica privado no aparelho; nada é enviado sem você compartilhar.",
+                11, TEXT_MUTED);
 
         LinearLayout performance = makeCard(contentColumn, BG_CARD);
         addText(performance, "RESOLUÇÃO E DESEMPENHO", 10, ACCENT_GREEN);
@@ -759,13 +782,18 @@ public final class CarlMenuActivity extends Activity {
     protected void onResume() {
         super.onResume();
         hideSystemBars();
+        if (profileModelView != null) profileModelView.onResume();
         CarlTransferState.addListener(transferListener);
         refreshInstanceLabel();
         if (currentPage == PAGE_SETTINGS && runtimeSettingsInfo != null) refreshRuntimeSettingsInfo();
+        // If the game returned without killing the launcher process, collect its
+        // final logs here as well. The onCreate collection handles a full process restart.
+        if (CarlDiagnostics.collectPrevious(this)) showDebugReportDialog();
     }
 
     @Override
     protected void onPause() {
+        if (profileModelView != null) profileModelView.onPause();
         CarlTransferState.removeListener(transferListener);
         super.onPause();
     }
@@ -777,6 +805,13 @@ public final class CarlMenuActivity extends Activity {
     }
 
     private void hideSystemBars() {
+        // Allow landscape short-edge display cutouts instead of reserving a black rail.
+        if (Build.VERSION.SDK_INT >= 28) {
+            android.view.WindowManager.LayoutParams params = getWindow().getAttributes();
+            params.layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(params);
+        }
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             android.view.WindowInsetsController controller = getWindow().getInsetsController();
@@ -820,8 +855,11 @@ public final class CarlMenuActivity extends Activity {
     private void refreshInstanceLabel() {
         currentProfile = CarlPlayerProfile.load(this);
         if (profileNameView != null) profileNameView.setText(currentProfile.name);
-        if (profileAvatar != null && currentProfile.avatar != null)
-            profileAvatar.setImageBitmap(currentProfile.avatar);
+        if (profileAvatar != null) {
+            String label = currentProfile.name == null || currentProfile.name.isEmpty()
+                    ? "VS" : currentProfile.name.substring(0, 1).toUpperCase(Locale.ROOT);
+            profileAvatar.setText(label);
+        }
         if (profileSubtitleView != null) {
             String world = currentProfile.worldName;
             profileSubtitleView.setText("PERFIL  •  " + world);
@@ -833,53 +871,63 @@ public final class CarlMenuActivity extends Activity {
     private void showPlayerProfile() {
         if (currentProfile == null) refreshInstanceLabel();
         CarlPlayerProfile.Profile profile = currentProfile;
+        if (profile == null) return;
+
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(14), dp(8), dp(14), dp(8));
+        content.setPadding(dp(12), dp(8), dp(12), dp(8));
 
         LinearLayout identity = new LinearLayout(this);
         identity.setOrientation(LinearLayout.HORIZONTAL);
         identity.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView portrait = new ImageView(this);
-        portrait.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        portrait.setImageBitmap(profile.avatar);
-        portrait.setBackground(makeBackground(new int[]{0xff263526, 0xff263526},
-                GradientDrawable.Orientation.TOP_BOTTOM, dp(42), 0xff91ad65));
-        portrait.setClipToOutline(true);
-        identity.addView(portrait, new LinearLayout.LayoutParams(dp(82), dp(82)));
+
+        FrameLayout modelFrame = new FrameLayout(this);
+        modelFrame.setBackground(makeBackground(new int[]{0xff121b14, 0xff1d2a1e},
+                GradientDrawable.Orientation.TOP_BOTTOM, dp(4), 0x557f9565));
+        modelFrame.setClipToOutline(true);
+        profileModelView = new CarlPlayerModelView(this, profile, status -> {
+            // The model status is shown in the text area to the right of the viewport.
+            if (profileModelStatus != null) profileModelStatus.setText(status);
+        });
+        modelFrame.addView(profileModelView, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout.LayoutParams modelParams =
+                new LinearLayout.LayoutParams(dp(168), dp(222));
+        modelParams.rightMargin = dp(14);
+        identity.addView(modelFrame, modelParams);
 
         LinearLayout identityText = new LinearLayout(this);
         identityText.setOrientation(LinearLayout.VERTICAL);
-        identityText.setPadding(dp(12), 0, 0, 0);
-        TextView name = addText(identityText, profile.name, 19, Color.WHITE);
+        identityText.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = addText(identityText, profile.name, 20, Color.WHITE);
         name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        addText(identityText, "Vintage Story", 11, ACCENT_GREEN);
-        addText(identityText, "UID: " + profile.playerUid, 9, TEXT_MUTED);
+        addText(identityText, "VINTAGE STORY • SERAPH", 10, ACCENT_GREEN);
+        addText(identityText, "Mundo: " + profile.worldName, 12, Color.WHITE);
+        addText(identityText, profile.skinSource, 10, TEXT_MUTED);
+        profileModelStatus = addText(identityText, "Carregando modelo 3D original...", 10, TEXT_MUTED);
         identity.addView(identityText, new LinearLayout.LayoutParams(0, -2, 1));
         content.addView(identity);
 
-        TextView worldTitle = addText(content, "ÚLTIMO MUNDO SALVO", 9, ACCENT_GREEN);
-        worldTitle.setPadding(0, dp(13), 0, dp(3));
-        addText(content, profile.worldName, 13, Color.WHITE);
+        Button worldButton = addButton(content, "ESCOLHER SKIN DE OUTRO MUNDO", () -> {
+            AlertDialog current = profileDialog;
+            if (current != null) current.dismiss();
+            chooseProfileWorld();
+        });
+        worldButton.setTextSize(11);
 
-        TextView appearanceTitle = addText(content, "APARÊNCIA DO ÚLTIMO PERSONAGEM", 9, ACCENT_GREEN);
-        appearanceTitle.setPadding(0, dp(13), 0, dp(5));
+        TextView appearanceTitle = addText(content, "PEÇAS DA APARÊNCIA DESTE MUNDO", 10, ACCENT_GREEN);
+        appearanceTitle.setPadding(0, dp(11), 0, dp(4));
         if (profile.skinParts.isEmpty()) {
-            addText(content, "Ainda não foi encontrada uma seleção de aparência em clientsettings.json.",
-                    11, TEXT_MUTED);
+            addText(content, "Nenhum skinConfig foi encontrado no save. O modelo usa apenas os assets base.", 11, TEXT_MUTED);
         } else {
             for (java.util.Map.Entry<String, String> entry : profile.skinParts.entrySet()) {
                 LinearLayout line = new LinearLayout(this);
                 line.setOrientation(LinearLayout.HORIZONTAL);
                 line.setGravity(Gravity.CENTER_VERTICAL);
-                line.setPadding(dp(2), dp(4), dp(2), dp(4));
-                TextView part = addText(line, CarlPlayerProfile.displayName(entry.getKey()),
-                        11, TEXT_MUTED);
-                part.setMaxLines(1);
+                line.setPadding(dp(2), dp(3), dp(2), dp(3));
+                TextView part = addText(line, CarlPlayerProfile.displayName(entry.getKey()), 11, TEXT_MUTED);
                 line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
                 TextView value = addText(line, entry.getValue(), 11, Color.WHITE);
                 value.setGravity(Gravity.RIGHT);
-                line.addView(new View(this), new LinearLayout.LayoutParams(dp(5), 1));
                 content.addView(line);
             }
         }
@@ -887,12 +935,85 @@ public final class CarlMenuActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(false);
         scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
-        new AlertDialog.Builder(this)
+        profileDialog = new AlertDialog.Builder(this)
                 .setTitle("PERFIL DO JOGADOR")
                 .setView(scroll)
                 .setPositiveButton("FECHAR", null)
+                .create();
+        profileDialog.setOnDismissListener(dialog -> {
+            if (profileModelView != null) {
+                profileModelView.onPause();
+                profileModelView = null;
+            }
+            profileModelStatus = null;
+            profileDialog = null;
+        });
+        profileDialog.show();
+    }
+
+    private void chooseProfileWorld() {
+        if (currentProfile == null) refreshInstanceLabel();
+        if (currentProfile == null || currentProfile.worlds.isEmpty()) {
+            message("Nenhum mundo .vcdbs foi encontrado na pasta Saves.");
+            return;
+        }
+        String[] labels = new String[currentProfile.worlds.size()];
+        for (int i = 0; i < labels.length; i++) {
+            CarlPlayerProfile.WorldSave world = currentProfile.worlds.get(i);
+            labels[i] = world.displayName + (world.fileName.equals(currentProfile.worldFileName)
+                    ? "  •  selecionado" : "");
+        }
+        new AlertDialog.Builder(this).setTitle("Usar skin salva em qual mundo?")
+                .setItems(labels, (dialog, which) -> {
+                    CarlPlayerProfile.selectWorld(this, currentProfile.worlds.get(which).fileName);
+                    refreshInstanceLabel();
+                    showPlayerProfile();
+                })
+                .setNegativeButton("CANCELAR", null)
                 .show();
     }
+
+    private void showDebugReportDialog() {
+        String report = CarlDiagnostics.readLatest(this);
+        if (report == null || report.trim().isEmpty()) {
+            message("Ainda não existe relatório. Ative o modo debug e abra/feche o jogo uma vez.");
+            return;
+        }
+        TextView body = new TextView(this);
+        body.setText(report);
+        body.setTextColor(0xffe3e8dc);
+        body.setTextSize(10);
+        body.setTypeface(android.graphics.Typeface.MONOSPACE);
+        body.setPadding(dp(12), dp(10), dp(12), dp(10));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(0xff111811);
+        scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
+        new AlertDialog.Builder(this)
+                .setTitle("RELATÓRIO DE DIAGNÓSTICO • TXT")
+                .setView(scroll)
+                .setPositiveButton("COPIAR", (dialog, which) -> {
+                    android.content.ClipboardManager clipboard =
+                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("CARLBOOTSTRAP debug", report));
+                        message("Relatório copiado.");
+                    }
+                })
+                .setNeutralButton("COMPARTILHAR", (dialog, which) -> {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("text/plain");
+                    send.putExtra(Intent.EXTRA_SUBJECT, "CARLBOOTSTRAP - diagnóstico Vintage Story");
+                    send.putExtra(Intent.EXTRA_TEXT, report);
+                    try {
+                        startActivity(Intent.createChooser(send, "Compartilhar relatório TXT"));
+                    } catch (ActivityNotFoundException e) {
+                        message("Nenhum app disponível para compartilhar o relatório.");
+                    }
+                })
+                .setNegativeButton("FECHAR", null)
+                .show();
+    }
+
     private void chooseInstance() {
         if(busy) return;
         List<String> ids = CarlInstances.ids(getFilesDir());
