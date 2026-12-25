@@ -1454,61 +1454,77 @@ public final class CarlPlayerModelView extends GLSurfaceView {
         private void addFace(MeshBucket bucket, String face, float[] size,
                              float[] uv, int textureWidth, int textureHeight,
                              float faceRotation, float[] transform) {
-            // Each ShapeElement cube is built from its local zero corner; the
-            // From translation is already part of its local transform matrix.
+            // Match Vintage Story's CubeMeshUtil.CubeVertices order exactly.
             float x1 = 0f, y1 = 0f, z1 = 0f;
             float x2 = size[0], y2 = size[1], z2 = size[2];
             float[][] points;
             float[] normal;
             switch (face) {
                 case "north":
-                    points = new float[][]{{x1,y1,z1},{x2,y1,z1},{x2,y2,z1},{x1,y2,z1}};
+                    points = new float[][]{
+                            {x1,y1,z1},{x1,y2,z1},{x2,y2,z1},{x2,y1,z1}
+                    };
                     normal = new float[]{0,0,-1}; break;
-                case "south":
-                    points = new float[][]{{x2,y1,z2},{x1,y1,z2},{x1,y2,z2},{x2,y2,z2}};
-                    normal = new float[]{0,0,1}; break;
                 case "east":
-                    points = new float[][]{{x2,y1,z1},{x2,y1,z2},{x2,y2,z2},{x2,y2,z1}};
+                    points = new float[][]{
+                            {x2,y1,z1},{x2,y2,z1},{x2,y2,z2},{x2,y1,z2}
+                    };
                     normal = new float[]{1,0,0}; break;
+                case "south":
+                    points = new float[][]{
+                            {x2,y1,z2},{x2,y2,z2},{x1,y2,z2},{x1,y1,z2}
+                    };
+                    normal = new float[]{0,0,1}; break;
                 case "west":
-                    points = new float[][]{{x1,y1,z2},{x1,y1,z1},{x1,y2,z1},{x1,y2,z2}};
+                    points = new float[][]{
+                            {x1,y1,z2},{x1,y2,z2},{x1,y2,z1},{x1,y1,z1}
+                    };
                     normal = new float[]{-1,0,0}; break;
                 case "up":
-                    points = new float[][]{{x1,y2,z1},{x2,y2,z1},{x2,y2,z2},{x1,y2,z2}};
+                    points = new float[][]{
+                            {x2,y2,z2},{x2,y2,z1},{x1,y2,z1},{x1,y2,z2}
+                    };
                     normal = new float[]{0,1,0}; break;
                 default:
-                    points = new float[][]{{x1,y1,z2},{x2,y1,z2},{x2,y1,z1},{x1,y1,z1}};
+                    points = new float[][]{
+                            {x1,y1,z2},{x1,y1,z1},{x2,y1,z1},{x2,y1,z2}
+                    };
                     normal = new float[]{0,-1,0}; break;
             }
 
+            // CubeMeshUtil.CubeUvCoords is identical for each face:
+            // (1,0), (1,1), (0,1), (0,0). Shape face UVs define the
+            // origin and signed size; rotation selects a cyclic corner shift.
             float u1 = uv[0], v1 = uv[1];
             float u2 = uv[2], v2 = uv[3];
-            float[][] baseTex = {{u1,v2},{u2,v2},{u2,v1},{u1,v1}};
-            float[][] tex = new float[4][2];
+            float[] cornerU = {1f, 1f, 0f, 0f};
+            float[] cornerV = {0f, 1f, 1f, 0f};
             int turns = ((int) Math.round(faceRotation / 90f)) % 4;
             if (turns < 0) turns += 4;
-            for (int i = 0; i < 4; i++) {
-                int source = (i + turns) & 3;
-                tex[i][0] = baseTex[source][0];
-                tex[i][1] = baseTex[source][1];
-            }
+
             int[] order = {0,1,2,0,2,3};
             for (int index : order) {
                 float[] point = points[index];
                 float[] in = {point[0], point[1], point[2], 1f};
                 float[] out = new float[4];
                 Matrix.multiplyMV(out, 0, transform, 0, in, 0);
+
                 float[] nIn = {normal[0], normal[1], normal[2], 0f};
                 float[] nOut = new float[4];
                 Matrix.multiplyMV(nOut, 0, transform, 0, nIn, 0);
-                float length = (float) Math.sqrt(nOut[0]*nOut[0] + nOut[1]*nOut[1] + nOut[2]*nOut[2]);
+                float length = (float) Math.sqrt(
+                        nOut[0] * nOut[0] + nOut[1] * nOut[1] + nOut[2] * nOut[2]);
                 if (length < 0.0001f) length = 1f;
+
+                int uvIndex = (turns + index) & 3;
+                float pixelU = u1 + (u2 - u1) * cornerU[uvIndex];
+                float pixelV = v1 + (v2 - v1) * cornerV[uvIndex];
                 float px = out[0], py = out[1], pz = out[2];
                 bounds.add(px, py, pz);
-                float u = tex[index][0] / Math.max(1f, textureWidth);
-                float v = 1f - tex[index][1] / Math.max(1f, textureHeight);
+                float u = pixelU / Math.max(1f, textureWidth);
+                float v = 1f - pixelV / Math.max(1f, textureHeight);
                 bucket.vertex(px, py, pz, u, v,
-                        nOut[0]/length, nOut[1]/length, nOut[2]/length);
+                        nOut[0] / length, nOut[1] / length, nOut[2] / length);
             }
         }
     }
