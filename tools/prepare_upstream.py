@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Personal test: configure upstream dnbootstrap (no upstream source is redistributed).
 import argparse
+import os
 import pathlib
 import re
 import shutil
@@ -28,6 +29,22 @@ def main(root: pathlib.Path) -> None:
             raise RuntimeError(f"Upstream structure changed: missing {f}")
 
     replace_once(gradle, 'applicationId "git.artdeell.dnbootstrap"', f'applicationId "{PACKAGE}"')
+    # Android only accepts an in-place update when applicationId and signing
+    # certificate stay the same AND versionCode increases. Use the workflow's
+    # monotonic run number so every Actions build can update the installed pilot.
+    try:
+        build_number = int(os.environ.get("GITHUB_RUN_NUMBER", "1"))
+    except ValueError as exc:
+        raise RuntimeError("GITHUB_RUN_NUMBER must be a positive integer") from exc
+    if build_number < 1 or build_number > 2_000_000_000:
+        raise RuntimeError(f"Invalid Android build number: {build_number}")
+    version_code = 1000 + build_number
+    version_name = f"2.0.{build_number}"
+    replace_once(
+        gradle,
+        '        versionCode 1\\n        versionName "1.0"\\n',
+        f'        versionCode {version_code}\\n        versionName "{version_name}"\\n',
+    )
     replace_once(strings, '<string name="app_name">dnbootstrap</string>',
                  f'<string name="app_name">{PRODUCT}</string>')
 
