@@ -75,7 +75,10 @@ public final class CarlMenuActivity extends Activity {
     private int currentPage = 0;
     private TextView profileNameView;
     private TextView profileSubtitleView;
-    private TextView profileAvatar;
+    private FrameLayout profileAvatarFrame;
+    private CarlPlayerModelView profileAvatarView;
+    private String profileAvatarKey = "";
+    private boolean activityResumed;
     private TextView profileModelStatus;
     private AlertDialog profileDialog;
     private CarlPlayerModelView profileModelView;
@@ -142,15 +145,13 @@ public final class CarlMenuActivity extends Activity {
         brandRow.setBackground(makeBackground(new int[]{0x442b3828, 0x2210170f},
                 GradientDrawable.Orientation.TOP_BOTTOM, 0, 0x557f9565));
 
-        profileAvatar = new TextView(this);
-        profileAvatar.setText("VS");
-        profileAvatar.setTextColor(0xffd8e4c2);
-        profileAvatar.setTextSize(14);
-        profileAvatar.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        profileAvatar.setGravity(Gravity.CENTER);
-        profileAvatar.setBackground(makeBackground(new int[]{0xff263526, 0xff263526},
-                GradientDrawable.Orientation.TOP_BOTTOM, dp(22), 0xff91ad65));
-        brandRow.addView(profileAvatar, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        profileAvatarFrame = new FrameLayout(this);
+        profileAvatarFrame.setBackground(makeBackground(new int[]{0xff263526, 0xff263526},
+                GradientDrawable.Orientation.TOP_BOTTOM, dp(11), 0xff91ad65));
+        profileAvatarFrame.setClipToOutline(true);
+        profileAvatarFrame.setContentDescription("Modelo 3D do personagem");
+        brandRow.addView(profileAvatarFrame,
+                new LinearLayout.LayoutParams(dp(42), dp(42)));
 
         LinearLayout brandText = new LinearLayout(this);
         brandText.setOrientation(LinearLayout.VERTICAL);
@@ -811,7 +812,9 @@ public final class CarlMenuActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        activityResumed = true;
         hideSystemBars();
+        if (profileAvatarView != null) profileAvatarView.onResume();
         if (profileModelView != null) profileModelView.onResume();
         CarlTransferState.addListener(transferListener);
         refreshInstanceLabel();
@@ -824,6 +827,8 @@ public final class CarlMenuActivity extends Activity {
 
     @Override
     protected void onPause() {
+        activityResumed = false;
+        if (profileAvatarView != null) profileAvatarView.onPause();
         if (profileModelView != null) profileModelView.onPause();
         CarlTransferState.removeListener(transferListener);
         super.onPause();
@@ -886,17 +891,41 @@ public final class CarlMenuActivity extends Activity {
     private void refreshInstanceLabel() {
         currentProfile = CarlPlayerProfile.load(this);
         if (profileNameView != null) profileNameView.setText(currentProfile.name);
-        if (profileAvatar != null) {
-            String label = currentProfile.name == null || currentProfile.name.isEmpty()
-                    ? "VS" : currentProfile.name.substring(0, 1).toUpperCase(Locale.ROOT);
-            profileAvatar.setText(label);
-        }
+        updateProfileAvatar(currentProfile);
         if (profileSubtitleView != null) {
             String world = currentProfile.worldName;
             profileSubtitleView.setText("PERFIL  •  " + world);
             profileSubtitleView.setMaxLines(1);
             profileSubtitleView.setEllipsize(TextUtils.TruncateAt.END);
         }
+    }
+
+    private void updateProfileAvatar(CarlPlayerProfile.Profile profile) {
+        if (profileAvatarFrame == null || profile == null) return;
+        String key = CarlInstances.active(getFilesDir()) + "|" + profile.worldFileName
+                + "|" + profile.skinParts.toString();
+        if (key.equals(profileAvatarKey) && profileAvatarView != null) return;
+
+        if (profileAvatarView != null) {
+            profileAvatarView.onPause();
+            profileAvatarFrame.removeView(profileAvatarView);
+            profileAvatarView = null;
+        }
+        profileAvatarKey = key;
+
+        File game = CarlInstances.gameDir(this);
+        if (!new File(game, "Vintagestory.dll").isFile()
+                || !new File(game, "assets").isDirectory()) return;
+
+        // The sidebar uses the exact same Seraph renderer and skin as the full
+        // profile. It is passive so taps still open the profile panel.
+        profileAvatarView = new CarlPlayerModelView(this, profile, null, false, true);
+        profileAvatarView.setClickable(false);
+        profileAvatarView.setFocusable(false);
+        profileAvatarView.setContentDescription("Prévia 3D do personagem");
+        profileAvatarFrame.addView(profileAvatarView,
+                new FrameLayout.LayoutParams(-1, -1));
+        if (activityResumed) profileAvatarView.onResume();
     }
 
     private void showPlayerProfile() {
