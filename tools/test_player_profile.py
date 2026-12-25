@@ -55,6 +55,7 @@ def main():
         'Matrix.rotateM(playerYaw, 0, 90f, 0f, 1f, 0f)',
         "variant != null && !variant.isEmpty()",
         "addTexturePaths", "itemTextures", "attachedTextures",
+        "copyResolvedTextureMembersWithPrefix", "String rawPath = texturePath(value)",
         "removeIgnoredElements", "ignoreElements",
         "cameraDistance,",
         "uv[3]", "disableElements", "GL_TEXTURE_2D", "seraph", "textures",
@@ -110,6 +111,8 @@ def main():
     assert "copyTextureMembersWithPrefix(itemTextures, combinedTextures, prefix)" in model
     assert "copyTextureMembersWithPrefix(attachedTextures, combinedTextures, prefix)" in model
     assert "addTexturePaths(gearPaths, itemTextures, prefix, shapeVariant, textureVariant, slotCode)" in model
+    assert "copyResolvedTextureMembersWithPrefix(itemTextures, combinedTextures" in model
+    assert "resolveWearablePath(rawPath, shapeVariant, textureVariant, slotCode)" in model
     assert "removeIgnoredElements(shape, ignoredElements)" in model
     assert "addShape(shape, identity(), gearPaths, combinedTextures," in model
     assert "false, true, prefix" in model
