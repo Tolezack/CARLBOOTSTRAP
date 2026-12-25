@@ -40,10 +40,10 @@ def patch(root):
         (java/name).write_bytes(src.read_bytes())
 
     menu_source = menu.read_text(encoding="utf-8")
-    if "CARLBOOTSTRAP mobile launcher UI v2" not in menu_source:
+    if "CARLBOOTSTRAP landscape launcher UI v3" not in menu_source:
         raise RuntimeError("The responsive CARLBOOTSTRAP launcher template is missing.")
     if "CarlSettingsActivity.class" not in menu_source or "launchGame()" not in menu_source:
-        raise RuntimeError("CARLBOOTSTRAP UI v2 is missing its settings or launch entry point.")
+        raise RuntimeError("CARLBOOTSTRAP UI v3 is missing its settings or launch entry point.")
 
     once(main, '''        InsetUtils.setInsetsMode(this, true, false);''',
          '''        // CARLBOOTSTRAP: honor display choices without changing the game renderer.
@@ -69,7 +69,7 @@ def patch(root):
     once(manifest, '''        <activity android:name=".ManageDataActivity" android:exported="true"/>''',
          '''        <activity android:name=".CarlSettingsActivity"
             android:label="CARLBOOTSTRAP Configurações"
-            android:exported="false" />
+            android:exported="false" android:screenOrientation="landscape" />
         <activity android:name=".ManageDataActivity" android:exported="true"/>''')
     print('CARLBOOTSTRAP: runtimeconfig-based .NET selection installed.')
     print('Missing runtimes are downloaded from official Microsoft linux-bionic-arm64 releases.')
