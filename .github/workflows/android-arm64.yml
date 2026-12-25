@@ -20,6 +20,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: "CARLBOOTSTRAP: JVM tests for runtime GLSL patcher"
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/carl-shader-test
+          javac -encoding UTF-8 -d /tmp/carl-shader-test tools/CarlShaderPatcher.java tools/CarlShaderPatcherTest.java
+          java -cp /tmp/carl-shader-test git.artdeell.dnbootstrap.CarlShaderPatcherTest
+
       - name: Android SDK
         uses: android-actions/setup-android@v4
         with:
