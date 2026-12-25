@@ -1,3 +1,23 @@
+# CARLBOOTSTRAP 2.0 — launcher landscape
+
+A interface inicial agora abre em **modo paisagem**, com a imagem Reference/10.jpg
+como fundo, camada escura translúcida, navegação lateral e superfícies quadradas
+sem o estilo de botões arredondados da versão anterior.
+
+- **Versões:** abre o arquivo externo VSVersions dentro do launcher e encaminha
+  downloads HTTPS para o gerenciador de downloads do Android. O catálogo oferece
+  clientes Windows/macOS/Linux; pacotes Linux x64/glibc não são runtime Android ARM64/Bionic.
+- **Mods:** abre o Mod DB oficial no app. Ao tocar em Download, o launcher valida
+  domínio HTTPS, limite de tamanho e o modinfo.json na raiz do ZIP antes de
+  instalar na pasta Mods da instância ativa. A guia Instalados permite apagar ZIPs.
+- **Arquivos e instâncias:** continuam separados por instalação. O gerenciador de
+  mods usa a pasta de dados da instância atual para não misturar saves ou Mods.
+
+O workflow copia Reference/10.jpg para os assets do APK, instala as telas de
+catálogo, testa a integração e só então compila. O uso do WebView exige Internet.
+O catálogo de mods é um serviço externo e depende da disponibilidade do Mod DB.
+
+---
 # CARLBOOTSTRAP — teclado, mouse e botão de ocultar controles
 
 Esta atualização retira **completamente do APK** a tentativa de reconhecer/remapear
