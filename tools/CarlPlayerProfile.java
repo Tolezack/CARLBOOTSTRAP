@@ -92,7 +92,7 @@ public final class CarlPlayerProfile {
         if (world == null && !worlds.isEmpty()) {
             world = worlds.get(0);
             context.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE).edit()
-                    .putString(SELECTED_WORLD, world.fileName).apply();
+                    .putString(selectedWorldPreferenceKey(context), world.fileName).apply();
         }
 
         LinkedHashMap<String, String> parts = new LinkedHashMap<>();
@@ -187,17 +187,8 @@ public final class CarlPlayerProfile {
                     }
                 }
             }
-            // Some older saves have a different player UID than the current client settings.
-            if (uid != null && !uid.isEmpty()) {
-                try (Cursor cursor = database.rawQuery("SELECT data FROM playerdata LIMIT 1", null)) {
-                    if (cursor.moveToFirst()) {
-                        int column = cursor.getColumnIndex("data");
-                        if (column >= 0 && !cursor.isNull(column)) {
-                            return parsePlayerSkinConfig(cursor.getBlob(column));
-                        }
-                    }
-                }
-            }
+            // Never substitute another player's row when the selected save has
+            // no exact player UID match. That made skins leak between worlds.
         } catch (SQLiteException ignored) {
             // A locked, unsupported, or older save must not prevent opening the profile UI.
         } catch (Exception ignored) {
