@@ -16,6 +16,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Loads the player identity and the actual skinConfig stored in each world.
@@ -45,6 +47,128 @@ public final class CarlPlayerProfile {
         }
     }
 
+
+    public static final class EquippedItem {
+        public final int slotId;
+        public final int itemClass;
+        public final int itemId;
+        public final int stackSize;
+        public final String code;
+        public final String slotName;
+        public final boolean armor;
+
+        EquippedItem(int slotId, int itemClass, int itemId, int stackSize, String code) {
+            this.slotId = slotId;
+            this.itemClass = itemClass;
+            this.itemId = itemId;
+            this.stackSize = stackSize;
+            this.code = code == null ? "" : code;
+            this.slotName = slotName(slotId);
+            this.armor = slotId >= 12 && slotId <= 14;
+        }
+
+        @Override public String toString() {
+            return slotId + ":" + itemClass + ":" + itemId + ":" + code;
+        }
+    }
+
+    private static final class WorldAppearance {
+        final LinkedHashMap<String, String> skinParts = new LinkedHashMap<>();
+        final List<EquippedItem> equippedItems = new ArrayList<>();
+    }
+
+    private static final class WorldPlayerData {
+        byte[] entityPlayerSerialized;
+        final Map<String, byte[]> inventories = new HashMap<>();
+    }
+
+    private static final class ProtoField {
+        final int number;
+        final int wire;
+        final long integer;
+        final byte[] bytes;
+        ProtoField(int number, int wire, long integer, byte[] bytes) {
+            this.number = number;
+            this.wire = wire;
+            this.integer = integer;
+            this.bytes = bytes;
+        }
+    }
+
+    private static final class BinaryCursor {
+        final byte[] data;
+        int position;
+        BinaryCursor(byte[] data) { this.data = data; }
+
+        int readUnsignedByte() {
+            if (position >= data.length) throw new IllegalArgumentException("Unexpected end of TreeAttribute");
+            return data[position++] & 0xff;
+        }
+        int readInt32() {
+            if (position + 4 > data.length) throw new IllegalArgumentException("Truncated int32");
+            int value = (data[position] & 0xff)
+                    | ((data[position + 1] & 0xff) << 8)
+                    | ((data[position + 2] & 0xff) << 16)
+                    | ((data[position + 3] & 0xff) << 24);
+            position += 4;
+            return value;
+        }
+        long readInt64() {
+            if (position + 8 > data.length) throw new IllegalArgumentException("Truncated int64");
+            long value = 0;
+            for (int i = 0; i < 8; i++) value |= ((long) data[position + i] & 0xffL) << (8 * i);
+            position += 8;
+            return value;
+        }
+        int readUnsignedShort() {
+            if (position + 2 > data.length) throw new IllegalArgumentException("Truncated uint16");
+            int value = (data[position] & 0xff) | ((data[position + 1] & 0xff) << 8);
+            position += 2;
+            return value;
+        }
+        void skip(long length) {
+            if (length < 0 || length > data.length - position) throw new IllegalArgumentException("Invalid TreeAttribute length");
+            position += (int) length;
+        }
+        String readString(int maxBytes) {
+            int length = 0;
+            int shift = 0;
+            while (position < data.length && shift < 35) {
+                int value = readUnsignedByte();
+                length |= (value & 0x7f) << shift;
+                if ((value & 0x80) == 0) {
+                    if (length < 0 || length > maxBytes || length > data.length - position) {
+                        throw new IllegalArgumentException("Invalid BinaryWriter string length");
+                    }
+                    String result = new String(data, position, length, StandardCharsets.UTF_8);
+                    position += length;
+                    return result;
+                }
+                shift += 7;
+            }
+            throw new IllegalArgumentException("Invalid BinaryWriter string prefix");
+        }
+    }
+
+    private static final class TreeNode {
+        final Map<String, Object> values = new HashMap<>();
+        TreeNode tree(String key) {
+            Object value = values.get(key);
+            return value instanceof TreeNode ? (TreeNode) value : null;
+        }
+    }
+
+    private static final class ItemStackData {
+        final int itemClass;
+        final int itemId;
+        final int stackSize;
+        ItemStackData(int itemClass, int itemId, int stackSize) {
+            this.itemClass = itemClass;
+            this.itemId = itemId;
+            this.stackSize = stackSize;
+        }
+    }
+
     public static final class Profile {
         public final String name;
         public final String playerUid;
@@ -52,17 +176,20 @@ public final class CarlPlayerProfile {
         public final String worldFileName;
         public final String skinSource;
         public final LinkedHashMap<String, String> skinParts;
+        public final List<EquippedItem> equippedItems;
         public final List<WorldSave> worlds;
 
         private Profile(String name, String playerUid, String worldName,
                         String worldFileName, String skinSource,
-                        LinkedHashMap<String, String> skinParts, List<WorldSave> worlds) {
+                        LinkedHashMap<String, String> skinParts,
+                        List<EquippedItem> equippedItems, List<WorldSave> worlds) {
             this.name = name;
             this.playerUid = playerUid;
             this.worldName = worldName;
             this.worldFileName = worldFileName;
             this.skinSource = skinSource;
             this.skinParts = skinParts;
+            this.equippedItems = equippedItems;
             this.worlds = worlds;
         }
     }
@@ -108,6 +235,7 @@ public final class CarlPlayerProfile {
         }
 
         LinkedHashMap<String, String> parts = new LinkedHashMap<>();
+        List<EquippedItem> equippedItems = new ArrayList<>();
         String source = "Nenhuma skin encontrada";
         String worldName = "Nenhum mundo encontrado";
         String worldFileName = "";
@@ -116,8 +244,10 @@ public final class CarlPlayerProfile {
             worldName = world.displayName;
             worldFileName = world.fileName;
             File saveFile = new File(savesDir, world.fileName);
-            parts = readWorldSkin(saveFile, playerUid);
-            if (!parts.isEmpty()) source = "skinConfig salvo neste mundo";
+            WorldAppearance appearance = readWorldAppearance(saveFile, playerUid);
+            parts = appearance.skinParts;
+            equippedItems = appearance.equippedItems;
+            if (!parts.isEmpty() || !equippedItems.isEmpty()) source = "Aparência e inventário salvos neste mundo";
         }
 
         // A global lastSkinSelection belongs to clientsettings, not to a save.
@@ -129,7 +259,7 @@ public final class CarlPlayerProfile {
         }
 
         return new Profile(playerName, playerUid, worldName, worldFileName,
-                source, parts, worlds);
+                source, parts, equippedItems, worlds);
     }
 
     private static String selectedWorldPreferenceKey(Context context) {
@@ -175,15 +305,18 @@ public final class CarlPlayerProfile {
         return result;
     }
 
-    private static LinkedHashMap<String, String> readWorldSkin(File saveFile, String uid) {
-        LinkedHashMap<String, String> empty = new LinkedHashMap<>();
-        if (saveFile == null || !saveFile.isFile() || saveFile.length() <= 0) return empty;
+
+    private static WorldAppearance readWorldAppearance(File saveFile, String uid) {
+        WorldAppearance result = new WorldAppearance();
+        if (saveFile == null || !saveFile.isFile() || saveFile.length() <= 0) return result;
+
         SQLiteDatabase database = null;
         try {
             database = SQLiteDatabase.openDatabase(saveFile.getAbsolutePath(), null,
                     SQLiteDatabase.OPEN_READONLY | SQLiteDatabase.NO_LOCALIZED_COLLATORS);
-            if (!tableExists(database, "playerdata")) return empty;
+            if (!tableExists(database, "playerdata")) return result;
 
+            byte[] playerBlob = null;
             String query = uid == null || uid.isEmpty()
                     ? "SELECT data FROM playerdata LIMIT 1"
                     : "SELECT data FROM playerdata WHERE playeruid = ? LIMIT 1";
@@ -192,15 +325,42 @@ public final class CarlPlayerProfile {
                     : database.rawQuery(query, new String[]{uid})) {
                 if (cursor.moveToFirst()) {
                     int column = cursor.getColumnIndex("data");
-                    if (column >= 0 && !cursor.isNull(column)) {
-                        byte[] blob = cursor.getBlob(column);
-                        LinkedHashMap<String, String> parsed = parsePlayerSkinConfig(blob);
-                        if (!parsed.isEmpty()) return parsed;
-                    }
+                    if (column >= 0 && !cursor.isNull(column)) playerBlob = cursor.getBlob(column);
                 }
             }
-            // Never substitute another player's row when the selected save has
-            // no exact player UID match. That made skins leak between worlds.
+            if (playerBlob == null || playerBlob.length == 0) return result;
+
+            WorldPlayerData playerData = parseWorldPlayerData(playerBlob);
+            if (playerData == null) return result;
+
+            if (playerData.entityPlayerSerialized != null) {
+                result.skinParts.putAll(parsePlayerSkinConfig(playerData.entityPlayerSerialized));
+            }
+
+            Map<Integer, String> itemCodes = new HashMap<>();
+            if (tableExists(database, "gamedata")) {
+                try (Cursor cursor = database.rawQuery("SELECT data FROM gamedata LIMIT 1", null)) {
+                    if (cursor.moveToFirst()) {
+                        int column = cursor.getColumnIndex("data");
+                        if (column >= 0 && !cursor.isNull(column)) {
+                            itemCodes.putAll(parseItemIdsFromSaveGame(cursor.getBlob(column)));
+                        }
+                    }
+                } catch (Exception ignored) {
+                    // Some older saves do not expose the ItemIDs remapping table.
+                }
+            }
+
+            byte[] characterInventory = null;
+            for (Map.Entry<String, byte[]> entry : playerData.inventories.entrySet()) {
+                String key = entry.getKey();
+                if (key.startsWith("character-")
+                        && (uid == null || uid.isEmpty() || key.endsWith(uid))) {
+                    characterInventory = entry.getValue();
+                    break;
+                }
+            }
+            result.equippedItems.addAll(parseEquippedItems(characterInventory, itemCodes));
         } catch (SQLiteException ignored) {
             // A locked, unsupported, or older save must not prevent opening the profile UI.
         } catch (Exception ignored) {
@@ -209,7 +369,293 @@ public final class CarlPlayerProfile {
                 try { database.close(); } catch (Exception ignored) {}
             }
         }
-        return empty;
+        return result;
+    }
+
+    private static WorldPlayerData parseWorldPlayerData(byte[] data) {
+        if (data == null || data.length == 0) return null;
+        WorldPlayerData output = new WorldPlayerData();
+        try {
+            for (ProtoField field : parseProtoFields(data)) {
+                if (field.wire != 2 || field.bytes == null) continue;
+                if (field.number == 2) {
+                    String key = "";
+                    byte[] value = null;
+                    for (ProtoField entryField : parseProtoFields(field.bytes)) {
+                        if (entryField.number == 1 && entryField.wire == 2 && entryField.bytes != null) {
+                            key = new String(entryField.bytes, StandardCharsets.UTF_8);
+                        } else if (entryField.number == 2 && entryField.wire == 2) {
+                            value = entryField.bytes;
+                        }
+                    }
+                    if (!key.isEmpty() && value != null) output.inventories.put(key, value);
+                } else if (field.number == 3) {
+                    output.entityPlayerSerialized = field.bytes;
+                }
+            }
+            return output;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static Map<Integer, String> parseItemIdsFromSaveGame(byte[] data) {
+        Map<Integer, String> result = new HashMap<>();
+        if (data == null || data.length == 0) return result;
+        try {
+            for (ProtoField field : parseProtoFields(data)) {
+                if (field.number != 11 || field.wire != 2 || field.bytes == null) continue;
+                String key = "";
+                byte[] value = null;
+                for (ProtoField entryField : parseProtoFields(field.bytes)) {
+                    if (entryField.number == 1 && entryField.wire == 2 && entryField.bytes != null) {
+                        key = new String(entryField.bytes, StandardCharsets.UTF_8);
+                    } else if (entryField.number == 2 && entryField.wire == 2) {
+                        value = entryField.bytes;
+                    }
+                }
+                if (!"ItemIDs".equalsIgnoreCase(key) || value == null) continue;
+                for (ProtoField mapping : parseProtoFields(value)) {
+                    if (mapping.number != 1 || mapping.wire != 2 || mapping.bytes == null) continue;
+                    int id = -1;
+                    String code = "";
+                    for (ProtoField pair : parseProtoFields(mapping.bytes)) {
+                        if (pair.number == 1 && pair.wire == 0) id = (int) pair.integer;
+                        else if (pair.number == 2 && pair.wire == 2 && pair.bytes != null) {
+                            code = new String(pair.bytes, StandardCharsets.UTF_8);
+                        }
+                    }
+                    if (id >= 0 && !code.isEmpty()) result.put(id, code);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return result;
+    }
+
+    private static List<ProtoField> parseProtoFields(byte[] data) {
+        List<ProtoField> fields = new ArrayList<>();
+        if (data == null) return fields;
+        int position = 0;
+        int count = 0;
+        while (position < data.length && count++ < 100000) {
+            long tag = readProtoVarint(data, position);
+            int tagLength = protoVarintLength(data, position);
+            if (tagLength <= 0 || tag == 0) break;
+            position += tagLength;
+            int number = (int) (tag >>> 3);
+            int wire = (int) (tag & 7);
+            if (number <= 0) break;
+            if (wire == 0) {
+                long value = readProtoVarint(data, position);
+                int length = protoVarintLength(data, position);
+                if (length <= 0) break;
+                position += length;
+                fields.add(new ProtoField(number, wire, value, null));
+            } else if (wire == 1) {
+                if (position + 8 > data.length) break;
+                position += 8;
+            } else if (wire == 2) {
+                long length = readProtoVarint(data, position);
+                int prefix = protoVarintLength(data, position);
+                if (prefix <= 0 || length < 0 || length > 16 * 1024 * 1024
+                        || position + prefix + length > data.length) break;
+                position += prefix;
+                byte[] value = new byte[(int) length];
+                System.arraycopy(data, position, value, 0, (int) length);
+                position += (int) length;
+                fields.add(new ProtoField(number, wire, 0, value));
+            } else if (wire == 5) {
+                if (position + 4 > data.length) break;
+                position += 4;
+            } else {
+                break;
+            }
+        }
+        return fields;
+    }
+
+    private static long readProtoVarint(byte[] data, int start) {
+        long result = 0;
+        int shift = 0;
+        for (int pos = start; pos < data.length && shift < 64; pos++, shift += 7) {
+            int current = data[pos] & 0xff;
+            result |= ((long) (current & 0x7f)) << shift;
+            if ((current & 0x80) == 0) return result;
+        }
+        return -1;
+    }
+
+    private static int protoVarintLength(byte[] data, int start) {
+        if (start < 0 || start >= data.length) return -1;
+        for (int pos = start; pos < data.length && pos - start < 10; pos++) {
+            if ((data[pos] & 0x80) == 0) return pos - start + 1;
+        }
+        return -1;
+    }
+
+    private static List<EquippedItem> parseEquippedItems(byte[] serializedInventory,
+                                                          Map<Integer, String> itemCodes) {
+        List<EquippedItem> result = new ArrayList<>();
+        if (serializedInventory == null || serializedInventory.length == 0) return result;
+        try {
+            BinaryCursor cursor = new BinaryCursor(serializedInventory);
+            TreeNode inventory = readTreeAttribute(cursor, 0);
+            TreeNode slots = inventory.tree("slots");
+            if (slots == null) return result;
+            for (Map.Entry<String, Object> entry : slots.values.entrySet()) {
+                int slotId;
+                try { slotId = Integer.parseInt(entry.getKey()); }
+                catch (NumberFormatException ignored) { continue; }
+                if (slotId < 0 || slotId > 14 || !(entry.getValue() instanceof ItemStackData)) continue;
+                ItemStackData stack = (ItemStackData) entry.getValue();
+                if (stack.stackSize <= 0 || stack.itemId < 0) continue;
+                String code = itemCodes.get(stack.itemId);
+                if (code == null) code = "";
+                else if (!code.contains(":")) code = "game:" + code;
+                result.add(new EquippedItem(slotId, stack.itemClass, stack.itemId,
+                        stack.stackSize, code));
+            }
+            result.sort((a, b) -> Integer.compare(a.slotId, b.slotId));
+        } catch (Exception ignored) {
+            result.clear();
+        }
+        return result;
+    }
+
+    private static TreeNode readTreeAttribute(BinaryCursor cursor, int depth) {
+        if (depth > 24) throw new IllegalArgumentException("TreeAttribute nesting too deep");
+        TreeNode tree = new TreeNode();
+        int count = 0;
+        while (cursor.position < cursor.data.length && count++ < 4096) {
+            int type = cursor.readUnsignedByte();
+            if (type == 0) return tree;
+            String key = cursor.readString(512);
+            tree.values.put(key, readTreeValue(cursor, type, depth));
+        }
+        throw new IllegalArgumentException("Unterminated TreeAttribute");
+    }
+
+    private static Object readTreeValue(BinaryCursor cursor, int type, int depth) {
+        switch (type) {
+            case 1: return cursor.readInt32();
+            case 2: return cursor.readInt64();
+            case 3: {
+                long bits = cursor.readInt64();
+                return Double.longBitsToDouble(bits);
+            }
+            case 4: {
+                int bits = cursor.readInt32();
+                return Float.intBitsToFloat(bits);
+            }
+            case 5: return cursor.readString(1024 * 1024);
+            case 6: return readTreeAttribute(cursor, depth + 1);
+            case 7: {
+                boolean isNull = cursor.readUnsignedByte() != 0;
+                if (isNull) return null;
+                int itemClass = cursor.readInt32();
+                int itemId = cursor.readInt32();
+                int stackSize = cursor.readInt32();
+                readTreeAttribute(cursor, depth + 1); // Per-stack attributes.
+                return new ItemStackData(itemClass, itemId, stackSize);
+            }
+            case 8: {
+                int length = cursor.readUnsignedShort();
+                cursor.skip(length);
+                return null;
+            }
+            case 9: return cursor.readUnsignedByte() != 0;
+            case 10: {
+                int count = checkedArrayLength(cursor.readInt32(), 4096);
+                for (int i = 0; i < count; i++) cursor.readString(1024 * 1024);
+                return null;
+            }
+            case 11: {
+                int count = checkedArrayLength(cursor.readInt32(), 65536);
+                cursor.skip((long) count * 4);
+                return null;
+            }
+            case 12: {
+                int count = checkedArrayLength(cursor.readInt32(), 65536);
+                cursor.skip((long) count * 4);
+                return null;
+            }
+            case 13: {
+                int count = checkedArrayLength(cursor.readInt32(), 65536);
+                cursor.skip((long) count * 8);
+                return null;
+            }
+            case 14: {
+                int count = checkedArrayLength(cursor.readInt32(), 4096);
+                for (int i = 0; i < count; i++) readTreeAttribute(cursor, depth + 1);
+                return null;
+            }
+            case 15: {
+                int count = checkedArrayLength(cursor.readInt32(), 65536);
+                cursor.skip((long) count * 8);
+                return null;
+            }
+            case 16: {
+                int count = checkedArrayLength(cursor.readInt32(), 65536);
+                cursor.skip(count);
+                return null;
+            }
+            case 17: {
+                int width = cursor.readUnsignedShort();
+                int height = cursor.readUnsignedShort();
+                cursor.skip((long) width * height);
+                return null;
+            }
+            default: throw new IllegalArgumentException("Unknown TreeAttribute type " + type);
+        }
+    }
+
+    private static int checkedArrayLength(int length, int maximum) {
+        if (length < 0 || length > maximum) throw new IllegalArgumentException("Invalid TreeAttribute array length");
+        return length;
+    }
+
+    private static String slotName(int slotId) {
+        switch (slotId) {
+            case 0: return "Cabeça";
+            case 1: return "Ombros";
+            case 2: return "Peitoral";
+            case 3: return "Calças";
+            case 4: return "Botas";
+            case 5: return "Luvas";
+            case 6: return "Pescoço";
+            case 7: return "Emblema";
+            case 8: return "Rosto";
+            case 9: return "Cintura";
+            case 10: return "Braços";
+            case 11: return "Sobretudo";
+            case 12: return "Armadura da cabeça";
+            case 13: return "Armadura do corpo";
+            case 14: return "Armadura das pernas";
+            default: return "Equipamento";
+        }
+    }
+
+    /**
+     * Reads the UTF-8 string format emitted by System.IO.BinaryWriter.Write(string).
+     */
+    private static StringRead readBinaryString(byte[] bytes, int start, int maxBytes) {
+        if (start < 0 || start >= bytes.length) return null;
+        int valueLength = 0;
+        int shift = 0;
+        int pos = start;
+        while (pos < bytes.length && shift < 35) {
+            int current = bytes[pos++] & 0xff;
+            valueLength |= (current & 0x7f) << shift;
+            if ((current & 0x80) == 0) {
+                if (valueLength < 1 || valueLength > maxBytes
+                        || pos + valueLength > bytes.length) return null;
+                return new StringRead(new String(bytes, pos, valueLength, StandardCharsets.UTF_8),
+                        pos + valueLength);
+            }
+            shift += 7;
+        }
+        return null;
     }
 
     private static boolean tableExists(SQLiteDatabase database, String table) {
