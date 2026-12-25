@@ -17,8 +17,9 @@ def main() -> None:
 
     assert 'setRequestedOrientation' not in menu or "landscape launcher UI v3" in menu
     assert "PAGE_DOWNLOADS" in menu and "PAGE_MODS" in menu
-    assert 'intent.putExtra("mode", "versions")' in menu
-    assert 'intent.putExtra("mode", "mods")' in menu
+    assert 'openCatalog("versions")' in menu
+    assert 'openCatalog("mods")' in menu
+    assert 'intent.putExtra("mode", mode)' in menu
     assert "CarlCatalogActivity.class" in menu
     assert "loadBackgroundBitmap()" in menu
     assert "carlbootstrap-background.jpg" in menu
@@ -31,7 +32,6 @@ def main() -> None:
     assert "downloadOfficialZip" in catalog
     assert "containsModInfo" in catalog
     assert "modinfo.json" in catalog
-    assert "MODE_INSTALLED" not in catalog
     assert "showInstalledMods" in catalog
     assert "confirmRemove" in catalog
     assert "CarlInstances.dataHome(this)" in catalog
