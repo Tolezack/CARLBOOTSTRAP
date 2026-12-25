@@ -44,7 +44,13 @@ class CarlSettingsActivity {
     assert 'overlayPrefs().getBoolean("toggle_enabled"' in settings
     assert 'shader_safe_mode' in settings
     assert (d/'CarlShaderSafe.java').is_file()
-    assert 'shadowMapQuality' in (d/'CarlShaderSafe.java').read_text()
+    assert (d/'CarlShaderPatcher.java').is_file()
+    safe_source=(d/'CarlShaderSafe.java').read_text()
+    assert 'CarlShaderPatcher.install(gameDir)' in safe_source
+    assert 'restoreLegacyShaderSettings' in safe_source
+    assert 'shadowMapQuality' in safe_source  # legacy settings are restored, never lowered
+    assert 'Correção GLSL: ATIVADA' in settings
+    assert 'não reduz shadowMapQuality' in settings
     try:
         move(root)
     except RuntimeError:
