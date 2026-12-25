@@ -54,30 +54,41 @@ public final class CarlPlayerModelView extends GLSurfaceView {
 
     public CarlPlayerModelView(Context context, CarlPlayerProfile.Profile profile,
                                StatusListener listener) {
+        this(context, profile, listener, true, false);
+    }
+
+    /** Thumbnail mode renders the same original model tightly framed without touch controls. */
+    public CarlPlayerModelView(Context context, CarlPlayerProfile.Profile profile,
+                               StatusListener listener, boolean interactive, boolean thumbnail) {
         super(context);
         setEGLContextClientVersion(2);
         setPreserveEGLContextOnPause(true);
-        avatarRenderer = new AvatarRenderer(context.getApplicationContext(), profile, listener, this::requestRender);
+        avatarRenderer = new AvatarRenderer(context.getApplicationContext(), profile, listener,
+                this::requestRender, thumbnail);
         setRenderer(avatarRenderer);
         setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
-        setOnTouchListener((view, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                lastTouchX = event.getX();
-                lastTouchY = event.getY();
-                return true;
-            }
-            if (event.getAction() == MotionEvent.ACTION_MOVE) {
-                float dx = event.getX() - lastTouchX;
-                float dy = event.getY() - lastTouchY;
-                lastTouchX = event.getX();
-                lastTouchY = event.getY();
-                getParent().requestDisallowInterceptTouchEvent(true);
-                avatarRenderer.rotate(dx * 0.75f, dy * 0.55f);
-                requestRender();
-                return true;
-            }
-            return event.getAction() == MotionEvent.ACTION_UP;
-        });
+        setClickable(interactive);
+        setFocusable(interactive);
+        if (interactive) {
+            setOnTouchListener((view, event) -> {
+                if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                    lastTouchX = event.getX();
+                    lastTouchY = event.getY();
+                    return true;
+                }
+                if (event.getAction() == MotionEvent.ACTION_MOVE) {
+                    float dx = event.getX() - lastTouchX;
+                    float dy = event.getY() - lastTouchY;
+                    lastTouchX = event.getX();
+                    lastTouchY = event.getY();
+                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                    avatarRenderer.rotate(dx * 0.75f, dy * 0.55f);
+                    requestRender();
+                    return true;
+                }
+                return event.getAction() == MotionEvent.ACTION_UP;
+            });
+        }
     }
 
     private static final class AvatarRenderer implements GLSurfaceView.Renderer {
@@ -85,6 +96,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
         private final CarlPlayerProfile.Profile profile;
         private final StatusListener listener;
         private final Runnable requestRender;
+        private final boolean thumbnail;
         private final Handler mainHandler = new Handler(Looper.getMainLooper());
         private volatile Scene scene;
         private volatile float yaw = -18f;
@@ -106,11 +118,12 @@ public final class CarlPlayerModelView extends GLSurfaceView {
         private volatile boolean loading = false;
 
         AvatarRenderer(Context context, CarlPlayerProfile.Profile profile, StatusListener listener,
-                       Runnable requestRender) {
+                       Runnable requestRender, boolean thumbnail) {
             this.context = context;
             this.profile = profile;
             this.listener = listener;
             this.requestRender = requestRender;
+            this.thumbnail = thumbnail;
             setStatus("Lendo o modelo e as texturas originais do Vintage Story...");
             loadInBackground();
         }
@@ -139,8 +152,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             loading = true;
             new Thread(() -> {
                 try {
-                    AssetStore store = new AssetStore(CarlInstances.gameDir(context));
-                    Scene loaded = new SceneLoader(store, profile).load();
+                    Scene loaded = loadCachedScene(context, profile);
                     scene = loaded;
                     requestRender.run();
                     setStatus("Modelo 3D original carregado • arraste para girar");
@@ -177,8 +189,10 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             viewportHeight = Math.max(1, height);
             GLES20.glViewport(0, 0, viewportWidth, viewportHeight);
             float aspect = (float) viewportWidth / (float) viewportHeight;
-            Matrix.perspectiveM(projection, 0, 32f, aspect, 0.1f, 100f);
-            Matrix.setLookAtM(view, 0, 0f, 0.15f, 4.3f, 0f, 0f, 0f, 0f, 1f, 0f);
+            Matrix.perspectiveM(projection, 0, thumbnail ? 34f : 32f, aspect, 0.1f, 100f);
+            float cameraDistance = thumbnail ? 3.15f : 4.3f;
+            Matrix.setLookAtM(view, 0, 0f, thumbnail ? 0.04f : 0.15f, cameraDistance,
+                    0f, 0f, 0f, 0f, 1f, 0f);
         }
 
         @Override
@@ -190,8 +204,10 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             Matrix.setIdentityM(model, 0);
             Matrix.rotateM(model, 0, yaw, 0f, 1f, 0f);
             Matrix.rotateM(model, 0, pitch, 1f, 0f, 0f);
-            Matrix.scaleM(model, 0, current.scale, current.scale, current.scale);
-            Matrix.translateM(model, 0, -current.centerX, -current.centerY, -current.centerZ);
+            float previewScale = current.scale * (thumbnail ? 1.42f : 1f);
+            Matrix.scaleM(model, 0, previewScale, previewScale, previewScale);
+            float targetY = thumbnail ? current.portraitCenterY : current.centerY;
+            Matrix.translateM(model, 0, -current.centerX, -targetY, -current.centerZ);
             Matrix.multiplyMM(viewModel, 0, view, 0, model, 0);
             Matrix.multiplyMM(mvp, 0, projection, 0, viewModel, 0);
 
@@ -302,9 +318,29 @@ public final class CarlPlayerModelView extends GLSurfaceView {
     private static final class Scene {
         final List<Mesh> meshes;
         final float centerX, centerY, centerZ, scale;
-        Scene(List<Mesh> meshes, float cx, float cy, float cz, float scale) {
+        final float portraitCenterY;
+        Scene(List<Mesh> meshes, float cx, float cy, float cz, float scale, float portraitCenterY) {
             this.meshes = meshes;
             centerX = cx; centerY = cy; centerZ = cz; this.scale = scale;
+            this.portraitCenterY = portraitCenterY;
+        }
+    }
+
+    private static final Object SCENE_CACHE_LOCK = new Object();
+    private static String cachedSceneKey;
+    private static Scene cachedScene;
+
+    private static Scene loadCachedScene(Context context, CarlPlayerProfile.Profile profile)
+            throws Exception {
+        File gameDir = CarlInstances.gameDir(context);
+        String key = gameDir.getCanonicalPath() + "|" + profile.worldFileName
+                + "|" + profile.skinParts.toString();
+        synchronized (SCENE_CACHE_LOCK) {
+            if (key.equals(cachedSceneKey) && cachedScene != null) return cachedScene;
+            Scene loaded = new SceneLoader(new AssetStore(gameDir), profile).load();
+            cachedSceneKey = key;
+            cachedScene = loaded;
+            return loaded;
         }
     }
 
@@ -573,9 +609,12 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             float depth = bounds.maxZ - bounds.minZ;
             float largest = Math.max(height, Math.max(width, depth));
             float scale = largest <= 0.001f ? 1f : 1.85f / largest;
-            return new Scene(meshes, (bounds.minX + bounds.maxX) * 0.5f,
-                    (bounds.minY + bounds.maxY) * 0.5f,
-                    (bounds.minZ + bounds.maxZ) * 0.5f, scale);
+            float centerX = (bounds.minX + bounds.maxX) * 0.5f;
+            float centerY = (bounds.minY + bounds.maxY) * 0.5f;
+            float centerZ = (bounds.minZ + bounds.maxZ) * 0.5f;
+            // The small sidebar portrait is framed around the face and upper torso.
+            float portraitCenterY = bounds.minY + height * 0.70f;
+            return new Scene(meshes, centerX, centerY, centerZ, scale, portraitCenterY);
         }
 
         private Map<String, String> readEntityTexturePaths(JSONObject textures,
@@ -698,14 +737,32 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             float[] from = floatArray(element.optJSONArray("from"), new float[]{0, 0, 0});
             float[] to = floatArray(element.optJSONArray("to"), new float[]{0, 0, 0});
             float[] origin = floatArray(element.optJSONArray("rotationOrigin"), new float[]{0, 0, 0});
-            float[] rotation = floatArray(element.optJSONArray("rotation"), new float[]{0, 0, 0});
+            float[] size = new float[]{
+                    (to[0] - from[0]) / 16f,
+                    (to[1] - from[1]) / 16f,
+                    (to[2] - from[2]) / 16f
+            };
+            float originX = origin[0] / 16f;
+            float originY = origin[1] / 16f;
+            float originZ = origin[2] / 16f;
 
+            // Vintage Story ShapeElement.GetLocalTransformMatrix(0):
+            // T(origin) * Rx * Ry * Rz * S * T(from - origin), with model
+            // coordinates converted from 16-pixel units to world units.
             float[] local = identity();
-            Matrix.translateM(local, 0, origin[0], origin[1], origin[2]);
-            if (rotation[2] != 0) Matrix.rotateM(local, 0, rotation[2], 0, 0, 1);
-            if (rotation[1] != 0) Matrix.rotateM(local, 0, rotation[1], 0, 1, 0);
-            if (rotation[0] != 0) Matrix.rotateM(local, 0, rotation[0], 1, 0, 0);
-            Matrix.translateM(local, 0, -origin[0], -origin[1], -origin[2]);
+            Matrix.translateM(local, 0, originX, originY, originZ);
+            Matrix.rotateM(local, 0, (float) element.optDouble("rotationX", 0), 1f, 0f, 0f);
+            Matrix.rotateM(local, 0, (float) element.optDouble("rotationY", 0), 0f, 1f, 0f);
+            Matrix.rotateM(local, 0, (float) element.optDouble("rotationZ", 0), 0f, 0f, 1f);
+            Matrix.scaleM(local, 0,
+                    (float) element.optDouble("scaleX", 1),
+                    (float) element.optDouble("scaleY", 1),
+                    (float) element.optDouble("scaleZ", 1));
+            Matrix.translateM(local, 0,
+                    from[0] / 16f - originX,
+                    from[1] / 16f - originY,
+                    from[2] / 16f - originZ);
+
             float[] transform = new float[16];
             Matrix.multiplyMM(transform, 0, parentTransform, 0, local, 0);
 
@@ -734,7 +791,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                         buckets.put(textureKey, bucket);
                     }
                     float[] uv = floatArray(faceData.optJSONArray("uv"), new float[]{0, 0, 16, 16});
-                    addFace(bucket, face, from, to, uv, texWidth, texHeight, transform);
+                    addFace(bucket, face, size, uv, texWidth, texHeight, transform);
                 }
             }
 
@@ -841,12 +898,39 @@ public final class CarlPlayerModelView extends GLSurfaceView {
 
         private static void applyModelTransform(float[] parent, JSONObject data) {
             if (data == null) return;
-            float[] translation = floatArray(data.optJSONArray("translation"), new float[]{0, 0, 0});
-            float[] rotation = floatArray(data.optJSONArray("rotation"), new float[]{0, 0, 0});
+
+            // Vintage Story ModelTransformNoDefaults stores its vectors as
+            // {x,y,z} objects and applies T(translation) T(origin) Rx Ry Rz
+            // S(scaleXYZ) T(-origin). A scalar "scale" multiplies all axes.
+            float[] translation = vector3(data.opt("translation"), new float[]{0, 0, 0});
+            float[] rotation = vector3(data.opt("rotation"), new float[]{0, 0, 0});
+            float[] origin = vector3(data.opt("origin"), new float[]{0.5f, 0.5f, 0.5f});
+            float[] scale = vector3(data.opt("scaleXYZ"), new float[]{1, 1, 1});
+            float uniform = (float) data.optDouble("scale", 1);
+            scale[0] *= uniform;
+            scale[1] *= uniform;
+            scale[2] *= uniform;
+
             Matrix.translateM(parent, 0, translation[0], translation[1], translation[2]);
-            if (rotation[2] != 0) Matrix.rotateM(parent, 0, rotation[2], 0, 0, 1);
-            if (rotation[1] != 0) Matrix.rotateM(parent, 0, rotation[1], 0, 1, 0);
-            if (rotation[0] != 0) Matrix.rotateM(parent, 0, rotation[0], 1, 0, 0);
+            Matrix.translateM(parent, 0, origin[0], origin[1], origin[2]);
+            Matrix.rotateM(parent, 0, rotation[0], 1f, 0f, 0f);
+            Matrix.rotateM(parent, 0, rotation[1], 0f, 1f, 0f);
+            Matrix.rotateM(parent, 0, rotation[2], 0f, 0f, 1f);
+            Matrix.scaleM(parent, 0, scale[0], scale[1], scale[2]);
+            Matrix.translateM(parent, 0, -origin[0], -origin[1], -origin[2]);
+        }
+
+        private static float[] vector3(Object value, float[] fallback) {
+            if (value instanceof JSONArray) return floatArray((JSONArray) value, fallback);
+            if (value instanceof JSONObject) {
+                JSONObject object = (JSONObject) value;
+                return new float[]{
+                        (float) object.optDouble("x", fallback[0]),
+                        (float) object.optDouble("y", fallback[1]),
+                        (float) object.optDouble("z", fallback[2])
+                };
+            }
+            return fallback.clone();
         }
 
         private static Bitmap copyBitmap(Bitmap source) {
@@ -854,10 +938,12 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             return source.copy(config, true);
         }
 
-        private void addFace(MeshBucket bucket, String face, float[] from, float[] to,
+        private void addFace(MeshBucket bucket, String face, float[] size,
                              float[] uv, int textureWidth, int textureHeight, float[] transform) {
-            float x1 = from[0], y1 = from[1], z1 = from[2];
-            float x2 = to[0], y2 = to[1], z2 = to[2];
+            // Each ShapeElement cube is built from its local zero corner; the
+            // From translation is already part of its local transform matrix.
+            float x1 = 0f, y1 = 0f, z1 = 0f;
+            float x2 = size[0], y2 = size[1], z2 = size[2];
             float[][] points;
             float[] normal;
             switch (face) {
