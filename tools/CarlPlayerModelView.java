@@ -1229,7 +1229,8 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                         }
                         float[] uv = floatArray(faceData.optJSONArray("uv"),
                                 floatArray(faceData.optJSONArray("Uv"), new float[]{0, 0, 16, 16}));
-                        int[] dimensions = textureDimensions(shapeData, textureCode, texWidth, texHeight);
+                        int[] dimensions = textureDimensions(shapeData, rawTextureCode,
+                                texturePrefixCode, texWidth, texHeight);
                         addFace(bucket, face, size, uv, dimensions[0], dimensions[1],
                                 (float) faceData.optDouble("rotation", faceData.optDouble("Rotation", 0)),
                                 transform);
@@ -1258,11 +1259,15 @@ public final class CarlPlayerModelView extends GLSurfaceView {
         }
 
         private static int[] textureDimensions(JSONObject shape, String textureCode,
+                                                String texturePrefixCode,
                                                 int fallbackWidth, int fallbackHeight) {
             JSONObject sizes = shape.optJSONObject("textureSizes");
             if (sizes != null && textureCode != null) {
-                Object value = sizes.opt(textureCode);
-                if (value == null && textureCode.startsWith("#")) value = sizes.opt(textureCode.substring(1));
+                String raw = textureCode.startsWith("#") ? textureCode.substring(1) : textureCode;
+                String prefix = texturePrefixCode == null ? "" : texturePrefixCode;
+                Object value = null;
+                if (!prefix.isEmpty()) value = sizes.opt(prefix + raw);
+                if (value == null) value = sizes.opt(raw);
                 if (value instanceof JSONArray) {
                     JSONArray array = (JSONArray) value;
                     if (array.length() >= 2) return new int[]{
