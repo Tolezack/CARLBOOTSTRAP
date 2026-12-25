@@ -41,6 +41,12 @@ def main():
         "seraphskinnableparts", "mergeSkinnableParts", "resolveSkinTemplate",
         "textureDimensions", "stepParentName", "addWornGear",
         "applyWornSkinTextures", "collectWornGearDisabledElements",
+        "useSlotPrefix", "prefixTextureCode", "rootRequiresStepParent",
+        "attachedShapeByVariantBySlotCode", "attachedTexturesByVariantBySlotCode",
+        "findWildcardObject", "matchesWildcard", "TexturePrefixCode",
+        "textureTarget", 'bitmaps.put("key:" + target, result)',
+        "resolveWearablePath(String path, String shapeVariant, String textureVariant, String slotCode)",
+        "cameraDistance,",
         "uv[3]", "disableElements", "GL_TEXTURE_2D", "seraph", "textures",
     ):
         assert token in model, f"3D model renderer missing: {token}"
@@ -85,8 +91,13 @@ def main():
     assert "worn.armor" in menu
     assert "equippedItems.toString()" in menu
     assert "profile.equippedItems.toString()" in model
+    assert 'Matrix.setLookAtM(view, 0, 0f, thumbnail ? 0.02f : 0.15f, -cameraDistance' in model
+    assert 'bitmaps.put("key:skinpart-" + target' not in model
+    assert "addShape(shape, identity(), gearPaths, combinedTextures," in model
+    assert "false, true, prefix" in model
+    assert "canvas.drawBitmap(overlay, offset[0], offset[1], paint)" in model
 
-    print("PASS: per-world appearance, equipped item parsing, Seraph textures, wearable shapes, UV mapping and centered 3D profile icon")
+    print("PASS: per-world appearance, correct Seraph texture targets, step-parented clothing, skin overlays and front-facing 3D profile")
 
 
 if __name__ == "__main__":
