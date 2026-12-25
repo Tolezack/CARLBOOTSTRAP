@@ -53,6 +53,7 @@ def main():
         "String textureVariant, String slotCode)",
         "createPlayerShapeTransform", "playerShapeTransform",
         'Matrix.rotateM(playerYaw, 0, 90f, 0f, 1f, 0f)',
+        "variant != null && !variant.isEmpty()",
         "addTexturePaths", "itemTextures", "attachedTextures",
         "removeIgnoredElements", "ignoreElements",
         "cameraDistance,",
