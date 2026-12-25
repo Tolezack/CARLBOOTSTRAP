@@ -94,8 +94,6 @@ public final class CarlShaderPatcher {
                 Files.move(temporary.toPath(), target.toPath());
             }
 
-            android.util.Log.i(TAG, "GLSL_COMPAT installed files=" + (shaderCount + 3)
-                    + " path=" + target.getAbsolutePath());
             return shaderCount + 3;
         } catch (Exception failure) {
             try { deleteRecursively(temporary); } catch (Exception ignored) { }
@@ -114,7 +112,6 @@ public final class CarlShaderPatcher {
                     + " não tem o marcador do CARLBOOTSTRAP; foi preservada");
         }
         deleteRecursively(target);
-        android.util.Log.i(TAG, "GLSL_COMPAT removed");
     }
 
     private static File findAssetsRoot(File gameDir) throws IOException {
