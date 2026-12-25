@@ -736,26 +736,6 @@ public final class CarlPlayerProfile {
         }
     }
 
-    /** Reads the UTF-8 string format emitted by System.IO.BinaryWriter.Write(string). */
-    private static StringRead readBinaryString(byte[] bytes, int start, int maxBytes) {
-        if (start < 0 || start >= bytes.length) return null;
-        int valueLength = 0;
-        int shift = 0;
-        int pos = start;
-        while (pos < bytes.length && shift < 35) {
-            int current = bytes[pos++] & 0xff;
-            valueLength |= (current & 0x7f) << shift;
-            if ((current & 0x80) == 0) {
-                if (valueLength < 1 || valueLength > maxBytes
-                        || pos + valueLength > bytes.length) return null;
-                return new StringRead(new String(bytes, pos, valueLength, StandardCharsets.UTF_8),
-                        pos + valueLength);
-            }
-            shift += 7;
-        }
-        return null;
-    }
-
     private static int indexOf(byte[] bytes, byte[] pattern, int from) {
         if (bytes == null || pattern == null || pattern.length == 0) return -1;
         outer:
