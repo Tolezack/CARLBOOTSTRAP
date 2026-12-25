@@ -131,7 +131,7 @@ def main():
     assert "removeIgnoredElements" in model
     assert "KeepElements" in model or "keepElements" in model
     assert "VSMC_CUBE_UV" in model
-    assert "int uvIndex = (turns + index) & 3" in model
+    assert "int uvIndex = 2 * ((turns + index) % 4) + faceIndex * 8" in model
 
     print("PASS: per-world appearance, vanilla player yaw, skin-part attachment, texture templates, wearable texture precedence and front-facing profile")
 
