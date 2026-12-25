@@ -93,8 +93,8 @@ public final class CarlJson5 {
                         if (i < source.length() && source.charAt(i) == '\n') i++;
                         continue;
                     case '\'':
-                        if (quote == '"') out.append("\\'");
-                        else out.append('\'');
+                        // A single quote needs no escaping in strict JSON strings.
+                        out.append('\'');
                         break;
                     case '"':
                         out.append("\\\"");
@@ -166,6 +166,7 @@ public final class CarlJson5 {
                 continue;
             }
             if (c == ',') {
+                // Remove JSON5 trailing commas immediately before a closing bracket or brace.
                 int next = skipWhitespace(source, i + 1);
                 if (next < source.length()
                         && (source.charAt(next) == '}' || source.charAt(next) == ']')) {
