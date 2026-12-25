@@ -144,3 +144,29 @@ desativá-lo. O modo monitora RAM/FPS/temperatura e aprende a resolução do buf
 para a **próxima abertura do jogo**; o .NET 10 recebe ajuste moderado do GC.
 Não existe troca de renderizador durante o jogo, nem Vulkan/Zink, nem encerramento
 de processos do Android. Veja `NOTAS_DESEMPENHO_INTELIGENTE.txt`.
+
+
+## Correção GLSL Android — compatibilidade experimental
+
+A opção **Correção GLSL** prepara, antes de iniciar o Vintage Story, um content mod local em
+`vintagestory/Mods/CarlShaderCompat`. O patcher lê os assets da própria instalação do usuário
+e escreve somente os shaders alterados no mod; não substitui os arquivos originais do jogo.
+
+A correção de interface faz com que `shadowCoordsFar`, `shadowCoordsNear` e
+`blockBrightness` tenham declarações compatíveis entre vertex e fragment shaders, sem depender
+de `SHADOWQUALITY` ter a mesma expansão nos dois estágios. Os shaders de fundo recebem valores
+neutros; cálculos de sombra/iluminação posteriores em shaders que realmente os executam continuam
+podendo sobrescrever esses valores. Também corrige a interface SSAO de `celestialobject` e fornece
+`worldPosY` em `nightsky`.
+
+**A opção não força `shadowMapQuality` nem `ssaoQuality` para zero.** Builds antigos do launcher
+podiam guardar os valores originais antes de zerá-los; a nova inicialização restaura esse backup
+somente quando a configuração atual ainda está em zero. Desativar a opção remove apenas a pasta
+de mod que o próprio CARLBOOTSTRAP gerou.
+
+O GitHub Actions executa um teste JVM com shaders de fixture para verificar as transformações,
+a reconstrução idempotente e a remoção do mod. Isso valida o patcher, mas não substitui o teste
+no Galaxy A16 com Vintage Story 1.22.8. Após instalar o APK, testar sombras em qualidade 0, 1 e 2
+e SSAO ligado/desligado continua necessário. Os erros de compilação de outros passes
+(`particlesquad`, `chunkliquid`, `entityanimated`, entre outros) devem ser reavaliados no novo
+log; esta correção não afirma resolver todos os erros GLSL do renderer.
