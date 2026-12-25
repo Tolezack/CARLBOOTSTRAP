@@ -385,14 +385,15 @@ public final class CarlShaderPatcher {
         if (!matcher.find()) {
             throw new IOException(label + ": trecho esperado não encontrado; arquivo preservado");
         }
+        if (matcher.find()) {
+            throw new IOException(label + ": mais de uma ocorrência; patch cancelado");
+        }
+        matcher.reset();
+        matcher.find();
         StringBuffer buffer = new StringBuffer();
         matcher.appendReplacement(buffer, replacement);
         matcher.appendTail(buffer);
-        String result = buffer.toString();
-        if (Pattern.compile(regex).matcher(result).find()) {
-            throw new IOException(label + ": mais de uma ocorrência; patch cancelado");
-        }
-        return result;
+        return buffer.toString();
     }
 
     private static String readRequired(File file) throws IOException {
