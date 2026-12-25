@@ -99,8 +99,8 @@ public final class CarlPlayerModelView extends GLSurfaceView {
         private final boolean thumbnail;
         private final Handler mainHandler = new Handler(Looper.getMainLooper());
         private volatile Scene scene;
-        private volatile float yaw = -18f;
-        private volatile float pitch = 4f;
+        private volatile float yaw = 0f;
+        private volatile float pitch = 0f;
         private int program;
         private int positionLocation;
         private int uvLocation;
@@ -189,9 +189,9 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             viewportHeight = Math.max(1, height);
             GLES20.glViewport(0, 0, viewportWidth, viewportHeight);
             float aspect = (float) viewportWidth / (float) viewportHeight;
-            Matrix.perspectiveM(projection, 0, thumbnail ? 34f : 32f, aspect, 0.1f, 100f);
-            float cameraDistance = thumbnail ? 3.15f : 4.3f;
-            Matrix.setLookAtM(view, 0, 0f, thumbnail ? 0.04f : 0.15f, cameraDistance,
+            Matrix.perspectiveM(projection, 0, thumbnail ? 30f : 32f, aspect, 0.1f, 100f);
+            float cameraDistance = thumbnail ? 3.25f : 4.3f;
+            Matrix.setLookAtM(view, 0, 0f, thumbnail ? 0.02f : 0.15f, cameraDistance,
                     0f, 0f, 0f, 0f, 1f, 0f);
         }
 
@@ -204,7 +204,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             Matrix.setIdentityM(model, 0);
             Matrix.rotateM(model, 0, yaw, 0f, 1f, 0f);
             Matrix.rotateM(model, 0, pitch, 1f, 0f, 0f);
-            float previewScale = current.scale * (thumbnail ? 1.42f : 1f);
+            float previewScale = current.scale * (thumbnail ? 1.48f : 1f);
             Matrix.scaleM(model, 0, previewScale, previewScale, previewScale);
             float targetY = thumbnail ? current.portraitCenterY : current.centerY;
             Matrix.translateM(model, 0, -current.centerX, -targetY, -current.centerZ);
@@ -334,7 +334,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             throws Exception {
         File gameDir = CarlInstances.gameDir(context);
         String key = gameDir.getCanonicalPath() + "|" + profile.worldFileName
-                + "|" + profile.skinParts.toString();
+                + "|" + profile.skinParts.toString() + "|" + profile.equippedItems.toString();
         synchronized (SCENE_CACHE_LOCK) {
             if (key.equals(cachedSceneKey) && cachedScene != null) return cachedScene;
             Scene loaded = new SceneLoader(new AssetStore(gameDir), profile).load();
@@ -424,6 +424,16 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             } catch (Exception e) {
                 throw new IOException("JSON/JSON5 inválido em " + kind + ":" + value
                         + " — " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()), e);
+            }
+        }
+
+        JSONArray readJsonArray(String kind, String value) throws IOException {
+            byte[] data = read(kind, value, ".json");
+            if (data == null) return null;
+            try {
+                return new JSONArray(new String(data, StandardCharsets.UTF_8));
+            } catch (Exception e) {
+                throw new IOException("JSON/JSON5 inválido em " + kind + ":" + value, e);
             }
         }
 
@@ -557,8 +567,8 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             }
             bitmaps.put("main:" + mainTextureKey, mainTexture);
 
-            JSONArray parts = attributes.optJSONArray("skinnableParts");
-            if (parts == null) parts = new JSONArray();
+            JSONArray parts = mergeSkinnableParts(attributes.optJSONArray("skinnableParts"),
+                    store.readJsonArray("config", "seraphskinnableparts"));
             collectDisabledElements(parts);
             applyTextureParts(parts, entityTexturePaths);
             JSONObject shapeTextures = baseShape.optJSONObject("textures");
@@ -578,7 +588,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 JSONObject shapeSource = variant.optJSONObject("shape");
                 if (shapeSource == null) shapeSource = part.optJSONObject("shapeTemplate");
                 if (shapeSource == null) continue;
-                String partShapePath = compositeBase(shapeSource).replace("{code}", selected);
+                String partShapePath = resolveSkinTemplate(compositeBase(shapeSource), selected, parts);
                 if (partShapePath.isEmpty()) continue;
                 JSONObject partShape = store.readJson("shapes", partShapePath);
                 if (partShape == null) continue;
@@ -595,6 +605,8 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 addShape(partShape, parent, entityTexturePaths,
                         partShape.optJSONObject("textures"), false);
             }
+
+            addWornGear(entityTexturePaths);
 
             List<Mesh> meshes = new ArrayList<>();
             for (MeshBucket bucket : buckets.values()) {
@@ -613,8 +625,123 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             float centerY = (bounds.minY + bounds.maxY) * 0.5f;
             float centerZ = (bounds.minZ + bounds.maxZ) * 0.5f;
             // The small sidebar portrait is framed around the face and upper torso.
-            float portraitCenterY = bounds.minY + height * 0.70f;
+            float portraitCenterY = bounds.minY + height * 0.80f;
             return new Scene(meshes, centerX, centerY, centerZ, scale, portraitCenterY);
+        }
+
+
+        private JSONArray mergeSkinnableParts(JSONArray baseParts, JSONArray additions) throws Exception {
+            JSONArray merged = new JSONArray();
+            Map<String, Integer> indexByCode = new HashMap<>();
+            if (baseParts != null) {
+                for (int i = 0; i < baseParts.length(); i++) {
+                    JSONObject part = baseParts.optJSONObject(i);
+                    if (part == null) continue;
+                    JSONObject copy = new JSONObject(part.toString());
+                    String code = copy.optString("code", "");
+                    if (!code.isEmpty()) indexByCode.put(code, merged.length());
+                    merged.put(copy);
+                }
+            }
+            if (additions == null) return merged;
+            for (int i = 0; i < additions.length(); i++) {
+                JSONObject extra = additions.optJSONObject(i);
+                if (extra == null) continue;
+                String code = extra.optString("code", "");
+                Integer index = indexByCode.get(code);
+                if (index == null) {
+                    JSONObject copy = new JSONObject(extra.toString());
+                    if (!code.isEmpty()) indexByCode.put(code, merged.length());
+                    merged.put(copy);
+                    continue;
+                }
+
+                JSONObject existing = merged.optJSONObject(index);
+                JSONArray currentVariants = existing.optJSONArray("variants");
+                JSONArray extraVariants = extra.optJSONArray("variants");
+                JSONArray combined = new JSONArray();
+                if (currentVariants != null) {
+                    for (int n = 0; n < currentVariants.length(); n++) combined.put(currentVariants.opt(n));
+                }
+                if (extraVariants != null) {
+                    for (int n = 0; n < extraVariants.length(); n++) {
+                        JSONObject candidate = extraVariants.optJSONObject(n);
+                        if (candidate == null) continue;
+                        String variantCode = candidate.optString("code", "");
+                        boolean duplicate = false;
+                        for (int p = 0; p < combined.length(); p++) {
+                            JSONObject current = combined.optJSONObject(p);
+                            if (current != null && variantCode.equals(current.optString("code", ""))) {
+                                duplicate = true;
+                                break;
+                            }
+                        }
+                        if (!duplicate) combined.put(candidate);
+                    }
+                }
+                existing.put("variants", combined);
+            }
+            return merged;
+        }
+
+        private void addWornGear(Map<String, String> entityTexturePaths) throws IOException {
+            if (profile.equippedItems == null || profile.equippedItems.isEmpty()) return;
+            for (CarlPlayerProfile.EquippedItem worn : profile.equippedItems) {
+                if (worn.itemClass != 1 || worn.code == null || worn.code.isEmpty()) continue;
+                JSONObject item = store.readJson("itemtypes", worn.code);
+                if (item == null) continue;
+                JSONObject attributes = item.optJSONObject("attributes");
+                JSONObject attachable = attributes == null ? null : attributes.optJSONObject("attachableToEntity");
+                JSONObject shapeSource = attachable == null ? null : attachable.optJSONObject("attachedShape");
+                if (shapeSource == null) shapeSource = item.optJSONObject("shape");
+                if (shapeSource == null) continue;
+
+                String shapePath = compositeBase(shapeSource);
+                if (shapePath.isEmpty()) continue;
+                JSONObject shape = store.readJson("shapes", shapePath);
+                if (shape == null) continue;
+
+                JSONArray disabled = attachable == null ? null : attachable.optJSONArray("disableElements");
+                if (disabled == null && attributes != null) disabled = attributes.optJSONArray("disableElements");
+                if (disabled != null) {
+                    for (int n = 0; n < disabled.length(); n++) {
+                        String name = disabled.optString(n, "");
+                        if (!name.isEmpty()) disabledElements.add(name.toLowerCase(Locale.ROOT));
+                    }
+                }
+
+                JSONObject gearTextures = item.optJSONObject("textures");
+                if (attachable != null && attachable.optJSONObject("attachedTextures") != null) {
+                    gearTextures = attachable.optJSONObject("attachedTextures");
+                }
+                JSONObject combinedTextures = new JSONObject();
+                JSONObject shapeTextures = shape.optJSONObject("textures");
+                if (shapeTextures != null) {
+                    JSONArray names = shapeTextures.names();
+                    for (int n = 0; names != null && n < names.length(); n++) {
+                        String key = names.optString(n, "");
+                        if (!key.isEmpty()) combinedTextures.put(key, shapeTextures.opt(key));
+                    }
+                }
+                if (gearTextures != null) {
+                    JSONArray names = gearTextures.names();
+                    for (int n = 0; names != null && n < names.length(); n++) {
+                        String key = names.optString(n, "");
+                        if (!key.isEmpty()) combinedTextures.put(key, gearTextures.opt(key));
+                    }
+                }
+
+                Map<String, String> gearPaths = new HashMap<>(entityTexturePaths);
+                if (gearTextures != null) {
+                    JSONArray names = gearTextures.names();
+                    for (int n = 0; names != null && n < names.length(); n++) {
+                        String key = names.optString(n, "");
+                        String path = texturePath(gearTextures.opt(key));
+                        if (!key.isEmpty() && !path.isEmpty()) gearPaths.put(key, path);
+                    }
+                }
+                addShape(shape, identity(), gearPaths, combinedTextures, false);
+            }
         }
 
         private Map<String, String> readEntityTexturePaths(JSONObject textures,
@@ -681,28 +808,34 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 if (selected == null || selected.isEmpty()) continue;
                 JSONObject variant = findVariant(part.optJSONArray("variants"), selected);
                 if (variant == null) continue;
+
                 String overlayPath = texturePath(variant.opt("texture"));
                 if (overlayPath.isEmpty()) {
                     overlayPath = texturePath(part.opt("textureTemplate"));
-                    overlayPath = overlayPath.replace("{code}", selected);
+                    overlayPath = resolveSkinTemplate(overlayPath, selected, parts);
                 }
                 if (overlayPath.isEmpty()) continue;
                 Bitmap overlay = store.readTexture(overlayPath);
                 if (overlay == null) continue;
 
                 String target = part.optString("textureTarget", mainTextureKey);
-                String basePath = entityTexturePaths.get(target);
-                Bitmap base = composed.get(target);
-                if (base == null) {
-                    if (target.equals(mainTextureKey)) base = mainTexture;
-                    else if (basePath != null) base = store.readTexture(basePath);
+                if (target.isEmpty() || "null".equalsIgnoreCase(target)) target = mainTextureKey;
+                if (!target.equals(mainTextureKey)) {
+                    // Vanilla stores secondary texture targets under skinpart-{target};
+                    // these are separate shape textures rather than overlays on the body.
+                    bitmaps.put("key:skinpart-" + target, overlay);
+                    continue;
                 }
+
+                Bitmap base = composed.get(target);
+                if (base == null) base = mainTexture;
                 if (base == null) continue;
 
                 Bitmap copy = copyBitmap(base);
                 Canvas canvas = new Canvas(copy);
                 int[] offset = intPair(part.opt("textureRenderTo"));
-                Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+                Paint paint = new Paint();
+                paint.setFilterBitmap(false);
                 canvas.drawBitmap(overlay, offset[0], offset[1], paint);
                 composed.put(target, copy);
             }
@@ -714,12 +847,33 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             }
         }
 
+        private String resolveSkinTemplate(String template, String code, JSONArray parts) {
+            if (template == null) return "";
+            String result = template.replace("{code}", code == null ? "" : code);
+            for (int i = 0; i < parts.length(); i++) {
+                JSONObject part = parts.optJSONObject(i);
+                if (part == null) continue;
+                String partCode = part.optString("code", "");
+                if (partCode.isEmpty()) continue;
+                String placeholder = "{" + partCode + "}";
+                if (!result.contains(placeholder)) continue;
+                String selected = profile.skinParts.get(partCode);
+                if (selected == null || selected.isEmpty()) {
+                    JSONArray variants = part.optJSONArray("variants");
+                    JSONObject first = variants == null ? null : variants.optJSONObject(0);
+                    if (first != null) selected = first.optString("code", "");
+                }
+                if (selected != null && !selected.isEmpty()) result = result.replace(placeholder, selected);
+            }
+            return result;
+        }
+
         private void addShape(JSONObject shape, float[] parentTransform,
                               Map<String, String> entityTexturePaths,
                               JSONObject shapeTextures, boolean recordAnchors) throws IOException {
             if (shape == null) return;
-            int texWidth = Math.max(1, shape.optInt("textureWidth", 16) * 2);
-            int texHeight = Math.max(1, shape.optInt("textureHeight", 16) * 2);
+            int texWidth = Math.max(1, shape.optInt("textureWidth", 16));
+            int texHeight = Math.max(1, shape.optInt("textureHeight", 16));
             JSONArray elements = shape.optJSONArray("elements");
             if (elements == null) elements = shape.optJSONArray("Elements");
             if (elements == null) return;
@@ -793,7 +947,9 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                         buckets.put(textureKey, bucket);
                     }
                     float[] uv = floatArray(faceData.optJSONArray("uv"), new float[]{0, 0, 16, 16});
-                    addFace(bucket, face, size, uv, texWidth, texHeight, transform);
+                    int[] dimensions = textureDimensions(shape, textureCode, texWidth, texHeight);
+                    addFace(bucket, face, size, uv, dimensions[0], dimensions[1],
+                            (float) faceData.optDouble("rotation", 0), transform);
                 }
             }
 
@@ -807,11 +963,38 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             }
         }
 
+
+        private static int[] textureDimensions(JSONObject shape, String textureCode,
+                                                int fallbackWidth, int fallbackHeight) {
+            JSONObject sizes = shape.optJSONObject("textureSizes");
+            if (sizes != null && textureCode != null) {
+                Object value = sizes.opt(textureCode);
+                if (value == null && textureCode.startsWith("#")) value = sizes.opt(textureCode.substring(1));
+                if (value instanceof JSONArray) {
+                    JSONArray array = (JSONArray) value;
+                    if (array.length() >= 2) {
+                        return new int[]{Math.max(1, array.optInt(0, fallbackWidth)),
+                                Math.max(1, array.optInt(1, fallbackHeight))};
+                    }
+                }
+                if (value instanceof JSONObject) {
+                    JSONObject object = (JSONObject) value;
+                    return new int[]{Math.max(1, object.optInt("width", fallbackWidth)),
+                            Math.max(1, object.optInt("height", fallbackHeight))};
+                }
+            }
+            return new int[]{fallbackWidth, fallbackHeight};
+        }
+
         private Bitmap resolveFaceTexture(String token, JSONObject shapeTextures,
                                           Map<String, String> entityTexturePaths) throws IOException {
+            String textureCode = token == null ? "" : (token.startsWith("#") ? token.substring(1) : token);
+            Bitmap attached = bitmaps.get("key:" + textureCode);
+            if (attached != null) return attached;
             String path = resolveTexturePath(token, shapeTextures, entityTexturePaths);
             if ("$main".equals(path)) return mainTexture;
             if (path == null || path.isEmpty()) return mainTexture;
+            if (path.startsWith("@key:")) return bitmaps.get("key:" + path.substring(5));
             Bitmap known = bitmaps.get(path);
             if (known != null) return known;
             Bitmap bitmap = store.readTexture(path);
@@ -823,6 +1006,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                                   Map<String, String> entityTexturePaths) {
             String path = resolveTexturePath(token, shapeTextures, entityTexturePaths);
             if ("$main".equals(path)) return "main:" + mainTextureKey;
+            if (path != null && path.startsWith("@key:")) return path;
             return path == null || path.isEmpty() ? "main:" + mainTextureKey : path;
         }
 
@@ -830,6 +1014,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                                           Map<String, String> entityTexturePaths) {
             if (token == null || token.isEmpty()) return "$main";
             String key = token.startsWith("#") ? token.substring(1) : token;
+            if (bitmaps.containsKey("key:" + key)) return "@key:" + key;
             if ("all".equalsIgnoreCase(key)) return "$main";
             String path = shapeTextures == null ? "" : texturePath(shapeTextures.opt(key));
             if (!path.isEmpty()) {
@@ -941,7 +1126,8 @@ public final class CarlPlayerModelView extends GLSurfaceView {
         }
 
         private void addFace(MeshBucket bucket, String face, float[] size,
-                             float[] uv, int textureWidth, int textureHeight, float[] transform) {
+                             float[] uv, int textureWidth, int textureHeight,
+                             float faceRotation, float[] transform) {
             // Each ShapeElement cube is built from its local zero corner; the
             // From translation is already part of its local transform matrix.
             float x1 = 0f, y1 = 0f, z1 = 0f;
@@ -969,9 +1155,19 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                     normal = new float[]{0,-1,0}; break;
             }
 
-            float u1 = uv[0] * 2f, v1 = uv[1] * 2f;
-            float u2 = uv[2] * 2f, v2 = uv[3] * 2f;
-            float[][] tex = {{u1,v2},{u2,v2},{u2,v1},{u1,v1}};
+            // Shape UV values are already in texture pixels. Shape.TextureWidth,
+            // TextureHeight and per-texture TextureSizes are the exact UV domains.
+            float u1 = uv[0], v1 = uv[1];
+            float u2 = uv[2], v2 = uv[3];
+            float[][] baseTex = {{u1,v2},{u2,v2},{u2,v1},{u1,v1}};
+            float[][] tex = new float[4][2];
+            int quarterTurns = ((int) Math.round(faceRotation / 90f)) % 4;
+            if (quarterTurns < 0) quarterTurns += 4;
+            for (int i = 0; i < 4; i++) {
+                int sourceIndex = (i + quarterTurns) & 3;
+                tex[i][0] = baseTex[sourceIndex][0];
+                tex[i][1] = baseTex[sourceIndex][1];
+            }
             int[] order = {0,1,2,0,2,3};
             for (int index : order) {
                 float[] point = points[index];
