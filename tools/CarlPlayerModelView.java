@@ -859,6 +859,8 @@ public final class CarlPlayerModelView extends GLSurfaceView {
 
         private static JSONObject findWildcardObject(JSONObject object, String value) {
             if (object == null || value == null) return null;
+            JSONObject exact = object.optJSONObject(value);
+            if (exact != null) return exact;
             JSONArray names = object.names();
             for (int i = 0; names != null && i < names.length(); i++) {
                 String pattern = names.optString(i, "");
@@ -1047,7 +1049,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 if (element != null) {
                     addElement(element, parentTransform, entityTexturePaths, shape,
                             shapeTextures, texWidth, texHeight, recordAnchors,
-                            true, rootRequiresStepParent, texturePrefixCode);
+                            true, true, rootRequiresStepParent, texturePrefixCode);
                 }
             }
         }
@@ -1055,7 +1057,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
         private void addElement(JSONObject element, float[] parentTransform,
                                 Map<String, String> entityTexturePaths, JSONObject shapeData,
                                 JSONObject shapeTextures, int texWidth, int texHeight,
-                                boolean recordAnchors, boolean isRoot,
+                                boolean recordAnchors, boolean isRoot, boolean parentAttached,
                                 boolean rootRequiresStepParent, String texturePrefixCode) throws IOException {
             float[] from = floatArray(element.optJSONArray("from"), new float[]{0, 0, 0});
             float[] to = floatArray(element.optJSONArray("to"), new float[]{0, 0, 0});
@@ -1085,7 +1087,8 @@ public final class CarlPlayerModelView extends GLSurfaceView {
 
             String stepParentName = element.optString("stepParentName",
                     element.optString("StepParentName", ""));
-            boolean attached = true;
+            if ("null".equalsIgnoreCase(stepParentName)) stepParentName = "";
+            boolean attached = parentAttached;
             float[] effectiveParent = parentTransform;
             if (!stepParentName.isEmpty()) {
                 float[] attachment = anchors.get(stepParentName.toLowerCase(Locale.ROOT));
@@ -1151,7 +1154,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                     if (child != null) {
                         addElement(child, transform, entityTexturePaths, shapeData,
                                 shapeTextures, texWidth, texHeight, recordAnchors,
-                                false, rootRequiresStepParent, texturePrefixCode);
+                                false, attached, rootRequiresStepParent, texturePrefixCode);
                     }
                 }
             }
