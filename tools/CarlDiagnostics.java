@@ -40,7 +40,7 @@ public final class CarlDiagnostics {
     private static final int MAX_LOGCAT_LINES = 4000;
     private static final int MAX_IMPORT_BYTES = 4 * 1024 * 1024;
     private static final Pattern LOGCAT_FILTER = Pattern.compile(
-            "(carlbootstrap|vintagestory|shader|water|cloud|glsl|opengl|egl|libegl|angle|gles|glcompileshader|gllinkprogram|mali|adreno|powervr|chromium|hostfxr|dotnet|mono|fatal|exception|crash)",
+            "(carlbootstrap|vintagestory|shader|skyshader|celestialobject|aurora|shadow|shadowmap|framebuffer|water|cloud|glsl|opengl|egl|libegl|angle|gles|glcompileshader|gllinkprogram|mali|adreno|powervr|chromium|hostfxr|dotnet|mono|fatal|exception|crash)",
             Pattern.CASE_INSENSITIVE);
 
     private CarlDiagnostics() {}
@@ -387,6 +387,11 @@ public final class CarlDiagnostics {
         for (String line : lines) {
             String probe = line.toLowerCase(Locale.ROOT);
             if (probe.contains("shader") || probe.contains("glsl")
+                    || probe.contains("sky") || probe.contains("shadow")
+                    || probe.contains("shadowmap") || probe.contains("shadowcoords")
+                    || probe.contains("celestialobject") || probe.contains("aurora")
+                    || probe.contains("blockbrightness") || probe.contains("framebuffer")
+                    || probe.contains("depth") || probe.contains("sampler")
                     || probe.contains("water") || probe.contains("cloud")
                     || probe.contains("fluffycloud")
                     || probe.contains("compile") || probe.contains("link error")
@@ -399,7 +404,7 @@ public final class CarlDiagnostics {
             }
         }
         if (!matches.isEmpty()) {
-            report.append("\n[ÍNDICE DE LINHAS RELACIONADAS A SHADERS / ÁGUA / NUVENS / OPENGL]\n");
+            report.append("\n[ÍNDICE DE LINHAS RELACIONADAS A SHADERS / CÉU / SOMBRAS / ÁGUA / NUVENS / OPENGL]\n");
             for (String line : matches) report.append(line).append('\n');
         } else if (lower.contains("vintagestory")) {
             report.append("\n[ÍNDICE OPENGL] Nenhuma linha com shader/GLSL/água/nuvens encontrada.\n");
