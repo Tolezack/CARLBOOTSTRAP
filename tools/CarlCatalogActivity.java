@@ -71,7 +71,7 @@ public final class CarlCatalogActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
-        mode = MODE_VERSIONS == getIntent().getIntExtra("mode", MODE_MODS)
+        mode = "versions".equals(getIntent().getStringExtra("mode"))
                 ? MODE_VERSIONS : MODE_MODS;
         installedTab = getIntent().getBooleanExtra("installed", false);
 
@@ -190,7 +190,11 @@ public final class CarlCatalogActivity extends Activity {
         contentHost.removeAllViews();
 
         if (installed) {
-            browser = null;
+            if (browser != null) {
+                browser.stopLoading();
+                browser.destroy();
+                browser = null;
+            }
             showInstalledMods();
             setStatus("Mods da instância atual: " + modsFolder().getAbsolutePath());
             return;
