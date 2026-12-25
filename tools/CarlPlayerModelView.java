@@ -564,7 +564,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             if (mainTexture == null) {
                 throw new IOException("Textura base do Seraph não encontrada em assets/game/textures");
             }
-            bitmaps.put("main:" + mainTextureKey, mainTexture);
+            registerSeraphTextureAliases();
 
             JSONArray parts = mergeSkinnableParts(attributes.optJSONArray("skinnableParts"),
                     store.readJsonArray("config", "seraphskinnableparts"));
@@ -630,6 +630,59 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             return new Scene(meshes, centerX, centerY, centerZ, scale, portraitCenterY);
         }
 
+
+        private void registerSeraphTextureAliases() throws IOException {
+            String baseSkinCode = profile.skinParts.get("baseskin");
+            if (baseSkinCode != null && !baseSkinCode.isEmpty()
+                    && !"none".equalsIgnoreCase(baseSkinCode)) {
+                Bitmap selectedSkin = store.readTexture(
+                        "entity/humanoid/seraphskinparts/body/" + baseSkinCode);
+                if (selectedSkin != null) mainTexture = selectedSkin;
+            }
+
+            // The stock Seraph shapes reference these exact texture keys:
+            // #seraph/#skin for the body, #eye for eye/face details and #hair for hair.
+            bitmaps.put("main:" + mainTextureKey, mainTexture);
+            bitmaps.put("key:" + mainTextureKey, mainTexture);
+            bitmaps.put("key:seraph", mainTexture);
+            bitmaps.put("key:skin", mainTexture);
+
+            String eyeColor = profile.skinParts.get("eyecolor");
+            if (eyeColor == null || eyeColor.isEmpty() || "none".equalsIgnoreCase(eyeColor)) {
+                eyeColor = "azure";
+            }
+            Bitmap eyeTexture = store.readTexture(
+                    "entity/humanoid/seraphskinparts/eyes/" + eyeColor);
+            if (eyeTexture != null) bitmaps.put("key:eye", eyeTexture);
+
+            String hairColor = profile.skinParts.get("haircolor");
+            if (hairColor == null || hairColor.isEmpty() || "none".equalsIgnoreCase(hairColor)) {
+                hairColor = "lightgray";
+            }
+            Bitmap hairTexture = store.readTexture(
+                    "entity/humanoid/seraphskinparts/hair/" + hairColor);
+            if (hairTexture != null) bitmaps.put("key:hair", hairTexture);
+
+            // Underwear is composited into the base Seraph skin in the same way
+            // EntityBehaviorTexturedClothing builds its skin atlas.
+            String underwear = profile.skinParts.get("underwear");
+            if (underwear != null && !underwear.isEmpty() && !"none".equalsIgnoreCase(underwear)) {
+                Bitmap underwearTexture = store.readTexture(
+                        "entity/humanoid/seraphskinparts/underwear/" + underwear);
+                if (underwearTexture != null) {
+                    Bitmap composed = copyBitmap(mainTexture);
+                    Canvas canvas = new Canvas(composed);
+                    Paint paint = new Paint();
+                    paint.setFilterBitmap(false);
+                    canvas.drawBitmap(underwearTexture, 0f, 0f, paint);
+                    mainTexture = composed;
+                    bitmaps.put("main:" + mainTextureKey, composed);
+                    bitmaps.put("key:" + mainTextureKey, composed);
+                    bitmaps.put("key:seraph", composed);
+                    bitmaps.put("key:skin", composed);
+                }
+            }
+        }
 
         private JSONArray mergeSkinnableParts(JSONArray baseParts, JSONArray additions) throws Exception {
             JSONArray merged = new JSONArray();
@@ -749,6 +802,8 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 mainTexture = composed;
                 bitmaps.put("main:" + mainTextureKey, composed);
                 bitmaps.put("key:" + mainTextureKey, composed);
+                bitmaps.put("key:seraph", composed);
+                bitmaps.put("key:skin", composed);
             }
         }
 
@@ -1023,7 +1078,12 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 // Face texture codes in ShapeElementFace are short texture keys.
                 bitmaps.put("key:" + target, result);
                 bitmaps.put("main:" + target, result);
-                if (target.equals(mainTextureKey)) mainTexture = result;
+                if (target.equals(mainTextureKey)) {
+                    mainTexture = result;
+                    bitmaps.put("key:" + mainTextureKey, result);
+                    bitmaps.put("key:seraph", result);
+                    bitmaps.put("key:skin", result);
+                }
             }
         }
 
