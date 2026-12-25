@@ -7,7 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -372,7 +371,10 @@ public final class CarlShaderPatcher {
         if (!matcher.find()) {
             throw new IOException(label + ": trecho esperado não encontrado; arquivo preservado");
         }
-        String result = matcher.replaceFirst(Matcher.quoteReplacement(replacement));
+        StringBuffer buffer = new StringBuffer();
+        matcher.appendReplacement(buffer, replacement);
+        matcher.appendTail(buffer);
+        String result = buffer.toString();
         if (Pattern.compile(regex).matcher(result).find()) {
             throw new IOException(label + ": mais de uma ocorrência; patch cancelado");
         }
