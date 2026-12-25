@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
 public final class CarlDiagnostics {
     private static final String PREFS = "carl_debug";
     private static final String ENABLED = "enabled";
-    private static final int MAX_FILE_BYTES = 768 * 1024;
+    private static final int MAX_FILE_BYTES = 480 * 1024;
     private static final int MAX_LOGCAT_LINES = 1600;
     private static final Pattern LOGCAT_FILTER = Pattern.compile(
             "(carlbootstrap|vintagestory|shader|water|glsl|opengl|egl|angle|hostfxr|dotnet|mono|fatal|exception|crash)",
@@ -53,7 +53,7 @@ public final class CarlDiagnostics {
 
     public static String readLatest(Context context) {
         File file = latestFile(context);
-        if (!file.isFile() || file.length() <= 0 || file.length() > 3L * 1024 * 1024) return "";
+        if (!file.isFile() || file.length() <= 0 || file.length() > 4L * 1024 * 1024) return "";
         try (FileInputStream input = new FileInputStream(file);
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[8192];

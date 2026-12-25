@@ -32,7 +32,7 @@ def main():
         "entity/humanoid/seraph-faceless",
         "GLES20", "GLSurfaceView", "GL_TEXTURE_2D",
         "skinnableParts", "stepParentElementTo", "textureRenderTo",
-        "uv[3]", "seraph", "textures",
+        "uv[3]", "disableElements", "GL_TEXTURE_2D", "seraph", "textures",
     ):
         assert token in model, f"3D model renderer missing: {token}"
 

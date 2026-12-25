@@ -44,7 +44,7 @@ def main():
     assert "CarlDiagnostics.collectPrevious(this)" in ui
     assert "showDebugReportDialog()" in ui
     assert "CarlDiagnostics.setEnabled(this, next)" in ui
-    assert "LAYER_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES" in ui
+    assert "LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES" in ui
     assert "lastSkinSelection" not in ui  # Skin parsing belongs to CarlPlayerProfile.java.
     assert "hideSystemBars()" in ui
     assert "SYSTEM_UI_FLAG_FULLSCREEN" in ui

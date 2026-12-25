@@ -27,9 +27,11 @@ import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -475,6 +477,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
         private final Map<String, Bitmap> bitmaps = new HashMap<>();
         private final Map<String, MeshBucket> buckets = new HashMap<>();
         private final Map<String, float[]> anchors = new HashMap<>();
+        private final Set<String> disabledElements = new HashSet<>();
         private final Bounds bounds = new Bounds();
         private String mainTextureKey = "seraph";
         private Bitmap mainTexture;
@@ -513,6 +516,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
 
             JSONArray parts = attributes.optJSONArray("skinnableParts");
             if (parts == null) parts = new JSONArray();
+            collectDisabledElements(parts);
             applyTextureParts(parts, entityTexturePaths);
             JSONObject shapeTextures = baseShape.optJSONObject("textures");
             addShape(baseShape, identity(), entityTexturePaths, shapeTextures, true);
@@ -605,6 +609,22 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             return bitmap;
         }
 
+        private void collectDisabledElements(JSONArray parts) {
+            for (int i = 0; i < parts.length(); i++) {
+                JSONObject part = parts.optJSONObject(i);
+                if (part == null) continue;
+                String selected = profile.skinParts.get(part.optString("code", ""));
+                if (selected == null || selected.isEmpty()
+                        || "none".equalsIgnoreCase(selected) || "null".equalsIgnoreCase(selected)) continue;
+                JSONArray disabled = part.optJSONArray("disableElements");
+                if (disabled == null) continue;
+                for (int n = 0; n < disabled.length(); n++) {
+                    String name = disabled.optString(n, "");
+                    if (!name.isEmpty()) disabledElements.add(name.toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+
         private void applyTextureParts(JSONArray parts, Map<String, String> entityTexturePaths) throws IOException {
             Map<String, Bitmap> composed = new HashMap<>();
             for (int i = 0; i < parts.length(); i++) {
@@ -683,6 +703,10 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             Matrix.multiplyMM(transform, 0, parentTransform, 0, local, 0);
 
             String elementName = element.optString("name", "");
+            if (recordAnchors && !elementName.isEmpty()
+                    && disabledElements.contains(elementName.toLowerCase(Locale.ROOT))) {
+                return;
+            }
             if (recordAnchors && !elementName.isEmpty()) {
                 anchors.put(elementName.toLowerCase(Locale.ROOT), transform.clone());
             }

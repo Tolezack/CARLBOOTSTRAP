@@ -19,6 +19,7 @@ def main():
         "client-main.log", "client-main.txt", "client-crash.log", "log.txt",
         "logcat", "shader", "glsl", "water", "compile", "link error",
         "FileOutputStream", ".last-collected", "latestFile",
+        "context.getApplicationInfo().dataDir",
     ):
         assert token in diagnostics, f"Missing diagnostic feature: {token}"
 
