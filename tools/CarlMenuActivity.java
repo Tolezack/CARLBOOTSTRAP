@@ -903,7 +903,7 @@ public final class CarlMenuActivity extends Activity {
     private void updateProfileAvatar(CarlPlayerProfile.Profile profile) {
         if (profileAvatarFrame == null || profile == null) return;
         String key = CarlInstances.active(getFilesDir()) + "|" + profile.worldFileName
-                + "|" + profile.skinParts.toString();
+                + "|" + profile.skinParts.toString() + "|" + profile.equippedItems.toString();
         if (key.equals(profileAvatarKey) && profileAvatarView != null) return;
 
         if (profileAvatarView != null) {
@@ -967,7 +967,7 @@ public final class CarlMenuActivity extends Activity {
         identity.addView(identityText, new LinearLayout.LayoutParams(0, -2, 1));
         content.addView(identity);
 
-        Button worldButton = addButton(content, "ESCOLHER SKIN DE OUTRO MUNDO", () -> {
+        Button worldButton = addButton(content, "ESCOLHER APARÊNCIA DE OUTRO MUNDO", () -> {
             AlertDialog current = profileDialog;
             if (current != null) current.dismiss();
             chooseProfileWorld();
@@ -988,6 +988,30 @@ public final class CarlMenuActivity extends Activity {
                 line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
                 TextView value = addText(line, entry.getValue(), 11, Color.WHITE);
                 value.setGravity(Gravity.RIGHT);
+                content.addView(line);
+            }
+        }
+
+        TextView equipmentTitle = addText(content, "ROUPAS E ARMADURAS DESTE MUNDO", 10, ACCENT_GREEN);
+        equipmentTitle.setPadding(0, dp(11), 0, dp(4));
+        if (profile.equippedItems == null || profile.equippedItems.isEmpty()) {
+            addText(content, "Nenhuma peça equipada foi encontrada neste save.", 11, TEXT_MUTED);
+        } else {
+            for (CarlPlayerProfile.EquippedItem worn : profile.equippedItems) {
+                LinearLayout line = new LinearLayout(this);
+                line.setOrientation(LinearLayout.HORIZONTAL);
+                line.setGravity(Gravity.CENTER_VERTICAL);
+                line.setPadding(dp(2), dp(3), dp(2), dp(3));
+                addText(line, worn.slotName, 11, TEXT_MUTED);
+                line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+                String label = worn.code == null || worn.code.isEmpty()
+                        ? "Item #" + worn.itemId : worn.code;
+                int domain = label.indexOf(':');
+                if (domain >= 0) label = label.substring(domain + 1);
+                label = label.replace('_', ' ').replace('-', ' ');
+                if (worn.armor) label += " • Armadura";
+                TextView item = addText(line, label, 11, Color.WHITE);
+                item.setGravity(Gravity.RIGHT);
                 content.addView(line);
             }
         }
