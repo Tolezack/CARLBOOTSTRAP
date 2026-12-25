@@ -1,67 +1,94 @@
 #!/usr/bin/env python3
-"""Add a SAF folder/file importer as CARLBOOTSTRAP's main Android menu.
-
-Source from Temder/dnbootstrap is downloaded by the GitHub workflow; this patch
-contains only original code. Does not embed the commercial game or upstream code.
-"""
+"""Install the landscape CARLBOOTSTRAP launcher, catalog screens, and Reference 10 background."""
 from pathlib import Path
-import argparse, re
+import argparse
+import re
+import shutil
 
-AUTHORITY = 'org.carlbootstrap.arm64test.documents'
+AUTHORITY = "org.carlbootstrap.arm64test.documents"
 
 
 def patch(root: Path) -> None:
-    java = root / 'app/src/main/java/git/artdeell/dnbootstrap/CarlMenuActivity.java'
-    manifest = root / 'app/src/main/AndroidManifest.xml'
-    strings = root / 'app/src/main/res/values/strings.xml'
-    for p in (manifest, strings):
-        if not p.is_file():
-            raise RuntimeError(f'Missing upstream file: {p}')
+    java = root / "app/src/main/java/git/artdeell/dnbootstrap/CarlMenuActivity.java"
+    manifest = root / "app/src/main/AndroidManifest.xml"
+    strings = root / "app/src/main/res/values/strings.xml"
+    assets = root / "app/src/main/assets"
+    for path in (manifest, strings):
+        if not path.is_file():
+            raise RuntimeError(f"Missing upstream file: {path}")
 
-    xml = manifest.read_text('utf-8')
+    xml = manifest.read_text("utf-8")
     if 'android:name=".io.FolderProvider"' not in xml:
-        raise RuntimeError('Upstream DocumentsProvider was removed; cannot patch safely')
+        raise RuntimeError("Upstream DocumentsProvider was removed; cannot patch safely")
     if '<activity android:name=".AssetsCheckActivity"' not in xml:
-        raise RuntimeError('Upstream AssetsCheckActivity was removed; cannot patch safely')
-    # Only remove the launcher intent-filter, KEEP any VIEW deep-link filter installed
-    # by the earlier prepare_upstream.py patch.
-    rx = re.compile(r'<intent-filter>\s*<action android:name="android.intent.action.MAIN"\s*/>\s*<category android:name="android.intent.category.LAUNCHER"\s*/>\s*</intent-filter>')
-    xml, n = rx.subn('', xml, count=1)
-    if n != 1:
-        raise RuntimeError('Expected exactly one upstream main launcher intent-filter')
+        raise RuntimeError("Upstream AssetsCheckActivity was removed; cannot patch safely")
+
+    # Only remove the original MAIN/LAUNCHER filter, preserving the game deep-link filter.
+    launcher = re.compile(
+        r"<intent-filter>\s*<action android:name=\"android.intent.action.MAIN\"\s*/>"
+        r"\s*<category android:name=\"android.intent.category.LAUNCHER\"\s*/>"
+        r"\s*</intent-filter>"
+    )
+    xml, removed = launcher.subn("", xml, count=1)
+    if removed != 1:
+        raise RuntimeError("Expected exactly one upstream main launcher intent-filter")
+
     anchor = '        <activity android:name=".ManageDataActivity" android:exported="true"/>'
     if xml.count(anchor) != 1:
-        raise RuntimeError('Cannot find exact ManageDataActivity anchor in upstream manifest')
-    entry = '''        <activity android:name=".CarlMenuActivity"
+        raise RuntimeError("Cannot find exact ManageDataActivity anchor in upstream manifest")
+
+    activities = """        <activity android:name=".CarlMenuActivity"
             android:label="CARLBOOTSTRAP" android:exported="true"
-            android:screenOrientation="portrait">
+            android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>'''
-    xml = xml.replace(anchor, entry + '\n' + anchor, 1)
-    manifest.write_text(xml, 'utf-8')
+        </activity>
+        <activity android:name=".CarlCatalogActivity"
+            android:label="Vintage Story Catalog" android:exported="false"
+            android:screenOrientation="landscape" />"""
+    xml = xml.replace(anchor, activities + "\n" + anchor, 1)
 
-    s = strings.read_text('utf-8')
-    rx = re.compile(r'<string name="storageProviderAuthorities">[^<]*</string>')
-    s, n = rx.subn('<string name="storageProviderAuthorities">' + AUTHORITY + '</string>', s, count=1)
-    if n != 1:
-        raise RuntimeError('Upstream SAF provider string missing')
-    strings.write_text(s, 'utf-8')
+    # The .NET installer already needs Internet; fail early if the upstream permission changed.
+    if "android.permission.INTERNET" not in xml:
+        manifest_open = re.search(r"<manifest\b[^>]*>", xml)
+        if not manifest_open:
+            raise RuntimeError("Cannot find manifest root to add INTERNET permission")
+        xml = (xml[:manifest_open.end()] + '\n    <uses-permission android:name="android.permission.INTERNET" />'
+               + xml[manifest_open.end():])
+    manifest.write_text(xml, "utf-8")
 
-    template = Path(__file__).with_name('CarlMenuActivity.java')
-    if not template.is_file():
-        raise RuntimeError(f'Patch source absent: {template}')
+    text = strings.read_text("utf-8")
+    provider = re.compile(r'<string name="storageProviderAuthorities">[^<]*</string>')
+    text, replaced = provider.subn(
+        f'<string name="storageProviderAuthorities">{AUTHORITY}</string>', text, count=1)
+    if replaced != 1:
+        raise RuntimeError("Upstream SAF provider string missing")
+    strings.write_text(text, "utf-8")
+
+    templates = Path(__file__).resolve().parent
+    menu_template = templates / "CarlMenuActivity.java"
+    catalog_template = templates / "CarlCatalogActivity.java"
+    background_template = templates.parent / "Reference" / "10.jpg"
+    for item in (menu_template, catalog_template, background_template):
+        if not item.is_file():
+            raise RuntimeError(f"Required CARLBOOTSTRAP asset/source missing: {item}")
+
     java.parent.mkdir(parents=True, exist_ok=True)
-    java.write_bytes(template.read_bytes())
-    print('CARLBOOTSTRAP: launcher menu installed, SAF folder/file import into private vs ready')
-    print('CARLBOOTSTRAP: SAF authority:', AUTHORITY)
-    print('CARLBOOTSTRAP: existing assets and saves are NOT deleted by this patch')
+    shutil.copy2(menu_template, java)
+    shutil.copy2(catalog_template, java.parent / "CarlCatalogActivity.java")
+    assets.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(background_template, assets / "carlbootstrap-background.jpg")
+
+    print("CARLBOOTSTRAP: landscape launcher + external versions and official Mod DB screens installed")
+    print("CARLBOOTSTRAP: Reference/10.jpg copied as app asset carlbootstrap-background.jpg")
+    print("CARLBOOTSTRAP: Mods ZIPs install into the active instance's user Mods folder")
+    print("CARLBOOTSTRAP: existing game files and saves are NOT deleted by this patch")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument('upstream', type=Path)
+    parser.add_argument("upstream", type=Path)
     args = parser.parse_args()
     patch(args.upstream.resolve())
