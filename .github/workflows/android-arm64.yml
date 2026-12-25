@@ -11,16 +11,33 @@ permissions:
 
 jobs:
   pilot-android:
-    runs-on: ubuntu-24.04
+    # Use the developer's known-good CachyOS runner for this private repository.
+    # Keep GitHub-hosted runners only for pull requests from external forks.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || fromJSON('["self-hosted", "linux", "x64", "cachyos", "carlbootstrap"]') }}
     timeout-minutes: 65
     steps:
+      - name: Identify CachyOS self-hosted runner
+        if: ${{ runner.environment == 'self-hosted' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "RUNNER_NAME=$RUNNER_NAME"
+          echo "RUNNER_OS=$RUNNER_OS"
+          echo "RUNNER_ARCH=$RUNNER_ARCH"
+          uname -a
+          cat /etc/os-release
+          nproc
+          free -h
+          df -h "$RUNNER_TEMP"
+
       - name: Checkout patch-only CARLBOOTSTRAP builder
         uses: actions/checkout@v4
 
-      - name: Java 17
-        uses: actions/setup-java@v4
+      - name: Java 17 (Microsoft Build of OpenJDK)
+        uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: microsoft
+          verify-signature: true
           java-version: '17'
 
       - name: "CARLBOOTSTRAP: JVM tests for runtime GLSL patcher"
