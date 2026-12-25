@@ -69,6 +69,9 @@ public final class CarlDiagnostics {
         File dataRoot = new File(CarlInstances.dataHome(context), ".config/VintagestoryData");
         File logs = new File(dataRoot, "Logs");
         File[] candidates = {
+                // client-debug.log contains the actual GLSL compiler output;
+                // client-main.log often only reports that the fragment shader failed.
+                new File(logs, "client-debug.log"),
                 new File(logs, "client-main.log"),
                 new File(logs, "client-main.txt"),
                 new File(logs, "client-crash.log"),
@@ -264,10 +267,14 @@ public final class CarlDiagnostics {
         List<File> sources = new ArrayList<>();
         if (nativeLog.isFile() && nativeLog.length() > 0) sources.add(nativeLog);
         addIfPresent(sources, new File(context.getFilesDir(), "carl_host_trace.txt"));
+        // Collect the debug log before the main log so the full GLSL compiler
+        // diagnostics are retained even when the report reaches its size limit.
+        addIfPresent(sources, new File(logs, "client-debug.log"));
         addIfPresent(sources, new File(logs, "client-main.log"));
         addIfPresent(sources, new File(logs, "client-main.txt"));
         addIfPresent(sources, new File(logs, "client-crash.log"));
         addIfPresent(sources, new File(logs, "client-debug.txt"));
+        addIfPresent(sources, new File(logs, "server-debug.log"));
         addIfPresent(sources, new File(logs, "server-main.log"));
         if (sources.isEmpty()) return false;
 
