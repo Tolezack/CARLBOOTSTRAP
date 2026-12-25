@@ -407,7 +407,7 @@ public final class CarlDiagnostics {
             report.append("\n[ÍNDICE DE LINHAS RELACIONADAS A SHADERS / CÉU / SOMBRAS / ÁGUA / NUVENS / OPENGL]\n");
             for (String line : matches) report.append(line).append('\n');
         } else if (lower.contains("vintagestory")) {
-            report.append("\n[ÍNDICE OPENGL] Nenhuma linha com shader/GLSL/água/nuvens encontrada.\n");
+            report.append("\n[ÍNDICE OPENGL] Nenhuma linha com shader/GLSL/céu/sombras/água/nuvens encontrada.\n");
         }
     }
 
