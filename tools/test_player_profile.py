@@ -54,7 +54,9 @@ def main():
     # with 7-bit byte lengths instead of assuming a one-byte character count.
     assert "new StringRead" in profile
     assert "selectedWorldPreferenceKey(context)" in profile
-    assert 'putString(selectedWorldPreferenceKey(context), world.fileName)' in profile
+    assert "legacySelection = preferences.getString(SELECTED_WORLD, \"\")" in profile
+    assert "putString(preferenceKey, selected)" in profile
+    assert 'putString(selectedWorldPreferenceKey(context), normalized)' in profile
     assert 'database.rawQuery("SELECT data FROM playerdata LIMIT 1", null)' not in profile
     assert "lastSkinSelection belongs to clientsettings" in profile
 
