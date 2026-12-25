@@ -9,11 +9,12 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Converts Vintage Story's JSON5-style asset syntax into strict JSON for Android's
- * org.json parser. Vintage Story assets allow comments, unquoted keys, single-quoted
- * strings and trailing commas; strict Android JSON rejects those valid game assets.
+ * Converts the JSON dialect documented by Vintage Story into strict JSON for
+ * Android's org.json parser. This is intentionally the Vintage Story subset,
+ * not full JSON5: comments, unquoted identifier keys, single-quoted strings,
+ * trailing commas, hexadecimal numbers, Infinity and NaN are handled.
  *
- * The input is read-only. This class never rewrites game assets or world data.
+ * Game files are never rewritten; normalization happens in memory only.
  */
 public final class CarlJson5 {
     private CarlJson5() {}
@@ -49,6 +50,8 @@ public final class CarlJson5 {
             if (c == '/' && i + 1 < source.length()) {
                 char next = source.charAt(i + 1);
                 if (next == '/') {
+                    // A comment is whitespace. Keep the line ending for diagnostics.
+                    out.append(' ');
                     i += 2;
                     while (i < source.length() && source.charAt(i) != '\n'
                             && source.charAt(i) != '\r') i++;
@@ -56,9 +59,16 @@ public final class CarlJson5 {
                 }
                 if (next == '*') {
                     int close = source.indexOf("*/", i + 2);
-                    if (close < 0) {
-                        throw syntax("comentário de bloco não terminado", i);
+                    if (close < 0) throw syntax("comentário de bloco não terminado", i);
+
+                    // Preserve line breaks and token separation. Removing a comment
+                    // without whitespace could merge two adjacent identifiers.
+                    out.append(' ');
+                    for (int n = i + 2; n < close; n++) {
+                        char inside = source.charAt(n);
+                        if (inside == '\n' || inside == '\r') out.append(inside);
                     }
+                    out.append(' ');
                     i = close + 2;
                     continue;
                 }
@@ -87,17 +97,11 @@ public final class CarlJson5 {
                 if (i >= source.length()) throw syntax("escape incompleto", i - 1);
                 char escaped = source.charAt(i++);
                 switch (escaped) {
-                    case '\n':
-                        continue;
-                    case '\r':
-                        if (i < source.length() && source.charAt(i) == '\n') i++;
-                        continue;
-                    case '\'':
-                        // A single quote needs no escaping in strict JSON strings.
-                        out.append('\'');
-                        break;
                     case '"':
                         out.append("\\\"");
+                        break;
+                    case '\'':
+                        out.append('\'');
                         break;
                     case '\\':
                         out.append("\\\\");
@@ -109,25 +113,10 @@ public final class CarlJson5 {
                     case 't':
                         out.append('\\').append(escaped);
                         break;
-                    case 'v':
-                        out.append("\\u000b");
-                        break;
-                    case '0':
-                        if (i < source.length() && Character.isDigit(source.charAt(i))) {
-                            throw syntax("escape octal não suportado", i - 2);
-                        }
-                        out.append("\\u0000");
-                        break;
-                    case 'x':
-                        if (i + 2 > source.length()) throw syntax("escape hexadecimal incompleto", i - 2);
-                        out.append("\\u00").append(source, i, i + 2);
-                        if (!isHex(source.charAt(i)) || !isHex(source.charAt(i + 1))) {
-                            throw syntax("escape hexadecimal inválido", i - 2);
-                        }
-                        i += 2;
-                        break;
                     case 'u':
-                        if (i + 4 > source.length()) throw syntax("escape Unicode incompleto", i - 2);
+                        if (i + 4 > source.length()) {
+                            throw syntax("escape Unicode incompleto", i - 2);
+                        }
                         out.append("\\u").append(source, i, i + 4);
                         for (int n = 0; n < 4; n++) {
                             if (!isHex(source.charAt(i + n))) {
@@ -136,21 +125,25 @@ public final class CarlJson5 {
                         }
                         i += 4;
                         break;
+                    case '\n':
+                    case '\r':
+                        throw syntax("quebra de linha escapada não suportada pelo Vintage Story", i - 2);
                     default:
-                        // JSON5 permits escaping otherwise-unescapable characters.
-                        out.append(escaped);
-                        break;
+                        throw syntax("escape não suportado pelo Vintage Story: \\" + escaped, i - 2);
                 }
                 continue;
             }
-            if (c == '\n' || c == '\r') {
-                throw syntax("quebra de linha sem escape em string", i - 1);
+            if (quote == '\'' && c == '"') {
+                // A raw double quote is legal inside a single-quoted VS string,
+                // but must be escaped after converting the delimiter to JSON ".
+                out.append("\\\"");
+                continue;
             }
-            if (c < 0x20 || c == '\u2028' || c == '\u2029') {
-                appendUnicodeEscape(out, c);
-            } else {
-                out.append(c);
+            if (c == '\n' || c == '\r' || c < 0x20) {
+                throw syntax("caractere de controle sem escape em string", i - 1);
             }
+            if (c == '\u2028' || c == '\u2029') appendUnicodeEscape(out, c);
+            else out.append(c);
         }
         throw syntax("string não terminada", start);
     }
@@ -161,12 +154,10 @@ public final class CarlJson5 {
         while (i < source.length()) {
             char c = source.charAt(i);
             if (c == '"') {
-                int end = copyJsonString(source, i, out);
-                i = end;
+                i = copyJsonString(source, i, out);
                 continue;
             }
             if (c == ',') {
-                // Remove JSON5 trailing commas immediately before a closing bracket or brace.
                 int next = skipWhitespace(source, i + 1);
                 if (next < source.length()
                         && (source.charAt(next) == '}' || source.charAt(next) == ']')) {
@@ -184,8 +175,9 @@ public final class CarlJson5 {
                 String token = source.substring(i, end);
                 if (after < source.length() && source.charAt(after) == ':') {
                     out.append('"').append(token).append('"');
-                } else if ("NaN".equals(token) || "Infinity".equals(token)
-                        || "undefined".equals(token)) {
+                } else if ("NaN".equals(token) || "Infinity".equals(token)) {
+                    // org.json cannot represent non-finite numbers in strict JSON.
+                    // The profile mesh does not use these values as coordinates.
                     out.append("null");
                 } else {
                     out.append(token);
@@ -193,12 +185,11 @@ public final class CarlJson5 {
                 i = end;
                 continue;
             }
-            if (c == '+' || c == '-' || c == '.' || Character.isDigit(c)) {
+            if (c == '-' || c == '.' || Character.isDigit(c)) {
                 int end = scanValueToken(source, i);
                 String token = source.substring(i, end);
                 String normalized = normalizeNumber(token);
-                if (normalized == null) out.append(token);
-                else out.append(normalized);
+                out.append(normalized == null ? token : normalized);
                 i = end;
                 continue;
             }
@@ -236,21 +227,21 @@ public final class CarlJson5 {
 
     private static String normalizeNumber(String token) {
         if (token == null || token.isEmpty()) return null;
-        if ("Infinity".equals(token) || "+Infinity".equals(token)
-                || "-Infinity".equals(token) || "NaN".equals(token)
-                || "+NaN".equals(token) || "-NaN".equals(token)) return "null";
-        String value = token.startsWith("+") ? token.substring(1) : token;
-        boolean negative = value.startsWith("-");
-        String unsigned = negative ? value.substring(1) : value;
+        if ("Infinity".equals(token) || "-Infinity".equals(token)
+                || "NaN".equals(token) || "-NaN".equals(token)) return "null";
+
+        boolean negative = token.startsWith("-");
+        String unsigned = negative ? token.substring(1) : token;
         try {
             if (unsigned.startsWith("0x") || unsigned.startsWith("0X")) {
                 BigInteger parsed = new BigInteger(unsigned.substring(2), 16);
                 return (negative ? parsed.negate() : parsed).toString();
             }
+
+            String value = token;
             if (value.startsWith(".")) value = "0" + value;
             else if (value.startsWith("-.")) value = "-0" + value.substring(1);
-            else if (value.endsWith(".")) value += "0";
-            // BigDecimal also accepts JSON5 leading-zero decimals and exponents.
+            if (value.endsWith(".")) value += "0";
             return new BigDecimal(value).toString();
         } catch (NumberFormatException ignored) {
             return null;
@@ -268,7 +259,8 @@ public final class CarlJson5 {
     }
 
     private static boolean isIdentifierPart(char c) {
-        return Character.isLetterOrDigit(c) || c == '_' || c == '$' || c >= 0x80 || c == '-';
+        // Vintage Story uses JavaScript identifiers, not arbitrary hyphenated keys.
+        return Character.isLetterOrDigit(c) || c == '_' || c >= 0x80;
     }
 
     private static boolean isHex(char c) {
