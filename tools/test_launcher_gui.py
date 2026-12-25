@@ -42,7 +42,7 @@ def main():
     assert "REQUEST_PROFILE_PHOTO" in ui
     assert 'intent.setType("image/*")' in ui
     assert "Intent.EXTRA_ALLOW_MULTIPLE, false" in ui
-    assert "profile-photo.img" in ui
+    assert "player-photo.img" in ui
     assert "MAX_PROFILE_PHOTO_BYTES" in ui
     assert "ImageView.ScaleType.CENTER_CROP" in ui
     assert "loadProfilePhoto" in ui and "ExifInterface" in ui
