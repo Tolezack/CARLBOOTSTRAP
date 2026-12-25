@@ -74,7 +74,7 @@ public final class CarlShaderPatcher {
             requireGenerated(generated, "game/shaders/celestialobject.vsh");
             requireGenerated(generated, "game/shaders/celestialobject.fsh");
             requireGenerated(generated, "game/shaders/cloudmap.vsh");
-            requireGenerated(generated, "survival/shaders/machinegear.vsh");
+            requireGenerated(generated, "game/shaders/machinegear.vsh");
 
             String modInfo = "{\n"
                     + "  \"type\": \"content\",\n"
@@ -152,7 +152,7 @@ public final class CarlShaderPatcher {
         int count = 0;
         for (Path vertexPath : sources) {
             String vertex = readText(vertexPath.toFile());
-            String relativeDomainPath = domain + "/shaders/"
+            String relativeDomainPath = "game/shaders/"
                     + shaderRoot.toPath().relativize(vertexPath).toString().replace(File.separatorChar, '/');
             String fragmentPath = vertexPath.toString().substring(0,
                     vertexPath.toString().length() - 4) + ".fsh";
