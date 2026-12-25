@@ -28,8 +28,8 @@ def test_performance_patch_skips_legacy_menu() -> None:
 // CARLBOOTSTRAP landscape launcher UI v3
 private void buildSettingsPage() {
     CarlRuntimeInstaller.ensureRuntime(getFilesDir(), gameDir);
-    boolean smartEnabled = CarlOptimization.enabled(getFilesDir());
-    CarlOptimization.setEnabled(getFilesDir(), smartEnabled);
+    boolean next = !CarlOptimization.enabled(getFilesDir());
+    CarlOptimization.setEnabled(getFilesDir(), next);
 }
 private void chooseFolder() {}
 """)
@@ -75,8 +75,8 @@ def test_smart_performance_keeps_responsive_menu() -> None:
 // CARLBOOTSTRAP landscape launcher UI v3
 private void buildSettingsPage() {
     CarlRuntimeInstaller.ensureRuntime(getFilesDir(), gameDir);
-    boolean smartEnabled = CarlOptimization.enabled(getFilesDir());
-    CarlOptimization.setEnabled(getFilesDir(), smartEnabled);
+    boolean next = !CarlOptimization.enabled(getFilesDir());
+    CarlOptimization.setEnabled(getFilesDir(), next);
 }
 private void chooseFolder() {}
 private void launchGame() {}
