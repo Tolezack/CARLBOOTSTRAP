@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ensure legacy performance patches remain compatible with mobile launcher UI v2."""
+"""Ensure legacy performance patches remain compatible with landscape launcher UI v3."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import ast
@@ -25,7 +25,7 @@ def test_performance_patch_skips_legacy_menu() -> None:
         surfaceView.getHolder().addCallback(new NativeSurfaceListener());
 """)
         menu = make_java(root, "CarlMenuActivity.java", """
-// CARLBOOTSTRAP mobile launcher UI v2
+// CARLBOOTSTRAP landscape launcher UI v3
 private void buildSettingsPage() {
     startActivity(new Intent(this, CarlSettingsActivity.class));
 }
@@ -70,7 +70,7 @@ def test_smart_performance_keeps_responsive_menu() -> None:
         CarlTelemetry.detach(this);
 """)
         menu = make_java(root, "CarlMenuActivity.java", """
-// CARLBOOTSTRAP mobile launcher UI v2
+// CARLBOOTSTRAP landscape launcher UI v3
 private void buildSettingsPage() {
     startActivity(new Intent(this, CarlSettingsActivity.class));
 }
@@ -134,7 +134,7 @@ def main() -> None:
     test_performance_patch_skips_legacy_menu()
     test_smart_performance_keeps_responsive_menu()
     test_resolution_patch_matches_settings_template()
-    print("PASS: responsive GUI v2 works with performance and smart-performance patches")
+    print("PASS: landscape GUI v3 works with performance and smart-performance patches")
 
 
 if __name__ == "__main__":
