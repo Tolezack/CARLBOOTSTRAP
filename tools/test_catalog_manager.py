@@ -38,12 +38,18 @@ def main() -> None:
     assert "setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)" in catalog
     assert "MIXED_CONTENT_NEVER_ALLOW" in catalog
     assert "MAX_MOD_BYTES" in catalog
+    assert 'getStringExtra("mode")' in catalog
+    assert "isVersionsDownloadHost(host)" in catalog
+    assert "cdn.vintagestory.at" in catalog
+    assert "account.vintagestory.at" in catalog
+    assert 'entry.getName())) return true' in catalog
 
     assert 'android:screenOrientation="landscape"' in folder_patch
     assert 'Reference" / "10.jpg' in folder_patch
     assert "CarlCatalogActivity.java" in folder_patch
     assert "carlbootstrap-background.jpg" in folder_patch
     assert "android.permission.INTERNET" in folder_patch
+    assert 'for activity_name in ("AssetsCheckActivity", "MainActivity")' in folder_patch
 
     for name in ("patch_folder_menu.py", "patch_settings.py",
                  "patch_performance.py", "patch_smart_performance.py"):
