@@ -35,7 +35,10 @@ def main():
     assert "footerPlayButton" not in ui
     assert '"JOGAR"' not in ui and "JOGAR" not in ui
     assert "profileNameView" in ui
-    assert "profileAvatar" in ui
+    assert "profileAvatarFrame" in ui
+    assert "profileAvatarView" in ui
+    assert "new CarlPlayerModelView(this, profile, null, false, true)" in ui
+    assert "profileAvatar.setText" not in ui
     assert "showPlayerProfile()" in ui
     assert "CarlPlayerProfile.load(this)" in ui
     assert "CarlPlayerModelView" in ui
