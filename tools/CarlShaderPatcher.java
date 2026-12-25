@@ -224,7 +224,9 @@ public final class CarlShaderPatcher {
     }
 
     private static String patchShadowCoords(String source) throws IOException {
-        if (source.contains("// CARLBOOTSTRAP: unconditional shadow outputs")) return source;
+        if (source.contains("// CARLBOOTSTRAP: unconditional shadow outputs")
+                || hasUnconditionalDeclaration(source, "out vec4 shadowCoordsFar;")
+                && hasUnconditionalDeclaration(source, "out vec4 shadowCoordsNear;")) return source;
 
         String pattern = "(?s)#if\\s+SHADOWQUALITY\\s*>\\s*0\\s*\\R"
                 + "\\s*uniform float shadowRangeFar;\\s*\\R"
@@ -249,7 +251,8 @@ public final class CarlShaderPatcher {
     }
 
     private static String patchFogVertex(String source) throws IOException {
-        if (source.contains("// CARLBOOTSTRAP: unconditional block brightness output")) return source;
+        if (source.contains("// CARLBOOTSTRAP: unconditional block brightness output")
+                || hasUnconditionalDeclaration(source, "out float blockBrightness;")) return source;
         String pattern = "(?s)#if\\s+SHADOWQUALITY\\s*>\\s*0\\s*\\R"
                 + "\\s*out float blockBrightness;\\s*\\R#endif";
         return replaceOne(source, pattern,
@@ -258,7 +261,10 @@ public final class CarlShaderPatcher {
     }
 
     private static String patchFogFragment(String source) throws IOException {
-        if (source.contains("// CARLBOOTSTRAP: unconditional shadow inputs")) return source;
+        if (source.contains("// CARLBOOTSTRAP: unconditional shadow inputs")
+                || hasUnconditionalDeclaration(source, "in float blockBrightness;")
+                && hasUnconditionalDeclaration(source, "in vec4 shadowCoordsFar;")
+                && hasUnconditionalDeclaration(source, "in vec4 shadowCoordsNear;")) return source;
 
         String farPattern = "(?s)#if\\s+SHADOWQUALITY\\s*>\\s*0\\s*\\R"
                 + "\\s*in float blockBrightness;\\s*\\R"
@@ -292,9 +298,12 @@ public final class CarlShaderPatcher {
 
         boolean hasFar = Pattern.compile("(?m)^\\s*out vec4 shadowCoordsFar;\\s*$").matcher(source).find();
         boolean hasNear = Pattern.compile("(?m)^\\s*out vec4 shadowCoordsNear;\\s*$").matcher(source).find();
-        if (hasFar && hasNear) return source;
+        boolean farUnconditional = hasUnconditionalDeclaration(source, "out vec4 shadowCoordsFar;");
+        boolean nearUnconditional = hasUnconditionalDeclaration(source, "out vec4 shadowCoordsNear;");
+        if (farUnconditional && nearUnconditional) return source;
         if (hasFar || hasNear) {
-            throw new IOException(path + ": declaração parcial de shadowCoords; revisão manual necessária");
+            throw new IOException(path + ": declaração de shadowCoords existe, mas não está "
+                    + "no formato seguro esperado; revisão manual necessária");
         }
         return insertBeforeMain(source,
                 "// CARLBOOTSTRAP: unconditional shadow outputs\n"
@@ -304,9 +313,20 @@ public final class CarlShaderPatcher {
     }
 
     private static String ensureBlockBrightnessOutput(String source, String path) throws IOException {
-        boolean already = Pattern.compile("(?m)^\\s*out float blockBrightness;\\s*$")
+        if (hasUnconditionalDeclaration(source, "out float blockBrightness;")) return source;
+        boolean declared = Pattern.compile("(?m)^\\s*out float blockBrightness;\\s*$")
                 .matcher(source).find();
-        if (already) return source;
+        if (declared) {
+            String conditional = "(?s)#if\\s+SHADOWQUALITY\\s*>\\s*0\\s*\\R"
+                    + "\\s*out float blockBrightness;\\s*\\R#endif";
+            if (Pattern.compile(conditional).matcher(source).find()) {
+                return replaceOne(source, conditional,
+                        "// CARLBOOTSTRAP: unconditional block brightness output\n"
+                        + "out float blockBrightness;",
+                        path + " blockBrightness declaration");
+            }
+            throw new IOException(path + ": blockBrightness existe em uma condição não reconhecida");
+        }
         return insertBeforeMain(source,
                 "// CARLBOOTSTRAP: unconditional block brightness output\n"
                 + "out float blockBrightness;\n",
@@ -354,15 +374,41 @@ public final class CarlShaderPatcher {
 
     private static String makeSsaoVaryingsUnconditional(String source, String qualifier,
                                                          String path) throws IOException {
+        if (source.contains("// CARLBOOTSTRAP: unconditional SSAO varying interface")
+                || hasUnconditionalDeclaration(source, qualifier + " vec4 fragPosition;")
+                && hasUnconditionalDeclaration(source, qualifier + " vec4 gnormal;")) return source;
         String pattern = "(?s)#if\\s+SSAOLEVEL\\s*>\\s*0\\s*\\R"
                 + "\\s*" + qualifier + " vec4 fragPosition;\\s*\\R"
                 + "\\s*" + qualifier + " vec4 gnormal;\\s*\\R";
-        String replacement = "// CARLBOOTSTRAP: unconditional SSAO varying interface\\n"
-                + qualifier + " vec4 fragPosition;\\n"
-                + qualifier + " vec4 gnormal;\\n"
-                + "#if SSAOLEVEL > 0\\n";
-        if (source.contains("// CARLBOOTSTRAP: unconditional SSAO varying interface")) return source;
+        String replacement = "// CARLBOOTSTRAP: unconditional SSAO varying interface\n"
+                + qualifier + " vec4 fragPosition;\n"
+                + qualifier + " vec4 gnormal;\n"
+                + "#if SSAOLEVEL > 0\n";
         return replaceOne(source, pattern, replacement, path + " SSAO varyings");
+    }
+
+    /**
+     * Detects a varying declaration only when it is outside every active
+     * #if/#ifdef/#ifndef block. Declarations inside a preprocessor branch do
+     * not satisfy an unconditional cross-stage interface.
+     */
+    private static boolean hasUnconditionalDeclaration(String source, String declaration) {
+        Pattern linePattern = Pattern.compile("(?m)^\\s*" + Pattern.quote(declaration) + "\\s*$");
+        Matcher matcher = linePattern.matcher(source);
+        while (matcher.find()) {
+            int depth = 0;
+            String prefix = source.substring(0, matcher.start());
+            for (String line : prefix.split("\\R", -1)) {
+                String trimmed = line.trim();
+                if (trimmed.matches("^#\\s*(if|ifdef|ifndef)\\b.*")) {
+                    depth++;
+                } else if (trimmed.matches("^#\\s*endif\\b.*")) {
+                    depth = Math.max(0, depth - 1);
+                }
+            }
+            if (depth == 0) return true;
+        }
+        return false;
     }
 
     private static boolean hasInclude(String source, String name) {
