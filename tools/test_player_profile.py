@@ -108,10 +108,11 @@ def main():
     assert 'false, true, "skinpart-"' in model
     assert "createPlayerShapeTransform(shapeSpec)" in model
     assert "Matrix.rotateM(playerYaw, 0, 90f, 0f, 1f, 0f)" in model
-    assert "copyTextureMembersWithPrefix(itemTextures, combinedTextures, prefix)" in model
-    assert "copyTextureMembersWithPrefix(attachedTextures, combinedTextures, prefix)" in model
+    assert "copyResolvedTextureMembersWithPrefix(" in model
+    assert "itemTextures, combinedTextures, prefix, shapeVariant, textureVariant, slotCode" in model
+    assert "attachedTextures, combinedTextures, prefix, shapeVariant, textureVariant, slotCode" in model
     assert "addTexturePaths(gearPaths, itemTextures, prefix, shapeVariant, textureVariant, slotCode)" in model
-    assert "copyResolvedTextureMembersWithPrefix(itemTextures, combinedTextures" in model
+    assert "String resolved = resolveWearablePath(rawPath, shapeVariant, textureVariant, slotCode)" in model
     assert "resolveWearablePath(rawPath, shapeVariant, textureVariant, slotCode)" in model
     assert "removeIgnoredElements(shape, ignoredElements)" in model
     assert "addShape(shape, identity(), gearPaths, combinedTextures," in model
