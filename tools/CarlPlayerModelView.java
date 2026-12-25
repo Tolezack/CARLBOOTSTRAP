@@ -200,15 +200,14 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             GLES20.glUniform1i(samplerLocation, 0);
 
             for (Mesh mesh : current.meshes) {
-                if (mesh.vertices.length == 0 || mesh.bitmap == null) continue;
+                if (mesh.vertexCount == 0 || mesh.bitmap == null) continue;
                 int texture = ensureTexture(mesh.textureKey, mesh.bitmap);
                 if (texture == 0) continue;
                 GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
 
-                FloatBuffer buffer = ByteBuffer.allocateDirect(mesh.vertices.length * 4)
-                        .order(ByteOrder.nativeOrder()).asFloatBuffer();
-                buffer.put(mesh.vertices).position(0);
+                FloatBuffer buffer = mesh.vertexBuffer;
+                buffer.position(0);
 
                 int stride = 8 * 4;
                 buffer.position(0);
@@ -224,7 +223,7 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 GLES20.glVertexAttribPointer(normalLocation, 3, GLES20.GL_FLOAT,
                         false, stride, buffer);
 
-                GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, mesh.vertices.length / 8);
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, mesh.vertexCount);
             }
             GLES20.glDisableVertexAttribArray(positionLocation);
             GLES20.glDisableVertexAttribArray(uvLocation);
@@ -312,11 +311,15 @@ public final class CarlPlayerModelView extends GLSurfaceView {
     private static final class Mesh {
         final String textureKey;
         final Bitmap bitmap;
-        final float[] vertices;
+        final int vertexCount;
+        final FloatBuffer vertexBuffer;
         Mesh(String textureKey, Bitmap bitmap, float[] vertices) {
             this.textureKey = textureKey;
             this.bitmap = bitmap;
-            this.vertices = vertices;
+            this.vertexCount = vertices.length / 8;
+            this.vertexBuffer = ByteBuffer.allocateDirect(vertices.length * Float.BYTES)
+                    .order(ByteOrder.nativeOrder()).asFloatBuffer();
+            this.vertexBuffer.put(vertices).position(0);
         }
     }
 
@@ -380,8 +383,12 @@ public final class CarlPlayerModelView extends GLSurfaceView {
         JSONObject readJson(String kind, String value) throws IOException {
             byte[] data = read(kind, value, ".json");
             if (data == null) return null;
-            try { return new JSONObject(new String(data, StandardCharsets.UTF_8)); }
-            catch (Exception e) { throw new IOException("JSON inválido: " + value, e); }
+            try {
+                return CarlJson5.parseObject(data);
+            } catch (Exception e) {
+                throw new IOException("JSON/JSON5 inválido em " + kind + ":" + value
+                        + " — " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()), e);
+            }
         }
 
         Bitmap readTexture(String value) throws IOException {

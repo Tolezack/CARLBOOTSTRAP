@@ -115,6 +115,10 @@ jobs:
         shell: bash
         run: python3 tools/test_catalog_manager.py
 
+      - name: "CARLBOOTSTRAP: verify JSON5 parser used by Vintage Story assets"
+        shell: bash
+        run: python3 tools/test_json5.py
+
       - name: "CARLBOOTSTRAP: verify last-player profile and skin metadata"
         shell: bash
         run: python3 tools/test_player_profile.py

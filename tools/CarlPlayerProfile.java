@@ -304,7 +304,7 @@ public final class CarlPlayerProfile {
                 output.write(buffer, 0, count);
                 if (output.size() > MAX_SETTINGS_BYTES) return null;
             }
-            return new JSONObject(new String(output.toByteArray(), StandardCharsets.UTF_8));
+            return CarlJson5.parseObject(output.toByteArray());
         } catch (Exception ignored) {
             return null;
         }
@@ -321,8 +321,7 @@ public final class CarlPlayerProfile {
                 output.write(buffer, 0, count);
                 if (output.size() > MAX_SETTINGS_BYTES) return "";
             }
-            JSONArray players = new JSONArray(
-                    new String(output.toByteArray(), StandardCharsets.UTF_8));
+            JSONArray players = CarlJson5.parseArray(output.toByteArray());
             String fallback = "";
             for (int i = 0; i < players.length(); i++) {
                 JSONObject player = players.optJSONObject(i);

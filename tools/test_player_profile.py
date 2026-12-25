@@ -42,8 +42,13 @@ def main():
     assert "PEÇAS DA APARÊNCIA DESTE MUNDO" in menu
     assert "CarlPlayerModelView.java" in folder_patch
     assert "CarlPlayerProfile.java" in folder_patch
+    assert "CarlJson5.java" in folder_patch
+    assert "CarlJson5.parseObject(data)" in model
+    assert "mesh.vertexBuffer" in model
+    assert "CarlJson5.parseObject(output.toByteArray())" in profile
+    assert "CarlJson5.parseArray(output.toByteArray())" in profile
 
-    print("PASS: per-world skinConfig lookup, world chooser and original-asset 3D Seraph preview")
+    print("PASS: per-world skinConfig lookup, JSON5 asset parsing, cached 3D buffers and original-asset Seraph preview")
 
 
 if __name__ == "__main__":
