@@ -42,8 +42,24 @@ def main():
     assert "chooseProfileWorld()" in ui
     assert "CarlPlayerProfile.selectWorld" in ui
     assert "CarlDiagnostics.collectPrevious(this)" in ui
+    assert "CarlDiagnostics.importLog(this, data.getData())" in ui
+    assert "CarlDiagnostics.exportShareFile(this)" in ui
+    assert "REQUEST_DEBUG_LOG" in ui
+    assert "EXTRA_STREAM" in ui
+    assert "COMPARTILHAR LOG COMPLETO" in ui
+    assert "ATIVAR DEBUG OPENGL NA PRÓXIMA EXECUÇÃO" in ui
+    assert "CarlDiagnostics.restoreOpenGlDebug(this)" in ui
+    assert 'getBoolean("shader_safe_mode", false)' in ui
     assert "showDebugReportDialog()" in ui
     assert "CarlDiagnostics.setEnabled(this, next)" in ui
+    assert "CarlDiagnostics.importLog(this, data.getData())" in ui
+    assert "CarlDiagnostics.exportShareFile(this)" in ui
+    assert "REQUEST_DEBUG_LOG" in ui
+    assert "EXTRA_STREAM" in ui
+    assert "COMPARTILHAR LOG COMPLETO" in ui
+    assert "ATIVAR DEBUG OPENGL NA PRÓXIMA EXECUÇÃO" in ui
+    assert "CarlDiagnostics.restoreOpenGlDebug(this)" in ui
+    assert 'getBoolean("shader_safe_mode", false)' in ui
     assert "LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES" in ui
     assert "lastSkinSelection" not in ui  # Skin parsing belongs to CarlPlayerProfile.java.
     assert "hideSystemBars()" in ui

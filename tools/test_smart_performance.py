@@ -66,6 +66,13 @@ with TemporaryDirectory() as temp:
     assert result.count('Desempenho inteligente: ATIVADO') == 1
     assert 'chooseCarlMemory(' not in result
     assert 'CarlOptimization.currentScale(this)' in main
+    # Safe default: no adaptive scale or .NET GC override unless explicitly enabled.
+    assert 'getProperty("mode", "off")' in smart
+    assert 'getProperty("scale", "1.0")' in smart
+    assert 'DEFAULT_SCALE = 1.0f' in smart
+    assert 'return SCALES.length - 1' in smart
+    assert '.getFloat("render_scale", 1.0f)' in smart
+    assert 'if (!enabled(base) || runtimeMajor < 10)' in smart
     assert 'final boolean useCustom = false;' in main
     assert 'CarlOptimization.startWatch(this);' in main
     assert 'CarlOptimization.stopWatch();' in main

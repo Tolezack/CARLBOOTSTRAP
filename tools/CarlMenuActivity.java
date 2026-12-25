@@ -46,6 +46,7 @@ public final class CarlMenuActivity extends Activity {
     private static final int REQUEST_FOLDER = 1131;
     private static final int REQUEST_FILES = 1132;
     private static final int REQUEST_RUNTIME = 2103;
+    private static final int REQUEST_DEBUG_LOG = 1133;
     private TextView runtimeSettingsInfo;
     private volatile boolean runtimePreparing;
     private volatile boolean runtimeImporting;
@@ -108,6 +109,7 @@ public final class CarlMenuActivity extends Activity {
                     Toast.LENGTH_LONG).show();
         }
         final boolean previousDebugReport = CarlDiagnostics.collectPrevious(this);
+        CarlDiagnostics.restoreOpenGlDebug(this);
 
         // Full-screen scenic background is optional until Reference/background.png is supplied.
         FrameLayout root = new FrameLayout(this);
@@ -462,7 +464,22 @@ public final class CarlMenuActivity extends Activity {
                     : "Modo debug desativado. Nenhum log novo será coletado.");
             showPage(PAGE_SETTINGS);
         });
-        addButton(debug, "ABRIR / COPIAR / COMPARTILHAR ÚLTIMO TXT", this::showDebugReportDialog);
+        addButton(debug, "ABRIR / COPIAR / COMPARTILHAR ÚLTIMO LOG", this::showDebugReportDialog);
+        addButton(debug, "IMPORTAR client-main.log / .txt", this::chooseDebugLogFile);
+        boolean glDebugArmed = CarlDiagnostics.openGlDebugArmed(this);
+        addButton(debug, glDebugArmed
+                ? "CANCELAR DEBUG OPENGL DE UMA EXECUÇÃO"
+                : "ATIVAR DEBUG OPENGL NA PRÓXIMA EXECUÇÃO", () -> {
+            boolean arm = !CarlDiagnostics.openGlDebugArmed(this);
+            CarlDiagnostics.setOpenGlDebugArmed(this, arm);
+            if (arm) CarlDiagnostics.setEnabled(this, true);
+            message(arm
+                    ? "Debug OpenGL armado para uma partida e coleta de logs ativada. Pode causar crash em drivers sem suporte; a configuração será restaurada ao voltar ao launcher."
+                    : "Debug OpenGL cancelado. A coleta de logs continua ativada até você desligá-la.");
+            showPage(PAGE_SETTINGS);
+        });
+        addText(debug, "O Debug OpenGL do próprio Vintage Story é separado do modo debug do launcher. Ele pode revelar erros GL de água/nuvens, mas alguns drivers Android podem travar ao ativá-lo. Só será ligado por uma partida e a configuração original será restaurada ao voltar ao launcher.",
+                11, TEXT_MUTED);
         addText(debug, "O relatório reúne client-main.log, log.txt e mensagens do Android relacionadas a água, GLSL, shaders, EGL e crashes. Ele fica privado no aparelho; nada é enviado sem você compartilhar.",
                 11, TEXT_MUTED);
 
@@ -483,6 +500,19 @@ public final class CarlMenuActivity extends Activity {
         LinearLayout graphics = makeCard(contentColumn, BG_CARD);
         addText(graphics, "MOTOR GRÁFICO", 10, ACCENT_GREEN);
         addText(graphics, "ATIVO: OpenGL via ANGLE. Vulkan via ANGLE e Zink/Mesa não estão integrados neste APK.", 12, TEXT_MUTED);
+        boolean shaderSafe = getSharedPreferences("carl_perf", MODE_PRIVATE)
+                .getBoolean("shader_safe_mode", false);
+        addButton(graphics, "COMPATIBILIDADE SOMBRAS / SSAO: " + (shaderSafe ? "ATIVADA" : "DESATIVADA"), () -> {
+            boolean next = !getSharedPreferences("carl_perf", MODE_PRIVATE)
+                    .getBoolean("shader_safe_mode", false);
+            getSharedPreferences("carl_perf", MODE_PRIVATE).edit()
+                    .putBoolean("shader_safe_mode", next).apply();
+            message(next
+                    ? "Perfil alternativo armado. No próximo jogo, sombra dinâmica e SSAO serão desativados; os valores originais ficam em backup."
+                    : "Perfil alternativo desligado. Os valores originais de sombras/SSAO serão restaurados na próxima inicialização.");
+            showPage(PAGE_SETTINGS);
+        });
+        addText(graphics, "Este perfil só reduz sombras e SSAO. Ele não corrige os shaders de água/nuvens. O padrão mantém as configurações originais do Vintage Story.", 11, TEXT_MUTED);
         addButton(graphics, "SOBRE OS MOTORES GRÁFICOS", this::showGraphicsInfo);
 
         LinearLayout runtime = makeCard(contentColumn, BG_CARD);
@@ -789,6 +819,7 @@ public final class CarlMenuActivity extends Activity {
         // If the game returned without killing the launcher process, collect its
         // final logs here as well. The onCreate collection handles a full process restart.
         if (CarlDiagnostics.collectPrevious(this)) showDebugReportDialog();
+        CarlDiagnostics.restoreOpenGlDebug(this);
     }
 
     @Override
@@ -973,44 +1004,91 @@ public final class CarlMenuActivity extends Activity {
                 .show();
     }
 
+    private void chooseDebugLogFile() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(intent, REQUEST_DEBUG_LOG);
+        } catch (ActivityNotFoundException e) {
+            message("Seletor de arquivos indisponível.");
+        }
+    }
+
     private void showDebugReportDialog() {
         String report = CarlDiagnostics.readLatest(this);
         if (report == null || report.trim().isEmpty()) {
-            message("Ainda não existe relatório. Ative o modo debug e abra/feche o jogo uma vez.");
+            new AlertDialog.Builder(this)
+                    .setTitle("LOG DO VINTAGE STORY")
+                    .setMessage("Nenhum relatório automático foi gerado ainda. Ative o Modo Debug ou importe client-main.log / client-crash.log pelo botão Importar.")
+                    .setPositiveButton("OK", null)
+                    .setNeutralButton("IMPORTAR LOG", (dialog, which) -> chooseDebugLogFile())
+                    .show();
             return;
         }
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(10), dp(6), dp(10), dp(6));
+
+        String preview = report.length() > 26000
+                ? report.substring(0, 26000) + "\n\n[PRÉVIA TRUNCADA. COPIAR/COMPARTILHAR envia o TXT completo.]"
+                : report;
         TextView body = new TextView(this);
-        body.setText(report);
+        body.setText(preview);
         body.setTextColor(0xffe3e8dc);
         body.setTextSize(10);
         body.setTypeface(android.graphics.Typeface.MONOSPACE);
-        body.setPadding(dp(12), dp(10), dp(12), dp(10));
+        body.setPadding(dp(10), dp(8), dp(10), dp(8));
+
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
         scroll.setBackgroundColor(0xff111811);
         scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
+        content.addView(scroll, new LinearLayout.LayoutParams(-1, dp(160)));
+
+        TextView hint = addText(content,
+                "O texto completo fica disponível nos botões abaixo. A prévia acima pode ser reduzida para não travar a janela.",
+                10, TEXT_MUTED);
+        hint.setPadding(dp(2), dp(5), dp(2), dp(4));
+
+        Button copy = addButton(content, "COPIAR LOG COMPLETO", () -> {
+            android.content.ClipboardManager clipboard =
+                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (clipboard == null) {
+                message("Área de transferência indisponível.");
+                return;
+            }
+            clipboard.setPrimaryClip(ClipData.newPlainText("Vintage Story debug log", report));
+            message("Log completo copiado.");
+        });
+        Button share = addButton(content, "COMPARTILHAR LOG COMPLETO", () -> {
+            try {
+                File export = CarlDiagnostics.exportShareFile(this);
+                String authority = getString(R.string.storageProviderAuthorities);
+                Uri uri = DocumentsContract.buildDocumentUri(authority, export.getAbsolutePath());
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_SUBJECT, "Vintage Story - diagnóstico OpenGL");
+                send.putExtra(Intent.EXTRA_TEXT, "Log completo do Vintage Story em anexo.");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.setClipData(ClipData.newUri(getContentResolver(), "vintage-story-debug-log.txt", uri));
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(send, "Compartilhar arquivo TXT completo"));
+            } catch (ActivityNotFoundException e) {
+                message("Nenhum aplicativo disponível para compartilhar arquivos.");
+            } catch (IOException | SecurityException e) {
+                message("Não foi possível preparar o TXT para compartilhar: " + e.getMessage());
+            }
+        });
+        copy.setAllCaps(false);
+        share.setAllCaps(false);
+
         new AlertDialog.Builder(this)
-                .setTitle("RELATÓRIO DE DIAGNÓSTICO • TXT")
-                .setView(scroll)
-                .setPositiveButton("COPIAR", (dialog, which) -> {
-                    android.content.ClipboardManager clipboard =
-                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    if (clipboard != null) {
-                        clipboard.setPrimaryClip(ClipData.newPlainText("CARLBOOTSTRAP debug", report));
-                        message("Relatório copiado.");
-                    }
-                })
-                .setNeutralButton("COMPARTILHAR", (dialog, which) -> {
-                    Intent send = new Intent(Intent.ACTION_SEND);
-                    send.setType("text/plain");
-                    send.putExtra(Intent.EXTRA_SUBJECT, "CARLBOOTSTRAP - diagnóstico Vintage Story");
-                    send.putExtra(Intent.EXTRA_TEXT, report);
-                    try {
-                        startActivity(Intent.createChooser(send, "Compartilhar relatório TXT"));
-                    } catch (ActivityNotFoundException e) {
-                        message("Nenhum app disponível para compartilhar o relatório.");
-                    }
-                })
-                .setNegativeButton("FECHAR", null)
+                .setTitle("LOG / DIAGNÓSTICO • TXT")
+                .setView(content)
+                .setPositiveButton("FECHAR", null)
                 .show();
     }
 
@@ -1111,6 +1189,18 @@ public final class CarlMenuActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_DEBUG_LOG) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                try {
+                    CarlDiagnostics.importLog(this, data.getData());
+                    message("Log importado. Agora pode copiar ou compartilhar o conteúdo completo.");
+                    showDebugReportDialog();
+                } catch (IOException e) {
+                    message("Não foi possível importar o log: " + e.getMessage());
+                }
+            }
+            return;
+        }
         if (requestCode == REQUEST_RUNTIME) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null
                     && !runtimePreparing && !runtimeImporting) importLocalRuntime(data.getData());

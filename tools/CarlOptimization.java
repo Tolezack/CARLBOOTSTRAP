@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.Properties;
 
 /**
- * CARLBOOTSTRAP SMART PERF v1: one automatic mode, on by default.
+ * CARLBOOTSTRAP SMART PERF v1: opt-in only; safe game defaults are preserved.
  *
  * Uses frame presentations (not screen refresh), free RAM and Android thermal status.
  * Only chooses the buffer size for the NEXT game launch. Resizing a running EGL
@@ -29,7 +29,7 @@ public final class CarlOptimization {
     private static final String CONTROL = ".carl-smart-control";
     private static final String STATE = ".carl-smart-state";
     private static final float[] SCALES = { .60f, .70f, .75f, .80f, .85f, .90f, 1.0f };
-    private static final float DEFAULT_SCALE = .85f;
+    private static final float DEFAULT_SCALE = 1.0f;
     private static volatile Thread watcher;
     private CarlOptimization() {}
 
@@ -56,7 +56,7 @@ public final class CarlOptimization {
     }
 
     public static boolean enabled(File base) {
-        return !"off".equals(load(base, CONTROL).getProperty("mode", "on"));
+        return "on".equals(load(base, CONTROL).getProperty("mode", "off"));
     }
 
     public static void setEnabled(File base, boolean enabled) throws IOException {
@@ -69,21 +69,25 @@ public final class CarlOptimization {
     private static int scaleIndex(File base) {
         Properties p = load(base, STATE);
         try {
-            float value = Float.parseFloat(p.getProperty("scale", "0.85"));
+            float value = Float.parseFloat(p.getProperty("scale", "1.0"));
             for (int i = 0; i < SCALES.length; ++i)
                 if (Math.abs(SCALES[i] - value) < .015f) return i;
         } catch (NumberFormatException ignored) { }
-        return 4; // safe initial quality/performance compromise
+        return SCALES.length - 1; // original/native 100% resolution
     }
 
     /** Called by MainActivity when it configures SurfaceView, before GLFW starts. */
     public static float currentScale(Context context) {
-        if (!enabled(context.getFilesDir())) return 1.0f;
-        return SCALES[scaleIndex(context.getFilesDir())];
+        File base = context.getFilesDir();
+        if (enabled(base)) return SCALES[scaleIndex(base)];
+        // When adaptive mode is off, honor only the user's explicit manual preset.
+        float manual = context.getSharedPreferences("carl_perf", Context.MODE_PRIVATE)
+                .getFloat("render_scale", 1.0f);
+        return Math.max(0.5f, Math.min(1.0f, manual));
     }
 
     public static String status(File base) {
-        if (!enabled(base)) return "Desativado — resolução original e GC sem ajustes";
+        if (!enabled(base)) return "Desativado — resolução manual; GC original do .NET";
         int pct = Math.round(SCALES[scaleIndex(base)] * 100);
         String gc = load(base, STATE).getProperty("gc", "4");
         return "Ativado — próximo jogo: " + pct + "% da resolução; economia GC "

@@ -13,15 +13,15 @@ def patch(root):
         if d.count(old)!=1: raise RuntimeError(f'{path}: required anchor not found uniquely: {old[:100]}')
         path.write_text(d.replace(old,new,1),'utf8')
     once(main,'            CarlTurbo.onGameThread();',
-        '            CarlShaderSafe.prepare(this);\n            CarlTurbo.onGameThread();')
+        '            CarlShaderSafe.prepare(this);\n            CarlDiagnostics.prepareOpenGlDebugForRun(this);\n            CarlTurbo.onGameThread();')
     once(main,
          '        if (carlOverlayToggle != null) carlOverlayToggle.setVisibility(View.VISIBLE);',
          '        if (carlOverlayToggle != null) carlRefreshOverlayToggle();')
     once(settings,'        text(col, "TURBO AGRESSIVO", 18, 0xff63dfbf);',
          '''        text(col, "SHADERS: COMPATIBILIDADE ANDROID", 18, 0xff63dfbf);
-        button(col, pref().getBoolean("shader_safe_mode", true)
+        button(col, pref().getBoolean("shader_safe_mode", false)
                 ? "Shader seguro: ATIVADO" : "Shader seguro: DESATIVADO", () -> {
-            boolean next = !pref().getBoolean("shader_safe_mode", true);
+            boolean next = !pref().getBoolean("shader_safe_mode", false);
             pref().edit().putBoolean("shader_safe_mode", next).apply();
             toast(next ? "Perfil seguro ligado; reinicie o jogo" : "Restaurar sombras/SSAO na próxima inicialização");
             recreate();

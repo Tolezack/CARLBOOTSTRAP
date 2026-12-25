@@ -1,14 +1,18 @@
 package git.artdeell.dnbootstrap;
 
 import android.content.Context;
+import android.net.Uri;
 import android.os.Build;
 import android.util.Log;
+
+import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -29,10 +33,13 @@ import java.util.regex.Pattern;
 public final class CarlDiagnostics {
     private static final String PREFS = "carl_debug";
     private static final String ENABLED = "enabled";
+    private static final String GL_DEBUG_ONCE = "gl_debug_once";
+    private static final String GL_DEBUG_ACTIVE = "gl_debug_active";
     private static final int MAX_FILE_BYTES = 480 * 1024;
-    private static final int MAX_LOGCAT_LINES = 1600;
+    private static final int MAX_LOGCAT_LINES = 4000;
+    private static final int MAX_IMPORT_BYTES = 4 * 1024 * 1024;
     private static final Pattern LOGCAT_FILTER = Pattern.compile(
-            "(carlbootstrap|vintagestory|shader|water|glsl|opengl|egl|angle|hostfxr|dotnet|mono|fatal|exception|crash)",
+            "(carlbootstrap|vintagestory|shader|water|cloud|glsl|opengl|egl|libegl|angle|gles|glcompileshader|gllinkprogram|mali|adreno|powervr|chromium|hostfxr|dotnet|mono|fatal|exception|crash)",
             Pattern.CASE_INSENSITIVE);
 
     private CarlDiagnostics() {}
@@ -53,15 +60,194 @@ public final class CarlDiagnostics {
 
     public static String readLatest(Context context) {
         File file = latestFile(context);
-        if (!file.isFile() || file.length() <= 0 || file.length() > 4L * 1024 * 1024) return "";
+        String saved = readTextFile(file, 5L * 1024 * 1024);
+        if (!saved.isEmpty()) return saved;
+
+        // The launcher can also preview/share the real Vintage Story log directly,
+        // even when debug collection was never enabled or no report was generated.
+        File dataRoot = new File(CarlInstances.dataHome(context), ".config/VintagestoryData");
+        File logs = new File(dataRoot, "Logs");
+        File[] candidates = {
+                new File(logs, "client-main.log"),
+                new File(logs, "client-main.txt"),
+                new File(logs, "client-crash.log"),
+                new File(logs, "client-debug.txt")
+        };
+        StringBuilder fallback = new StringBuilder();
+        fallback.append("CARLBOOTSTRAP • LOG ORIGINAL DO VINTAGE STORY\n")
+                .append("Relatório automático ainda não existe; exibindo arquivos encontrados.\n");
+        int found = 0;
+        for (File candidate : candidates) {
+            if (!candidate.isFile() || candidate.length() <= 0) continue;
+            try {
+                appendFileTail(fallback, candidate);
+                found++;
+            } catch (Exception e) {
+                fallback.append("\nFalha lendo ").append(candidate.getName())
+                        .append(": ").append(e.getMessage()).append('\n');
+            }
+        }
+        return found == 0 ? "" : fallback.toString();
+    }
+
+    private static String readTextFile(File file, long maxBytes) {
+        if (file == null || !file.isFile() || file.length() <= 0 || file.length() > maxBytes) return "";
         try (FileInputStream input = new FileInputStream(file);
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[8192];
             int count;
-            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            while ((count = input.read(buffer)) != -1) {
+                output.write(buffer, 0, count);
+                if (output.size() > maxBytes) return "";
+            }
             return new String(output.toByteArray(), StandardCharsets.UTF_8);
         } catch (Exception e) {
             return "Não foi possível ler o relatório: " + e.getMessage();
+        }
+    }
+
+    /** Imports a manually selected client-main.log / client-crash.log / TXT. */
+    public static String importLog(Context context, Uri uri) throws IOException {
+        if (uri == null) throw new IOException("Arquivo de log não selecionado.");
+        try (InputStream input = context.getContentResolver().openInputStream(uri);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (input == null) throw new IOException("Não foi possível abrir o arquivo selecionado.");
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                output.write(buffer, 0, count);
+                if (output.size() > MAX_IMPORT_BYTES) {
+                    throw new IOException("O log excede 4 MiB. Selecione o client-main.log mais recente.");
+                }
+            }
+            String log = new String(output.toByteArray(), StandardCharsets.UTF_8);
+            if (log.trim().isEmpty()) throw new IOException("O arquivo está vazio.");
+            String report = "CARLBOOTSTRAP • LOG IMPORTADO MANUALMENTE\n"
+                    + "Importado: " + new java.util.Date() + "\n"
+                    + "Origem: " + uri + "\n\n" + log;
+            File folder = latestFile(context).getParentFile();
+            if (!folder.isDirectory() && !folder.mkdirs()) {
+                throw new IOException("Não foi possível criar a pasta de diagnóstico.");
+            }
+            try (FileOutputStream file = new FileOutputStream(latestFile(context), false)) {
+                file.write(report.getBytes(StandardCharsets.UTF_8));
+                file.flush();
+            }
+            return report;
+        }
+    }
+
+    public static boolean openGlDebugArmed(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(GL_DEBUG_ONCE, false);
+    }
+
+    public static void armOpenGlDebugForNextRun(Context context) {
+        setOpenGlDebugArmed(context, true);
+    }
+
+    public static void setOpenGlDebugArmed(Context context, boolean armed) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(GL_DEBUG_ONCE, armed).apply();
+    }
+
+    /** Materializes the complete report inside the DocumentsProvider's private root for sharing. */
+    public static File exportShareFile(Context context) throws IOException {
+        String report = readLatest(context);
+        if (report == null || report.trim().isEmpty()) throw new IOException("Nenhum log disponível.");
+        File target = new File(new File(context.getFilesDir(), "diagnostics"),
+                "vintage-story-debug-log.txt");
+        File folder = target.getParentFile();
+        if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Pasta de diagnóstico indisponível.");
+        try (FileOutputStream output = new FileOutputStream(target, false)) {
+            output.write(report.getBytes(StandardCharsets.UTF_8));
+            output.flush();
+            output.getFD().sync();
+        }
+        return target;
+    }
+
+    /**
+     * Turn on Vintage Story's glDebugMode for one game session only.
+     * The original top-level JSON property is backed up and restored by the
+     * launcher after the game exits or on the next launcher process start.
+     */
+    public static void prepareOpenGlDebugForRun(Context context) {
+        android.content.SharedPreferences prefs =
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (!prefs.getBoolean(GL_DEBUG_ONCE, false)) return;
+        File dataRoot = new File(CarlInstances.dataHome(context), ".config/VintagestoryData");
+        File settings = new File(dataRoot, "clientsettings.json");
+        File backup = new File(new File(context.getFilesDir(), "diagnostics"),
+                "gl-debug-original.json");
+        if (!settings.isFile()) {
+            Log.w("CARLBOOTSTRAP_DEBUG", "OpenGL debug one-shot pending: clientsettings.json not found");
+            return;
+        }
+        try {
+            JSONObject doc = new JSONObject(readTextFile(settings, 2L * 1024 * 1024));
+            JSONObject original = new JSONObject();
+            original.put("wasPresent", doc.has("glDebugMode"));
+            if (doc.has("glDebugMode")) original.put("value", doc.opt("glDebugMode"));
+            File folder = backup.getParentFile();
+            if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("diagnostics folder unavailable");
+            writeAtomic(backup, original.toString(2));
+            // Mark active before touching clientsettings: if the process crashes
+            // during the write, the launcher still knows it must restore the backup.
+            prefs.edit().putBoolean(GL_DEBUG_ACTIVE, true).apply();
+            doc.put("glDebugMode", true);
+            writeAtomic(settings, doc.toString(2));
+            prefs.edit().putBoolean(GL_DEBUG_ONCE, false)
+                    .putBoolean(GL_DEBUG_ACTIVE, true).apply();
+            Log.w("CARLBOOTSTRAP_DEBUG", "OpenGL debug mode armed for one game run; it may crash on unsupported GLES drivers");
+        } catch (Exception e) {
+            Log.e("CARLBOOTSTRAP_DEBUG", "Could not enable one-run OpenGL debug mode", e);
+        }
+    }
+
+    /** Restore the user's exact glDebugMode value after collecting the previous session. */
+    public static void restoreOpenGlDebug(Context context) {
+        android.content.SharedPreferences prefs =
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (!prefs.getBoolean(GL_DEBUG_ACTIVE, false)) return;
+        File dataRoot = new File(CarlInstances.dataHome(context), ".config/VintagestoryData");
+        File settings = new File(dataRoot, "clientsettings.json");
+        File backup = new File(new File(context.getFilesDir(), "diagnostics"),
+                "gl-debug-original.json");
+        try {
+            if (!settings.isFile() || !backup.isFile()) {
+                Log.w("CARLBOOTSTRAP_DEBUG", "OpenGL debug restore deferred; settings or backup is missing, preserving recovery state");
+                return;
+            }
+            JSONObject original = new JSONObject(readTextFile(backup, 64 * 1024));
+            JSONObject doc = new JSONObject(readTextFile(settings, 2L * 1024 * 1024));
+            if (original.optBoolean("wasPresent", false)) {
+                doc.put("glDebugMode", original.opt("value"));
+            } else {
+                doc.remove("glDebugMode");
+            }
+            writeAtomic(settings, doc.toString(2));
+            java.nio.file.Files.deleteIfExists(backup.toPath());
+            prefs.edit().putBoolean(GL_DEBUG_ACTIVE, false).apply();
+            Log.i("CARLBOOTSTRAP_DEBUG", "Restored original glDebugMode after one diagnostic run");
+        } catch (Exception e) {
+            Log.e("CARLBOOTSTRAP_DEBUG", "Could not restore glDebugMode; backup kept", e);
+        }
+    }
+
+    private static void writeAtomic(File target, String value) throws IOException {
+        File folder = target.getParentFile();
+        if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Cannot create " + folder);
+        File temp = new File(folder, target.getName() + ".carl-tmp");
+        try (FileOutputStream output = new FileOutputStream(temp, false)) {
+            output.write(value.getBytes(StandardCharsets.UTF_8));
+            output.getFD().sync();
+        }
+        try {
+            java.nio.file.Files.move(temp.toPath(), target.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            java.nio.file.Files.deleteIfExists(temp.toPath());
         }
     }
 
@@ -76,9 +262,11 @@ public final class CarlDiagnostics {
         File logs = new File(dataRoot, "Logs");
         List<File> sources = new ArrayList<>();
         if (nativeLog.isFile() && nativeLog.length() > 0) sources.add(nativeLog);
+        addIfPresent(sources, new File(context.getFilesDir(), "carl_host_trace.txt"));
         addIfPresent(sources, new File(logs, "client-main.log"));
         addIfPresent(sources, new File(logs, "client-main.txt"));
         addIfPresent(sources, new File(logs, "client-crash.log"));
+        addIfPresent(sources, new File(logs, "client-debug.txt"));
         addIfPresent(sources, new File(logs, "server-main.log"));
         if (sources.isEmpty()) return false;
 
@@ -198,17 +386,22 @@ public final class CarlDiagnostics {
         for (String line : lines) {
             String probe = line.toLowerCase(Locale.ROOT);
             if (probe.contains("shader") || probe.contains("glsl")
-                    || probe.contains("water") || probe.contains("compile")
-                    || probe.contains("link error") || probe.contains("program")) {
+                    || probe.contains("water") || probe.contains("cloud")
+                    || probe.contains("fluffycloud")
+                    || probe.contains("compile") || probe.contains("link error")
+                    || probe.contains("program") || probe.contains("opengl")
+                    || probe.contains("gl_invalid") || probe.contains("egl_bad")
+                    || probe.contains("angle") || probe.contains("mali")
+                    || probe.contains("adreno") || probe.contains("powervr")) {
                 matches.add(line);
-                if (matches.size() >= 180) break;
+                if (matches.size() >= 240) break;
             }
         }
         if (!matches.isEmpty()) {
-            report.append("\n[ÍNDICE DE LINHAS RELACIONADAS A SHADER / ÁGUA]\n");
+            report.append("\n[ÍNDICE DE LINHAS RELACIONADAS A SHADERS / ÁGUA / NUVENS / OPENGL]\n");
             for (String line : matches) report.append(line).append('\n');
         } else if (lower.contains("vintagestory")) {
-            report.append("\n[ÍNDICE DE SHADERS] Nenhuma linha com shader/GLSL/água encontrada.\n");
+            report.append("\n[ÍNDICE OPENGL] Nenhuma linha com shader/GLSL/água/nuvens encontrada.\n");
         }
     }
 

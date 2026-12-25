@@ -18,7 +18,7 @@ public final class CarlShaderSafe {
 
     public static void prepare(Context ctx) {
         boolean enabled=ctx.getSharedPreferences("carl_perf",Context.MODE_PRIVATE)
-                .getBoolean("shader_safe_mode",true);
+                .getBoolean("shader_safe_mode",false);
         File data = new File(CarlInstances.dataHome(ctx), ".config/VintagestoryData");
         File setting = new File(data,"clientsettings.json");
         File backup = new File(data,"carlboost-shader-original-values.json");

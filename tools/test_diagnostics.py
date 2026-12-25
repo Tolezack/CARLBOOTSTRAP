@@ -12,14 +12,19 @@ def read(name):
 def main():
     diagnostics = read("CarlDiagnostics.java")
     menu = read("CarlMenuActivity.java")
+    safe_shader = read("CarlShaderSafe.java")
     folder = read("patch_folder_menu.py")
 
     for token in (
         '"carl_debug"', '"enabled"', "collectPrevious", "latest-debug-report.txt",
         "client-main.log", "client-main.txt", "client-crash.log", "log.txt",
         "logcat", "shader", "glsl", "water", "compile", "link error",
+        "carl_host_trace.txt",
         "FileOutputStream", ".last-collected", "latestFile",
         "context.getApplicationInfo().dataDir",
+        "importLog", "exportShareFile", "prepareOpenGlDebugForRun",
+        "restoreOpenGlDebug", "setOpenGlDebugArmed", "client-debug.txt",
+        "glDebugMode", "JSONObject", "5L * 1024 * 1024", "adreno", "mali", "gllinkprogram", "cloud",
     ):
         assert token in diagnostics, f"Missing diagnostic feature: {token}"
 
@@ -30,7 +35,19 @@ def main():
     assert "ClipboardManager" in menu
     assert "Intent.ACTION_SEND" in menu
     assert "EXTRA_TEXT" in menu
+    assert "EXTRA_STREAM" in menu
+    assert "DocumentsContract.buildDocumentUri" in menu
+    assert "ClipData.newUri" in menu
+    assert "COPIAR LOG COMPLETO" in menu
+    assert "COMPARTILHAR LOG COMPLETO" in menu
+    assert "IMPORTAR client-main.log / .txt" in menu
+    assert "ATIVAR DEBUG OPENGL NA PRÓXIMA EXECUÇÃO" in menu
+    assert "CarlDiagnostics.restoreOpenGlDebug(this)" in menu
+    assert "CarlDiagnostics.prepareOpenGlDebugForRun(this)" in read("patch_shader_guard.py")
     assert "CarlDiagnostics.java" in folder
+    assert 'getBoolean("shader_safe_mode",false)' in safe_shader
+    assert "shadowMapQuality" in safe_shader and "ssaoQuality" in safe_shader
+    assert "clouds untouched" in safe_shader
 
     # Reports stay local and are shared only after the user presses Share.
     assert "https://" not in diagnostics
