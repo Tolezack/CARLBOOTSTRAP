@@ -2,23 +2,44 @@ name: Build CARLBOOTSTRAP ARM64 (dnbootstrap pilot)
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
 
 jobs:
   pilot-android:
-    runs-on: ubuntu-24.04
+    # PRs from forks stay on GitHub-hosted runners. Only branches from this
+    # repository are allowed to execute on the developer's CachyOS machine.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || fromJSON('["self-hosted", "linux", "x64", "cachyos", "carlbootstrap"]') }}
     timeout-minutes: 65
     steps:
+      - name: Identify CachyOS self-hosted runner
+        if: ${{ runner.environment == 'self-hosted' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "RUNNER_NAME=$RUNNER_NAME"
+          echo "RUNNER_OS=$RUNNER_OS"
+          echo "RUNNER_ARCH=$RUNNER_ARCH"
+          echo "RUNNER_TEMP=$RUNNER_TEMP"
+          uname -a
+          cat /etc/os-release
+          nproc
+          free -h
+          df -h "$RUNNER_TEMP"
+
       - name: Checkout patch-only CARLBOOTSTRAP builder
         uses: actions/checkout@v4
 
-      - name: Java 17
-        uses: actions/setup-java@v4
+      - name: Java 17 (Microsoft Build of OpenJDK)
+        uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: microsoft
           java-version: '17'
+          verify-signature: true
 
       - name: Android SDK
         uses: android-actions/setup-android@v4
@@ -50,7 +71,7 @@ jobs:
         shell: bash
         run: python3 tools/patch_performance.py upstream
 
-      - name: "CARLBOOTSTRAP: Game settings and optional .NET 10 runtime"
+      - name: "CARLBOOTSTRAP v2.0: version-aware settings and automatic .NET runtime"
         shell: bash
         run: python3 tools/patch_settings.py upstream
 
@@ -66,6 +87,10 @@ jobs:
         shell: bash
         run: python3 tools/patch_resolution_custom.py upstream
 
+      - name: "CARLBOOTSTRAP: test graphics installer against current settings template"
+        shell: bash
+        run: python3 tools/test_graphics_installer_patch.py
+
       - name: "CARLBOOTSTRAP: verified graphics backend update installer"
         shell: bash
         run: python3 tools/patch_graphics_installer.py upstream
@@ -74,11 +99,35 @@ jobs:
         shell: bash
         run: python3 tools/patch_telemetry.py upstream
 
-      - name: "CARLBOOTSTRAP: fix instance import, unpack errors and .NET10 launch"
+      - name: "CARLBOOTSTRAP: fix instance import, unpack errors and automatic .NET download"
         shell: bash
         run: python3 tools/patch_instance_install_fix.py upstream
 
-      - name: "CARLBOOTSTRAP: fix .NET 10 native hosting crash path"
+      - name: "CARLBOOTSTRAP: automatic .NET runtime regression tests"
+        shell: bash
+        run: python3 tools/test_runtime_manager.py
+
+      - name: "CARLBOOTSTRAP: verify mobile launcher GUI and preserved actions"
+        shell: bash
+        run: python3 tools/test_launcher_gui.py
+
+      - name: "CARLBOOTSTRAP: verify version catalog and mod manager"
+        shell: bash
+        run: python3 tools/test_catalog_manager.py
+
+      - name: "CARLBOOTSTRAP: verify JSON5 parser used by Vintage Story assets"
+        shell: bash
+        run: python3 tools/test_json5.py
+
+      - name: "CARLBOOTSTRAP: verify last-player profile and skin metadata"
+        shell: bash
+        run: python3 tools/test_player_profile.py
+
+      - name: "CARLBOOTSTRAP: verify shader/crash debug report collection"
+        shell: bash
+        run: python3 tools/test_diagnostics.py
+
+      - name: "CARLBOOTSTRAP: modern .NET native hosting and legacy runtime compatibility"
         shell: bash
         run: python3 tools/patch_dotnet10_crash.py upstream
 
@@ -104,6 +153,10 @@ jobs:
           python3 tools/patch_smart_performance.py upstream
           python3 tools/test_smart_performance.py
 
+      - name: "CARLBOOTSTRAP: verify responsive menu/performance patch integration"
+        shell: bash
+        run: python3 tools/test_gui_patch_compat.py
+
       - name: "CARLBOOTSTRAP: keyboard/mouse + hide virtual controls + thermal guarded turbo"
         shell: bash
         run: |
@@ -113,6 +166,12 @@ jobs:
       - name: "CARLBOOTSTRAP: movable/resizable optional on-screen toggle"
         shell: bash
         run: python3 tools/patch_overlay_options.py upstream
+
+      - name: "CARLBOOTSTRAP: restore physical gamepad mapping and settings"
+        shell: bash
+        run: |
+          python3 tools/patch_physical_gamepad.py upstream
+          python3 tools/test_physical_gamepad.py
 
       - name: "CARLBOOTSTRAP: safe shader compatibility before .NET game startup"
         shell: bash
@@ -145,13 +204,29 @@ jobs:
         run: |
           python3 tools/verify_apk.py upstream/app/build/outputs/apk/debug/app-debug.apk
           mkdir -p result
-          cp upstream/app/build/outputs/apk/debug/app-debug.apk result/CARLBOOTSTRAP-ARM64-piloto.apk
+          cp upstream/app/build/outputs/apk/debug/app-debug.apk result/CARLBOOTSTRAP-ARM64-v2.0.0.apk
           cp mods/CarlBoost.zip result/CarlBoost.zip
           cp UPSTREAM_COMMIT.txt result/
           cp DISCLAIMER.txt result/
 
-      - name: Make compiled APK available to download
+      - name: Preserve verified output on CachyOS runner
+        if: ${{ runner.environment == 'self-hosted' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$HOME/CARLBOOTSTRAP-builds"
+          dest="$root/run-${GITHUB_RUN_NUMBER}"
+          mkdir -p "$dest"
+          cp -a result/. "$dest/"
+          # Keep only the newest verified build to avoid filling the PC disk.
+          find "$root" -mindepth 1 -maxdepth 1 -type d -name 'run-*' ! -path "$dest" -exec rm -rf -- {} +
+          ln -sfn "run-${GITHUB_RUN_NUMBER}" "$root/latest"
+          echo "APK preserved at: $root/latest/CARLBOOTSTRAP-ARM64-v2.0.0.apk"
+          echo "Full output directory: $dest"
+
+      - name: Try GitHub artifact upload (local CachyOS copy is preserved)
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: CARLBOOTSTRAP-ARM64-APK
           path: result/

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package an Android/Bionic ARM64 SkiaSharp 119 native asset for Vintage Story 1.22.x.
+"""Package an Android/Bionic ARM64 SkiaSharp 119 native asset for Vintage Story builds that use SkiaSharp 119.
 
 Vintage Story 1.22.7's managed SkiaSharp wants native 119.x, while the
 unmodified dnbootstrap APK supplies native 116.x. Download only the exact
@@ -110,15 +110,15 @@ def patch(upstream: pathlib.Path, nupkg: pathlib.Path | None):
     libpath.write_bytes(library)
     print(f'Installed libSkiaSharp 119 to {libpath}')
 
-    # Load the packaged library explicitly for .NET 10, before CoreCLR enters
+    # Load the packaged library explicitly for .NET 10+, before CoreCLR enters
     # managed game code. If the .so cannot be loaded, show a clear diagnostic.
     replacement = '''        // Vintage Story 1.22.7 uses managed SkiaSharp 119.x.
         // Preload its matching Android ARM64 library before managed startup.
-        if (selectedRuntime.getName().contains("runtime10")) {
+        if (CarlRuntimeSupport.requiredMajor(trueVsDir) >= 10) {
             try {
                 System.loadLibrary("SkiaSharp");
                 android.util.Log.i("CARLBOOTSTRAP",
-                        "SkiaSharp 119 Android ARM64 loaded before .NET 10 startup");
+                        "SkiaSharp 119 Android ARM64 loaded before modern .NET startup");
             } catch (UnsatisfiedLinkError err) {
                 throw new IOException("SkiaSharp 119 Android ARM64 could not load: "
                         + err.getMessage(), err);
@@ -127,7 +127,7 @@ def patch(upstream: pathlib.Path, nupkg: pathlib.Path | None):
 ''' + anchor
     starter.write_text(content.replace(anchor, replacement, 1), encoding='utf8')
     print('Patched DotnetStarter to explicitly preload the SkiaSharp 119 APK library.')
-    print('NOTE: Native 119 may not be compatible with managed SkiaSharp 116 in Vintage Story 1.21.x.')
+    print('NOTE: Native 119 is only preloaded for game builds requiring .NET 10+; .NET 8/9 keep the bundled native library.')
 
 
 if __name__ == '__main__':

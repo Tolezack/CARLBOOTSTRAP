@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Regression checks for automatic, version-aware .NET runtime installation."""
+from pathlib import Path
+import ast
+
+ROOT = Path(__file__).resolve().parent
+
+def read(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+def main():
+    support = read("CarlRuntimeSupport.java")
+    installer = read("CarlRuntimeInstaller.java")
+    settings = read("patch_settings.py")
+    instance_patch = read("patch_instance_install_fix.py")
+    native_patch = read("patch_dotnet10_crash.py")
+    settings_ui = read("CarlSettingsActivity.java")
+    skia_patch = read("patch_skiasharp119.py")
+
+    assert 'Vintagestory.runtimeconfig.json' in support
+    assert 'Microsoft.NETCore.App' in support
+    assert 'options.optString("rollForward", "Minor")' in support
+    assert 'framework.optString("rollForward"' in support
+    assert 'major == 8 ? "dotnet-runtime" : "dotnet-runtime" + major' in support
+    assert 'libhostfxr.so' in support and 'libhostpolicy.so' in support
+    assert 'libcoreclr.so' in support and 'isArm64' in support
+
+    assert 'linux-bionic-arm64' in installer
+    assert 'release-metadata/' in installer
+    assert 'SHA-512' in installer
+    assert 'downloadAndVerify(asset, archive)' in installer
+    assert installer.index('downloadAndVerify(asset, archive)') < installer.index('extractRuntime(archive, staging)')
+    assert '".carl-dotnet-" + requirement.channel()' in installer
+    assert 'backup.renameTo(target)' in installer
+    assert 'MAX_EXTRACTED_BYTES' in installer and 'MAX_ENTRIES' in installer
+    assert 'entry.isSymbolicLink' not in installer
+    assert 'getContentLengthLong' not in installer
+
+    assert 'CarlRuntimeInstaller.java' in settings
+    assert 'versionName "2.0.0"' in settings
+    compatibility = read("../NOTAS_DE_COMPATIBILIDADE.txt")
+    readme = read("../README.md")
+    assert "Não há pacote Bionic" in readme or "não há pacote Bionic" in readme
+    assert "consulta a Microsoft para o pacote Bionic" not in compatibility
+    assert 'CarlRuntimeInstaller.ensureRuntime' in settings
+    assert 'CarlRuntimeInstaller.ensureRuntime' in instance_patch
+    assert 'importLocalRuntime' in installer
+    assert 'importLocalRuntime' in settings_ui
+    assert 'java.io.File;' in instance_patch
+    assert 'carl_runtime_major(dotnetRoot) < 10' in native_patch
+    assert native_patch.count('static int carl_runtime_major(') == 1
+    assert 'CarlRuntimeSupport.requiredMajor(trueVsDir) >= 10' in skia_patch
+    assert 'Importar runtime .NET 10' not in settings_ui
+    assert 'releases.json' in installer and 'linux-bionic-arm64' in installer
+    assert 'version.contains("-") || version.contains("+")' in installer
+
+    for name in (
+        "patch_settings.py",
+        "patch_instance_install_fix.py",
+        "patch_dotnet10_crash.py",
+        "patch_skiasharp119.py",
+        "patch_android_gc_world.py",
+    ):
+        ast.parse(read(name), filename=name)
+
+    print("PASS: runtime detection, Bionic source, hash verification, safe staging, "
+          "native dispatch and patch scripts")
+
+if __name__ == "__main__":
+    main()

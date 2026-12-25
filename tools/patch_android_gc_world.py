@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Patch CARLBOOTSTRAP upstream to disable only unsupported .NET 10 LOH GC setter."""
+"""Patch CARLBOOTSTRAP upstream to disable unsupported LOH GC setter on .NET 10+ game builds."""
 from pathlib import Path
 import argparse
 import shutil
@@ -16,7 +16,7 @@ def patch(root: Path):
     if 'CarlWorldCompat.patchGameAssemblies(' in text:
         raise RuntimeError('CarlWorldCompat already patched into DotnetStarter; refusing duplicate injection')
     # Insert before native run, after the previous SkiaSharp patch. This is
-    # restricted to .NET 10 installations: .NET 8 behavior remains unchanged.
+    # restricted to .NET 10+ installations: .NET 8 behavior remains unchanged.
     anchor = '        int carlExitCode = MainActivity.runDotnet(selectedRuntime.getAbsolutePath(),'
     if text.count(anchor) != 1:
         raise RuntimeError('Could not uniquely locate native game launch in DotnetStarter.java')
@@ -36,7 +36,7 @@ def patch(root: Path):
         }
 ''' + anchor
     starter.write_text(text.replace(anchor, update, 1), encoding='utf8')
-    print('CARLBOOTSTRAP: world loader .NET 10 GC setter compatibility patch applied')
+    print('CARLBOOTSTRAP: world loader modern .NET GC setter compatibility patch applied')
 
 if __name__ == '__main__':
     parser=argparse.ArgumentParser()

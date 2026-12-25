@@ -19,14 +19,16 @@ def patch(root):
         '''        final String[] names = {"OpenGL via ANGLE (disponível)",
                 "Vulkan via ANGLE (não integrado)", "Zink / Mesa Vulkan (não integrado)"};
         new AlertDialog.Builder(this).setTitle("Motor gráfico")
-                .setItems(names, (d, which) -> {
-                    if (which == 0) toast("ANGLE/OpenGL ativo");
-                    else new AlertDialog.Builder(this)
-                            .setTitle("Motor ainda indisponível")
-                            .setMessage("Esse backend necessita bibliotecas ARM64 compatíveis, "
-                                    + "seleção de dispositivo e configuração do EGL/Vulkan no host. "
-                                    + "Selecioná-lo agora não faria o jogo usar esse motor.")
-                            .setPositiveButton("OK", null).show();
+                .setItems(names, (dialog, which) -> {
+                    if (which == 0) {
+                        toast("ANGLE/OpenGL ativo");
+                    } else {
+                        new AlertDialog.Builder(this).setTitle("Motor ainda indisponível")
+                                .setMessage("Esse backend necessita bibliotecas ARM64 compatíveis, "
+                                        + "seleção de dispositivo e configuração do EGL/Vulkan no host. "
+                                        + "Selecioná-lo agora não faria o jogo usar esse motor.")
+                                .setPositiveButton("OK", null).show();
+                    }
                 }).setNegativeButton("Fechar", null).show();''',
         '''        final String[] ids={"angle_gl","angle_vulkan","zink"};
         String[] names=new String[ids.length];
@@ -36,11 +38,12 @@ def patch(root):
                 .setItems(names,(d,which)->CarlGraphicsPackages.choose(this,ids[which]))
                 .setNegativeButton("Fechar",null).show();''')
     once(settings,
-        '''        graphicsInfo.setText("ATIVO: OpenGL via ANGLE. Vulkan nativo e Zink precisam de "
-                + "bibliotecas e integração próprias; não estão disponíveis neste APK.");''',
-        '''        graphicsInfo.setText("Solicitado: " + CarlGraphicsPackages.display(CarlGraphicsPackages.requested(this))
+        '''        text(col, "ATIVO: OpenGL via ANGLE. Vulkan nativo e Zink precisam de bibliotecas "
+                + "e integração próprias; não estão disponíveis neste APK.", 13, Color.LTGRAY);''',
+        '''        text(col, "Solicitado: " + CarlGraphicsPackages.display(CarlGraphicsPackages.requested(this))
                 + "\\nVulkan/Zink requerem uma atualização APK assinada com bibliotecas funcionais."
-                + "\\nO backend efetivo deve ser confirmado pelos logs EGL/Vulkan.");''')
+                + "\\nO backend efetivo deve ser confirmado pelos logs EGL/Vulkan.",
+                13, Color.LTGRAY);''')
     manifest=root/'app/src/main/AndroidManifest.xml'
     once(manifest, '''    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />''',
          '''    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

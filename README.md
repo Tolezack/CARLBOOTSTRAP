@@ -1,3 +1,23 @@
+# CARLBOOTSTRAP 2.0 — launcher landscape
+
+A interface inicial agora abre em **modo paisagem**, com a imagem Reference/10.jpg
+como fundo, camada escura translúcida, navegação lateral e superfícies quadradas
+sem o estilo de botões arredondados da versão anterior.
+
+- **Versões:** abre o arquivo externo VSVersions dentro do launcher e encaminha
+  downloads HTTPS para o gerenciador de downloads do Android. O catálogo oferece
+  clientes Windows/macOS/Linux; pacotes Linux x64/glibc não são runtime Android ARM64/Bionic.
+- **Mods:** abre o Mod DB oficial no app. Ao tocar em Download, o launcher valida
+  domínio HTTPS, limite de tamanho e o modinfo.json na raiz do ZIP antes de
+  instalar na pasta Mods da instância ativa. A guia Instalados permite apagar ZIPs.
+- **Arquivos e instâncias:** continuam separados por instalação. O gerenciador de
+  mods usa a pasta de dados da instância atual para não misturar saves ou Mods.
+
+O workflow copia Reference/10.jpg para os assets do APK, instala as telas de
+catálogo, testa a integração e só então compila. O uso do WebView exige Internet.
+O catálogo de mods é um serviço externo e depende da disponibilidade do Mod DB.
+
+---
 # CARLBOOTSTRAP — teclado, mouse e botão de ocultar controles
 
 Esta atualização retira **completamente do APK** a tentativa de reconhecer/remapear
@@ -144,3 +164,117 @@ desativá-lo. O modo monitora RAM/FPS/temperatura e aprende a resolução do buf
 para a **próxima abertura do jogo**; o .NET 10 recebe ajuste moderado do GC.
 Não existe troca de renderizador durante o jogo, nem Vulkan/Zink, nem encerramento
 de processos do Android. Veja `NOTAS_DESEMPENHO_INTELIGENTE.txt`.
+
+
+---
+
+## CARLBOOTSTRAP 2.0.0 — runtime .NET automático (24/12/2026)
+
+Esta revisão substitui o antigo fluxo de importar manualmente um runtime .NET 10.
+Ao selecionar/instalar uma versão do Vintage Story, o launcher lê
+`Vintagestory.runtimeconfig.json`, identifica o framework `Microsoft.NETCore.App`
+e prepara a linha de runtime correspondente.
+
+- **.NET 8:** preserva o runtime Android/Bionic já incluído e usado nas
+  instalações 1.21.x. Se estiver ausente ou incompatível, não há pacote Bionic
+  estável oficial no manifesto atual; use a importação local de um runtime
+  confiável da mesma linha .NET.
+- **.NET 10:** a Microsoft ainda publica um runtime estável
+  `linux-bionic-arm64`; o gerenciador seleciona o patch Bionic mais recente
+  disponível no manifesto (atualmente 10.0.15), em uma pasta independente
+  `dotnet-runtime10`.
+- **.NET 6, 7, 8, 9 e 11:** mantém qualquer runtime Bionic local compatível.
+  Se estiver ausente, a tela permite importar um pacote Bionic ARM64 confiável
+  da mesma linha .NET. Os canais sem asset estável oficial não usam Linux
+  ARM64/glibc como substituto.
+- As versões .NET 6–9 usam o caminho legado do hostfxr; .NET 10+ usa a API
+  moderna do hostfxr.
+- O gerenciador consulta os metadados oficiais da Microsoft para o canal
+  `major.minor`, escolhe o pacote `linux-bionic-arm64` quando publicado,
+  baixa em arquivo temporário e confere o SHA-512 antes de extrair. Para linhas
+  sem esse asset, há importação local com validação da versão e arquitetura.
+- A extração rejeita caminhos fora da pasta temporária, links e tipos especiais,
+  limita tamanho/quantidade de arquivos e valida `hostfxr`, `hostpolicy` e
+  `coreclr` ARM64 antes de trocar a instalação. O runtime anterior é restaurado
+  se a validação falhar.
+- A tela de configurações permite verificar/preparar o runtime manualmente; o
+  mesmo processo acontece automaticamente antes de iniciar o jogo.
+- A compilação passa a usar `versionCode 2` / `versionName 2.0.0` e o workflow
+  também roda em Pull Requests para compilar o APK e validar as correções.
+
+**Compatibilidade não é a mesma coisa que inicialização garantida.** O RID
+`linux-bionic-arm64` é diferente de `linux-arm64` (glibc) e foi escolhido por
+ser o pacote Bionic apropriado para esse ambiente Android/Termux. Um ELF ARM64
+válido ainda não prova que todas as dependências nativas, GLFW, ANGLE, SkiaSharp
+ou o próprio Vintage Story funcionarão nessa versão de Android. A linha 1.21.x
+com o runtime .NET 8 já incluído é o caminho previamente testado; o download
+automático .NET 10 e os runtimes locais importados precisam de teste real no
+aparelho e com os arquivos do jogo correspondentes. Os metadados estáveis
+consultados não oferecem runtime Bionic para .NET 8/9/11 nem .NET 6/7.
+
+Faça backup dos mundos/saves antes de atualizar. O APK Debug pode não manter a
+mesma assinatura entre builds do GitHub Actions; evite desinstalar o app sem
+exportar seus dados. O workflow não inclui arquivos comerciais do Vintage Story.
+
+
+
+## Interface mobile inspirada no VS Launcher
+
+A nova tela inicial foi reorganizada para celular com quatro áreas: Início,
+Instalações, Arquivos e Ajustes. Ela usa cartões em verde escuro/translúcido,
+realces âmbar/verde e um rodapé fixo com a instância ativa e o botão Jogar,
+seguindo a referência visual da pasta `Reference/`.
+
+Os controles existentes foram preservados: selecionar/criar/apagar instâncias,
+importar `.tar.gz`, copiar pastas modificadas, importar DLLs/texturas, abrir
+arquivos do jogo e abrir Mods/Saves. O menu de Ajustes leva à configuração de
+tela/gráficos/.NET. A loja de mods e a navegação de versões do launcher desktop
+não foram simuladas, pois ainda não existem esses serviços no app Android.
+
+
+## Compilar no PC CachyOS com runner local
+
+O workflow ARM64 agora seleciona um runner com as etiquetas
+`self-hosted`, `linux`, `x64`, `cachyos` e `carlbootstrap`.
+Ele executa no mesmo computador CachyOS usado pelo SkyTears, sem consumir
+minutos de runner hospedado pelo GitHub.
+
+**Atenção:** o runner atualmente registrado no SkyTears pertence somente ao
+repositório SkyTears; o GitHub não compartilha runners de repositório entre
+projetos. Para manter os dois projetos funcionando, registre uma segunda
+instância no mesmo PC, em uma pasta e serviço separados. Não remova nem
+reconfigure `~/actions-runner`, que continua sendo do SkyTears.
+
+### Registrar a segunda instância
+
+1. No GitHub, abra `Tolezack/CARLBOOTSTRAP → Settings → Actions → Runners`.
+2. Clique em **New self-hosted runner**, selecione **Linux** e **x64**. O GitHub
+   exibirá os comandos e um token temporário de registro.
+3. Crie uma pasta separada (por exemplo, `~/actions-runner-carlbootstrap`),
+   baixe e extraia nela o pacote indicado pelo GitHub.
+4. No comando de configuração exibido pelo GitHub, use a URL do CARLBOOTSTRAP,
+   o token temporário, um nome como `CachyOS-CARLBOOTSTRAP` e as etiquetas
+   adicionais `cachyos,carlbootstrap`. Exemplo do formato do comando:
+
+   ```bash
+   ./config.sh --url https://github.com/Tolezack/CARLBOOTSTRAP --token TOKEN_TEMPORARIO --name CachyOS-CARLBOOTSTRAP --labels cachyos,carlbootstrap
+   ```
+
+   Substitua `TOKEN_TEMPORARIO` pelo token mostrado pelo GitHub. Não compartilhe
+   esse token nem o salve no repositório.
+5. Instale e inicie o serviço dessa nova pasta:
+
+   ```bash
+   sudo ./svc.sh install
+   sudo ./svc.sh start
+   sudo ./svc.sh status
+   ```
+
+Quando o runner aparecer como **Idle/Online** em Settings → Actions → Runners,
+o job da branch `update/automatic-dotnet-runtime` poderá ser executado no PC.
+A compilação instala/configura Java e Android SDK dentro do workflow; os arquivos
+de trabalho ficam separados dos arquivos do SkyTears.
+
+Por segurança, PRs vindos de forks continuam usando `ubuntu-24.04`; somente
+branches do próprio CARLBOOTSTRAP podem executar no runner local. Isso evita
+que código enviado por terceiros em um fork seja executado diretamente no PC.

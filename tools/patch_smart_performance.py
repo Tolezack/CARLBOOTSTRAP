@@ -79,25 +79,33 @@ def patch(root: Path):
     once(settings, '"Configurações • as alterações gráficas valem na próxima inicialização"',
          '"Configurações • o modo inteligente aprende entre inicializações"')
 
-    # Old menu resolution selector is hidden too; leave instance import and runtime intact.
-    once(menu, '"CONFIGURAÇÕES: TELA / GRÁFICOS / .NET"', '"CONFIGURAÇÕES"')
-    once(menu, '"Configure resolução, tela, motor gráfico e compatibilidade .NET "',
-         '"Configure desempenho inteligente, tela e compatibilidade .NET "')
-    # The installer/.NET 10 validator is placed immediately after the old
-    # resolution selector by patch_settings.py. Never delete it with that UI.
+    # The responsive v3 launcher owns its Settings tab. Do not restore the
+    # separate-Activity button or inject legacy navigation controls.
     menu_source = menu.read_text('utf-8')
-    resolution_start = '    private void chooseRenderScale() {'
-    folder_start = '    private void chooseFolder() {'
-    launcher_start = '    private void carlLaunchGame() {'
-    if (menu_source.count(resolution_start) != 1 or menu_source.count(folder_start) != 1
-            or menu_source.count(launcher_start) != 1):
-        raise RuntimeError('Cannot locate the resolution selector and the game launcher exactly once')
-    region = menu_source[menu_source.index(resolution_start):menu_source.index(folder_start)]
-    if region.count(launcher_start) != 1:
-        raise RuntimeError('carlLaunchGame was moved out of the resolution block; refuse unsafe deletion')
-    # Preserve the entire method, including the .NET 10 runtime check.
-    launcher_method = region[region.index(launcher_start):]
-    replace_range(menu, resolution_start, folder_start, launcher_method)
+    if "CARLBOOTSTRAP landscape launcher UI v3" in menu_source:
+        if ("buildSettingsPage()" not in menu_source
+                or "CarlOptimization.enabled(getFilesDir())" not in menu_source
+                or "CarlOptimization.setEnabled(getFilesDir(), next)" not in menu_source):
+            raise RuntimeError("Responsive launcher lost its embedded performance settings")
+        print("SMART PERF: keeping v3 launcher navigation; settings remain inside the Settings tab")
+    else:
+        # Preserve compatibility with the old single-column launcher.
+        once(menu, '"CONFIGURAÇÕES: TELA / GRÁFICOS / .NET"', '"CONFIGURAÇÕES"')
+        once(menu, '"Configure resolução, tela, motor gráfico e compatibilidade .NET "',
+             '"Configure desempenho inteligente, tela e compatibilidade .NET "')
+        resolution_start = '    private void chooseRenderScale() {'
+        folder_start = '    private void chooseFolder() {'
+        launcher_start = '    private void carlLaunchGame() {'
+        if (menu_source.count(resolution_start) != 1
+                or menu_source.count(folder_start) != 1
+                or menu_source.count(launcher_start) != 1):
+            raise RuntimeError('Cannot locate the legacy resolution selector and launcher exactly once')
+        region = menu_source[menu_source.index(resolution_start):menu_source.index(folder_start)]
+        if region.count(launcher_start) != 1:
+            raise RuntimeError('carlLaunchGame was moved out of the resolution block; refuse unsafe deletion')
+        # Preserve the entire method, including the .NET 10 runtime check.
+        launcher_method = region[region.index(launcher_start):]
+        replace_range(menu, resolution_start, folder_start, launcher_method)
 
     # Ignore old custom/manual scale and keep original SurfaceView path.
     once(main,

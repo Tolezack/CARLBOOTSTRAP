@@ -1,10 +1,33 @@
-CARLBOOTSTRAP — Status de compatibilidade
+CARLBOOTSTRAP 2.0.0 — Status de compatibilidade
 
-Vintage Story 1.21.6 / .NET 8: caminho atual baseado em dnbootstrap, já testado pelo usuário.
-Vintage Story 1.22.7 / .NET 10: DETECÇÃO + CAMINHO EXPERIMENTAL de runtime ARM64; NÃO validado.
-OpenGL via ANGLE: backend existente.
-Vulkan/ANGLE: NÃO incluído.
-Mesa Zink/Vulkan: NÃO incluído.
+Detecção:
+- Lê Vintagestory.runtimeconfig.json e Microsoft.NETCore.App.
+- Seleciona a linha major.minor e a versão de patch compatível.
+- Mantém runtimes separados por major, sem sobrescrever outras linhas.
 
-Um runtime .NET 10 Linux ARM64 não substitui o runtime Android ARM64/Bionic necessário.
-Não inclui jogo, .NET10 portado, shaders novos ou binários Zink/Vulkan.
+Runtimes:
+- .NET 10: download automático pelo pacote oficial estável linux-bionic-arm64
+  mais recente disponível no manifesto (10.0.15 consultado), com SHA-512 e
+  instalação temporária validada.
+- .NET 8: mantém o runtime Bionic incluído no pacote original quando válido;
+  se estiver ausente, use a importação local Bionic.
+- .NET 6, 7, 8, 9 e 11: não há runtime Bionic estável correspondente nos
+  metadados atuais consultados; runtimes já presentes ou importados localmente
+  podem ser usados após a validação.
+- O launcher rejeita versões preview/RC para não instalar runtimes de teste
+  em jogos estáveis. Quando o manifesto não tem um pacote estável Bionic para
+  a linha escolhida, use um runtime local confiável e compatível.
+- .NET 6-9 usam hostfxr legado; .NET 10+ usa a API moderna.
+- Não usa linux-arm64/glibc como substituto para Android/Bionic.
+
+Limitações:
+- O teste ELF valida arquitetura e rejeita sinais comuns de glibc; não
+  comprova compatibilidade de todas as dependências nativas no aparelho.
+- .NET 8 / Vintage Story 1.21.x é o caminho conhecido anteriormente.
+  .NET 10/11 e runtimes importados precisam de teste real.
+- SkiaSharp, GLFW, ANGLE, mods e assets podem exigir correções por versão.
+- OpenGL via ANGLE continua sendo o backend efetivamente integrado.
+  Vulkan/ANGLE e Mesa Zink/Vulkan não estão incluídos.
+
+O APK não inclui Vintage Story, mundos, saves nem runtimes adicionais. Faça
+backup antes de atualizar. Versão Android: versionCode 2, versionName 2.0.0.
