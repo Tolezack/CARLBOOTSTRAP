@@ -154,8 +154,8 @@ public final class CarlMenuActivity extends Activity {
         navigationBar = new LinearLayout(this);
         navigationBar.setOrientation(LinearLayout.VERTICAL);
         navigationBar.setGravity(Gravity.TOP);
-        String[] labels = {"Início", "Instalações", "Versões", "Mods", "Arquivos", "Ajustes"};
-        String[] icons = {"⌂", "▦", "↓", "✣", "▤", "⚙"};
+        String[] labels = {"Início", "Instalações", "Arquivos", "Versões", "Mods", "Ajustes"};
+        String[] icons = {"⌂", "▦", "▤", "↓", "✣", "⚙"};
         for (int i = 0; i < labels.length; i++) {
             final int page = i;
             TextView item = new TextView(this);
@@ -321,8 +321,8 @@ public final class CarlMenuActivity extends Activity {
     private void buildDownloadsPage() {
         LinearLayout catalog = makeCard(contentColumn, BG_CARD);
         addText(catalog, "ARQUIVO EXTERNO", 9, ACCENT_GREEN);
-        addText(catalog, "Abra o VSVersions dentro do launcher. Escolha a versão e a plataforma; "
-                + "os arquivos baixados ficam em Downloads do Android.", 12, Color.WHITE);
+        addText(catalog, "Abra o VSVersions dentro do launcher. Ao baixar um pacote Linux (.tar.gz), "
+                + "o CARLBOOTSTRAP instala diretamente na pasta privada da instância ativa, sem usar Downloads.", 12, Color.WHITE);
         addPrimaryButton(catalog, "ABRIR CATÁLOGO DE VERSÕES", () -> openCatalog("versions"));
         addText(catalog, "A página oferece pacotes para diferentes sistemas. O pacote Linux "
                 + "x64 não é automaticamente compatível com Android ARM64/Bionic; confira a "

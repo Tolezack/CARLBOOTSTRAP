@@ -2,7 +2,6 @@ package git.artdeell.dnbootstrap;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.DownloadManager;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
@@ -11,10 +10,11 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Environment;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.CookieManager;
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 import android.webkit.DownloadListener;
 import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
@@ -29,7 +29,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.BufferedInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -43,14 +45,21 @@ import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
+import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+
+import git.artdeell.dnbootstrap.io.IOUtil;
 
 /** External Vintage Story catalogs with direct, validated installation/removal of Mod DB ZIPs. */
 public final class CarlCatalogActivity extends Activity {
     private static final String VERSIONS_URL = "https://www.vsversions.com/";
     private static final String MODS_URL = "https://mods.vintagestory.at/list/mod";
     private static final long MAX_MOD_BYTES = 512L * 1024L * 1024L;
+    private static final long MAX_VERSION_ARCHIVE_BYTES = 2L * 1024L * 1024L * 1024L;
+    private static final long MAX_VERSION_FILE_BYTES = 3L * 1024L * 1024L * 1024L;
+    private static final long MAX_VERSION_UNPACKED_BYTES = 8L * 1024L * 1024L * 1024L;
+    private static final int MAX_VERSION_ENTRIES = 100000;
     private static final int MODE_VERSIONS = 0;
     private static final int MODE_MODS = 1;
 
@@ -73,7 +82,8 @@ public final class CarlCatalogActivity extends Activity {
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         mode = "versions".equals(getIntent().getStringExtra("mode"))
                 ? MODE_VERSIONS : MODE_MODS;
-        installedTab = getIntent().getBooleanExtra("installed", false);
+        installedTab = getIntent().getBooleanExtra("installed", false)
+                || "installed".equalsIgnoreCase(getIntent().getStringExtra("tab"));
 
         getWindow().setStatusBarColor(0x990a1009);
         getWindow().setNavigationBarColor(0x990a1009);
@@ -132,7 +142,7 @@ public final class CarlCatalogActivity extends Activity {
             shell.addView(tabs);
         } else {
             TextView note = text(shell,
-                    "Escolha a versão e baixe o pacote correspondente. Downloads são salvos na pasta Downloads do Android.",
+                    "Escolha um pacote Linux (.tar.gz). O download será feito em área privada e instalado diretamente na instância ativa, sem passar pela pasta Downloads.",
                     10, 0xffd5ddcb);
             note.setPadding(dp(9), dp(5), dp(9), dp(7));
         }
@@ -225,7 +235,7 @@ public final class CarlCatalogActivity extends Activity {
         view.setWebChromeClient(new WebChromeClient());
         view.setDownloadListener((url, userAgent, disposition, mimeType, length) -> {
             if (modsBrowser) promptInstallMod(url, disposition);
-            else enqueueVersionDownload(url, userAgent, disposition, mimeType);
+            else promptInstallVersion(url, userAgent, disposition, mimeType);
         });
         view.setWebViewClient(new WebViewClient() {
             @Override
@@ -240,8 +250,8 @@ public final class CarlCatalogActivity extends Activity {
             public void onPageFinished(WebView web, String url) {
                 super.onPageFinished(web, url);
                 setStatus(modsBrowser
-                        ? "Mod DB oficial • ZIPs podem ser instalados nesta instância."
-                        : "VSVersions • downloads vão para Downloads do Android.");
+                        ? "Mod DB oficial • ZIPs são instalados na pasta Mods da instância ativa."
+                        : "VSVersions • downloads Linux são instalados diretamente na instância ativa.");
             }
         });
         return view;
@@ -271,36 +281,372 @@ public final class CarlCatalogActivity extends Activity {
         return true;
     }
 
-    private void enqueueVersionDownload(String rawUrl, String userAgent,
-                                        String disposition, String mimeType) {
+    private void promptInstallVersion(String rawUrl, String userAgent,
+                                      String disposition, String mimeType) {
         Uri uri = Uri.parse(rawUrl);
-        if (!"https".equalsIgnoreCase(uri.getScheme())) {
-            setStatus("Download bloqueado: conexão HTTPS obrigatória.");
+        String host = lower(uri.getHost());
+        if (!"https".equalsIgnoreCase(uri.getScheme())
+                || !(isVersionsHost(host) || isVersionsDownloadHost(host))) {
+            setStatus("Download de versão bloqueado: origem HTTPS não reconhecida.");
             return;
         }
-        try {
-            String name = safeFileName(URLUtil.guessFileName(rawUrl, disposition, mimeType));
-            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
-            if (manager == null) throw new IOException("DownloadManager indisponível");
-            DownloadManager.Request request = new DownloadManager.Request(uri);
-            request.setTitle(name);
-            request.setDescription("Vintage Story • CARLBOOTSTRAP");
-            request.setNotificationVisibility(
-                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            request.setAllowedOverMetered(true);
-            request.setAllowedOverRoaming(false);
-            if (mimeType != null && !mimeType.isEmpty()) request.setMimeType(mimeType);
-            if (userAgent != null && !userAgent.isEmpty())
-                request.addRequestHeader("User-Agent", userAgent);
-            String cookie = CookieManager.getInstance().getCookie(rawUrl);
-            if (cookie != null && !cookie.isEmpty()) request.addRequestHeader("Cookie", cookie);
-            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
-            long id = manager.enqueue(request);
-            setStatus("Download iniciado: " + name + " • confira a notificação do Android.");
-            Toast.makeText(this, "Download iniciado (#" + id + ")", Toast.LENGTH_LONG).show();
-        } catch (Exception e) {
-            setStatus("Falha ao iniciar download: " + e.getMessage());
+
+        String guessed = URLUtil.guessFileName(rawUrl, disposition, mimeType);
+        String fileName = safeVersionArchiveName(guessed);
+        if (fileName == null) {
+            String pathName = uri.getLastPathSegment();
+            fileName = safeVersionArchiveName(pathName);
         }
+        if (fileName == null) {
+            setStatus("Escolha o pacote de cliente Linux (.tar.gz). Pacotes Windows, macOS e servidor não são instalados aqui.");
+            return;
+        }
+
+        final String instanceId = CarlInstances.active(getFilesDir());
+        final String instanceName = CarlInstances.name(getFilesDir(), instanceId);
+        final File targetGameDir = CarlInstances.gameDir(this);
+        final File targetVsRoot = CarlInstances.vsRoot(this);
+        final String cookie = CookieManager.getInstance().getCookie(rawUrl);
+        final String packageName = fileName;
+
+        String compatibilityWarning = packageName.toLowerCase(Locale.ROOT).contains("linux-x64")
+                ? "\n\nATENÇÃO: o VSVersions fornece o pacote Linux x64. Ele pode conter bibliotecas nativas x64 e não é uma compilação Android ARM64. O launcher vai instalar os arquivos, mas a inicialização no aparelho não é garantida."
+                : "";
+        new AlertDialog.Builder(this)
+                .setTitle("Instalar Vintage Story")
+                .setMessage("Baixar " + packageName + " e instalar diretamente na pasta privada da instância \""
+                        + instanceName + "\"?\n\n"
+                        + "A instalação atual só será substituída depois que o pacote for extraído e validado. "
+                        + "Os saves e mods ficam separados e serão preservados."
+                        + compatibilityWarning)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("BAIXAR E INSTALAR",
+                        (dialog, which) -> downloadAndInstallVersion(
+                                rawUrl, userAgent, cookie, packageName,
+                                instanceId, instanceName, targetVsRoot, targetGameDir))
+                .show();
+    }
+
+    private String safeVersionArchiveName(String raw) {
+        if (raw == null) return null;
+        String name = raw.trim();
+        try { name = URLDecoder.decode(name, "UTF-8"); }
+        catch (Exception ignored) {}
+        name = new File(name).getName().replaceAll("[^A-Za-z0-9._-]", "_");
+        String lowerName = name.toLowerCase(Locale.ROOT);
+        if (!lowerName.startsWith("vs_client_linux-")
+                || !lowerName.endsWith(".tar.gz")
+                || lowerName.contains("server")) return null;
+        return name;
+    }
+
+    private void downloadAndInstallVersion(String rawUrl, String userAgent, String cookie,
+                                           String fileName, String instanceId, String instanceName,
+                                           File versionRoot, File gameDir) {
+        if (downloading) {
+            setStatus("Já existe um download em andamento.");
+            return;
+        }
+        downloading = true;
+        setStatus("Preparando instalação de " + fileName + "...");
+        new Thread(() -> {
+            File workDir = new File(versionRoot, ".carl-version-" + System.currentTimeMillis());
+            String error = null;
+            try {
+                if (!versionRoot.isDirectory() && !versionRoot.mkdirs())
+                    throw new IOException("Não foi possível criar a pasta privada da instalação.");
+                if (!workDir.mkdir())
+                    throw new IOException("Não foi possível criar a área temporária privada.");
+
+                File archive = new File(workDir, fileName);
+                downloadVersionArchive(rawUrl, userAgent, cookie, archive);
+                if (archive.length() < 2)
+                    throw new IOException("O pacote baixado está vazio.");
+
+                long requiredFree = archive.length() + 128L * 1024L * 1024L;
+                if (versionRoot.getUsableSpace() < requiredFree)
+                    throw new IOException("Espaço insuficiente. Libere espaço na área privada do CARLBOOTSTRAP e tente novamente.");
+
+                File extracted = new File(workDir, "extracted");
+                if (!extracted.mkdir())
+                    throw new IOException("Não foi possível preparar a extração.");
+                postStatus("Extraindo e verificando " + fileName + "...");
+
+                extractVersionArchive(archive, extracted);
+                File payload = findGamePayload(extracted);
+                if (payload == null)
+                    throw new IOException("O pacote não contém Vintagestory.dll, runtimeconfig.json e assets/. Escolha um pacote de cliente Linux, não servidor.");
+
+                CarlRuntimeSupport.readRequirement(payload);
+                postStatus("Instalando na instância " + instanceName + "...");
+                installVersionPayload(payload, versionRoot, gameDir);
+            } catch (Exception e) {
+                error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            } finally {
+                deleteRecursivelyQuietly(workDir);
+                downloading = false;
+            }
+
+            final String result = error;
+            runOnUiThread(() -> {
+                if (result == null) {
+                    setStatus("Vintage Story instalado em " + instanceName
+                            + ". O runtime .NET será preparado automaticamente ao iniciar.");
+                    Toast.makeText(this, "Versão instalada na instância " + instanceName,
+                            Toast.LENGTH_LONG).show();
+                } else {
+                    setStatus("Falha ao instalar " + fileName + ": " + result);
+                    new AlertDialog.Builder(this).setTitle("Falha ao instalar versão")
+                            .setMessage(result).setPositiveButton("OK", null).show();
+                }
+            });
+        }, "CarlVersionInstall").start();
+    }
+
+    private void postStatus(String message) {
+        runOnUiThread(() -> setStatus(message));
+    }
+
+    private void downloadVersionArchive(String rawUrl, String userAgent, String cookie,
+                                        File destination) throws IOException {
+        URL current = new URL(rawUrl);
+        String originalHost = lower(current.getHost());
+
+        for (int redirects = 0; redirects <= 5; redirects++) {
+            String host = lower(current.getHost());
+            if (!"https".equalsIgnoreCase(current.getProtocol())
+                    || !(isVersionsHost(host) || isVersionsDownloadHost(host)))
+                throw new IOException("Redirecionamento para domínio de download não autorizado.");
+
+            HttpURLConnection connection = (HttpURLConnection) current.openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(60000);
+            connection.setRequestProperty("User-Agent",
+                    userAgent == null || userAgent.trim().isEmpty()
+                            ? "CARLBOOTSTRAP Android" : userAgent);
+            connection.setRequestProperty("Accept-Encoding", "identity");
+            if (cookie != null && !cookie.isEmpty() && host.equals(originalHost))
+                connection.setRequestProperty("Cookie", cookie);
+
+            int code = connection.getResponseCode();
+            if (code >= 300 && code < 400) {
+                String next = connection.getHeaderField("Location");
+                connection.disconnect();
+                if (next == null) throw new IOException("Redirecionamento sem destino.");
+                current = new URL(current, next);
+                continue;
+            }
+            if (code < 200 || code >= 300) {
+                connection.disconnect();
+                throw new IOException("Servidor respondeu HTTP " + code + ".");
+            }
+
+            long expected = connection.getContentLengthLong();
+            if (expected > MAX_VERSION_ARCHIVE_BYTES) {
+                connection.disconnect();
+                throw new IOException("O pacote ultrapassa o limite de 2 GiB.");
+            }
+
+            try (InputStream input = new BufferedInputStream(connection.getInputStream());
+                 FileOutputStream output = new FileOutputStream(destination)) {
+                byte[] buffer = new byte[64 * 1024];
+                long total = 0;
+                long lastUpdate = 0;
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    if (count == 0) continue;
+                    total += count;
+                    if (total > MAX_VERSION_ARCHIVE_BYTES)
+                        throw new IOException("O download ultrapassou o limite de 2 GiB.");
+                    output.write(buffer, 0, count);
+
+                    long now = System.currentTimeMillis();
+                    if (now - lastUpdate >= 900) {
+                        final long currentBytes = total;
+                        final long expectedBytes = expected;
+                        postStatus(expectedBytes > 0
+                                ? "Baixando " + destination.getName() + " • "
+                                    + readableSize(currentBytes) + " / " + readableSize(expectedBytes)
+                                : "Baixando " + destination.getName() + " • "
+                                    + readableSize(currentBytes));
+                        lastUpdate = now;
+                    }
+                }
+                output.getFD().sync();
+                if (expected >= 0 && total != expected)
+                    throw new IOException("Download incompleto: tamanho recebido diferente do informado pelo servidor.");
+                if (total < 2) throw new IOException("O servidor retornou um arquivo vazio.");
+            } finally {
+                connection.disconnect();
+            }
+
+            try (FileInputStream input = new FileInputStream(destination)) {
+                if (input.read() != 0x1f || input.read() != 0x8b)
+                    throw new IOException("O arquivo não é um pacote GZIP .tar.gz válido.");
+            }
+            return;
+        }
+        throw new IOException("O servidor excedeu o limite de redirecionamentos.");
+    }
+
+    private void extractVersionArchive(File archive, File destinationRoot) throws IOException {
+        File root = destinationRoot.getCanonicalFile();
+        if (!root.isDirectory() && !root.mkdirs())
+            throw new IOException("Não foi possível criar a pasta de extração.");
+        String rootPath = root.getCanonicalPath();
+        byte[] buffer = new byte[64 * 1024];
+        long totalBytes = 0;
+        int entryCount = 0;
+
+        try (InputStream file = new BufferedInputStream(new FileInputStream(archive));
+             GZIPInputStream gzip = new GZIPInputStream(file);
+             TarArchiveInputStream tar = new TarArchiveInputStream(gzip)) {
+            TarArchiveEntry entry;
+            while ((entry = tar.getNextTarEntry()) != null) {
+                entryCount++;
+                if (entryCount > MAX_VERSION_ENTRIES)
+                    throw new IOException("O pacote contém entradas demais.");
+
+                if (!entry.isDirectory() && !entry.isFile())
+                    throw new IOException("O pacote contém link ou tipo de arquivo não suportado: "
+                            + entry.getName());
+
+                File output = new File(root, entry.getName()).getCanonicalFile();
+                String outputPath = output.getPath();
+                boolean atRoot = outputPath.equals(rootPath);
+                boolean insideRoot = outputPath.startsWith(rootPath + File.separator);
+                if (!insideRoot && !(atRoot && entry.isDirectory()))
+                    throw new IOException("Caminho inseguro encontrado no pacote: " + entry.getName());
+
+                if (entry.isDirectory()) {
+                    if (!output.isDirectory() && !output.mkdirs())
+                        throw new IOException("Não foi possível criar uma pasta do pacote.");
+                    continue;
+                }
+                if (atRoot)
+                    throw new IOException("O pacote tentou gravar um arquivo na raiz de extração.");
+
+                long declaredSize = entry.getSize();
+                if (declaredSize < 0 || declaredSize > MAX_VERSION_FILE_BYTES
+                        || totalBytes + declaredSize > MAX_VERSION_UNPACKED_BYTES)
+                    throw new IOException("O pacote excede os limites de extração.");
+
+                File parent = output.getParentFile();
+                if (parent == null || (!parent.isDirectory() && !parent.mkdirs()))
+                    throw new IOException("Não foi possível criar a pasta de um arquivo do pacote.");
+                if (output.exists())
+                    throw new IOException("O pacote contém um arquivo duplicado: " + entry.getName());
+
+                long fileBytes = 0;
+                try (FileOutputStream out = new FileOutputStream(output)) {
+                    int count;
+                    while ((count = tar.read(buffer)) != -1) {
+                        if (count == 0) continue;
+                        fileBytes += count;
+                        totalBytes += count;
+                        if (fileBytes > MAX_VERSION_FILE_BYTES
+                                || totalBytes > MAX_VERSION_UNPACKED_BYTES)
+                            throw new IOException("O pacote ultrapassou o limite de 8 GiB extraídos.");
+                        out.write(buffer, 0, count);
+                    }
+                    out.getFD().sync();
+                }
+                if (fileBytes != declaredSize)
+                    throw new IOException("Arquivo incompleto dentro do pacote: " + entry.getName());
+            }
+        }
+    }
+
+    private File findGamePayload(File extractedRoot) throws IOException {
+        ArrayList<File> pending = new ArrayList<>();
+        ArrayList<Integer> depths = new ArrayList<>();
+        pending.add(extractedRoot);
+        depths.add(0);
+
+        for (int index = 0; index < pending.size() && index < 4096; index++) {
+            File candidate = pending.get(index);
+            int depth = depths.get(index);
+            if (isCompleteGameDirectory(candidate)) return candidate.getCanonicalFile();
+            if (depth >= 4) continue;
+
+            File[] children = candidate.listFiles();
+            if (children == null) continue;
+            for (File child : children) {
+                if (child.isDirectory() && !child.getName().startsWith(".")
+                        && pending.size() < 4096) {
+                    pending.add(child);
+                    depths.add(depth + 1);
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean isCompleteGameDirectory(File directory) {
+        return directory != null
+                && new File(directory, "Vintagestory.dll").isFile()
+                && new File(directory, "Vintagestory.runtimeconfig.json").isFile()
+                && new File(directory, "assets").isDirectory();
+    }
+
+    private void installVersionPayload(File payload, File versionRoot, File gameDir)
+            throws IOException {
+        File root = versionRoot.getCanonicalFile();
+        File target = gameDir.getCanonicalFile();
+        if (!root.isDirectory() && !root.mkdirs())
+            throw new IOException("Não foi possível criar a pasta da instância.");
+        if (!root.equals(target.getParentFile()))
+            throw new IOException("A pasta de instalação não pertence à instância ativa.");
+
+        File source = payload.getCanonicalFile();
+        String rootPath = root.getCanonicalPath();
+        if (!source.getPath().startsWith(rootPath + File.separator))
+            throw new IOException("O conteúdo extraído está fora da pasta privada da instância.");
+
+        File backup = new File(root, ".vintagestory-backup-" + System.currentTimeMillis());
+        boolean hadOldInstall = target.exists();
+        if (hadOldInstall) movePath(target, backup);
+
+        boolean installed = false;
+        try {
+            movePath(source, target);
+            if (!isCompleteGameDirectory(target))
+                throw new IOException("A nova instalação não passou na verificação final.");
+            CarlRuntimeSupport.readRequirement(target);
+            IOUtil.markComponentInstalled(root);
+            installed = true;
+        } catch (IOException e) {
+            if (target.exists()) deleteRecursivelyQuietly(target);
+            if (hadOldInstall && backup.exists()) movePath(backup, target);
+            throw e;
+        } finally {
+            if (installed && backup.exists()) deleteRecursivelyQuietly(backup);
+        }
+    }
+
+    private void movePath(File source, File destination) throws IOException {
+        try {
+            Files.move(source.toPath(), destination.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+            Files.move(source.toPath(), destination.toPath());
+        }
+    }
+
+    private void deleteRecursively(File file) throws IOException {
+        if (file == null || !file.exists()) return;
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) deleteRecursively(child);
+        }
+        if (file.exists() && !file.delete())
+            throw new IOException("Não foi possível limpar " + file.getName());
+    }
+
+    private void deleteRecursivelyQuietly(File file) {
+        try { deleteRecursively(file); }
+        catch (IOException ignored) {}
     }
 
     private void promptInstallMod(String rawUrl, String disposition) {

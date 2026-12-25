@@ -17,6 +17,7 @@ def main() -> None:
 
     assert 'setRequestedOrientation' not in menu or "landscape launcher UI v3" in menu
     assert "PAGE_DOWNLOADS" in menu and "PAGE_MODS" in menu
+    assert 'String[] labels = {"Início", "Instalações", "Arquivos", "Versões", "Mods", "Ajustes"};' in menu
     assert 'openCatalog("versions")' in menu
     assert 'openCatalog("mods")' in menu
     assert 'intent.putExtra("mode", mode)' in menu
@@ -27,7 +28,18 @@ def main() -> None:
     assert "https://www.vsversions.com/" in catalog
     assert "https://mods.vintagestory.at/list/mod" in catalog
     assert "DownloadListener" in catalog
-    assert "DownloadManager" in catalog
+    assert "downloads Linux são instalados diretamente na instância ativa" in catalog
+    assert "downloadAndInstallVersion" in catalog
+    assert "promptInstallVersion" in catalog
+    assert "extractVersionArchive" in catalog
+    assert "MAX_VERSION_UNPACKED_BYTES" in catalog
+    assert "vs_client_linux-" in catalog
+    assert "CarlInstances.gameDir(this)" in catalog
+    assert "IOUtil.markComponentInstalled(root)" in catalog
+    assert "DownloadManager" not in catalog
+    assert "setDestinationInExternalPublicDir" not in catalog
+    assert 'getStringExtra("tab")' in catalog
+    assert 'new File(CarlInstances.dataHome(this), ".config/VintagestoryData/Mods")' in catalog
     assert "promptInstallMod" in catalog
     assert "downloadOfficialZip" in catalog
     assert "containsModInfo" in catalog
