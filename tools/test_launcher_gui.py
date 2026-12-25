@@ -39,6 +39,10 @@ def main():
     assert "profileAvatarView" in ui
     assert "new CarlPlayerModelView(this, profile, null, false, true)" in ui
     assert "profileAvatar.setText" not in ui
+    assert "ROUPAS E ARMADURAS DESTE MUNDO" in ui
+    assert "worn.slotName" in ui
+    assert "worn.armor" in ui
+    assert "equippedItems.toString()" in ui
     assert "showPlayerProfile()" in ui
     assert "CarlPlayerProfile.load(this)" in ui
     assert "CarlPlayerModelView" in ui
