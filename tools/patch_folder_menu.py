@@ -83,14 +83,16 @@ def patch(root: Path) -> None:
     templates = Path(__file__).resolve().parent
     menu_template = templates / "CarlMenuActivity.java"
     catalog_template = templates / "CarlCatalogActivity.java"
+    transfer_template = templates / "CarlTransferState.java"
     background_template = templates.parent / "Reference" / "10.jpg"
-    for item in (menu_template, catalog_template, background_template):
+    for item in (menu_template, catalog_template, transfer_template, background_template):
         if not item.is_file():
             raise RuntimeError(f"Required CARLBOOTSTRAP asset/source missing: {item}")
 
     java.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(menu_template, java)
     shutil.copy2(catalog_template, java.parent / "CarlCatalogActivity.java")
+    shutil.copy2(transfer_template, java.parent / "CarlTransferState.java")
     assets.mkdir(parents=True, exist_ok=True)
     shutil.copy2(background_template, assets / "carlbootstrap-background.jpg")
 

@@ -33,6 +33,10 @@ def main() -> None:
     assert "Baixando mod:" in catalog
     assert "Baixando versão:" in catalog
     assert "finishTransfer" in catalog
+    assert "CarlTransferState.update(message, current, total)" in catalog
+    assert "CarlTransferState.finish()" in catalog
+    assert "hideSystemBars()" in catalog
+    assert "SYSTEM_UI_FLAG_FULLSCREEN" in catalog
     assert "downloads Linux são instalados diretamente na instância ativa" in catalog
     assert "downloadAndInstallVersion" in catalog
     assert "promptInstallVersion" in catalog
@@ -66,6 +70,7 @@ def main() -> None:
     assert 'android:screenOrientation="landscape"' in folder_patch
     assert 'Reference" / "10.jpg' in folder_patch
     assert "CarlCatalogActivity.java" in folder_patch
+    assert "CarlTransferState.java" in folder_patch
     assert "carlbootstrap-background.jpg" in folder_patch
     assert "android.permission.INTERNET" in folder_patch
     assert 'for activity_name in ("AssetsCheckActivity", "MainActivity")' in folder_patch

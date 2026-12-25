@@ -30,6 +30,15 @@ def main():
     assert "buildFilesPage()" in ui and "buildSettingsPage()" in ui
     assert 'status.setText("Pronto. Escolha uma instalação ou importe seus arquivos.");' not in ui
     assert 'operationStatusCard.setVisibility(View.GONE);' in ui
+    assert '"INSTALAÇÃO ATIVA"' not in ui
+    assert "instanceLabel" not in ui
+    assert "hideSystemBars()" in ui
+    assert "SYSTEM_UI_FLAG_FULLSCREEN" in ui
+    assert "SYSTEM_UI_FLAG_HIDE_NAVIGATION" in ui
+    assert "CarlTransferState.addListener(transferListener)" in ui
+    assert "CarlTransferState.removeListener(transferListener)" in ui
+    assert "applyTransferSnapshot" in ui
+    assert "transferProgress" in ui
     assert 'addButton(settings, "TELA, GRÁFICOS E RUNTIME .NET"' not in ui
     assert "DESEMPENHO INTELIGENTE:" in ui
     assert "TECLADO, MOUSE E CONTROLE" in ui
@@ -52,6 +61,7 @@ def main():
     assert "launchGame()" in settings_patch
     assert "CarlMenuActivity.java" in folder_patch
     assert "CarlCatalogActivity.java" in folder_patch
+    assert "CarlTransferState.java" in folder_patch
     assert 'android:screenOrientation="landscape"' in folder_patch
     assert 'Reference" / "10.jpg' in folder_patch
     # Instance-install patch still depends on the create-then-open anchor in the template.

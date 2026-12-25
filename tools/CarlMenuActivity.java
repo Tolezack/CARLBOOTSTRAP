@@ -26,6 +26,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.ProgressBar;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -57,7 +58,7 @@ public final class CarlMenuActivity extends Activity {
 
     private TextView status;
     private LinearLayout operationStatusCard;
-    private TextView instanceLabel;
+    private ProgressBar transferProgress;
     private Button cancelButton;
     private volatile boolean cancelled;
     private volatile boolean busy;
@@ -99,9 +100,6 @@ public final class CarlMenuActivity extends Activity {
             Toast.makeText(this, "Migração de instâncias: " + e.getMessage(),
                     Toast.LENGTH_LONG).show();
         }
-
-        getWindow().setStatusBarColor(0x990a1009);
-        getWindow().setNavigationBarColor(0x990a1009);
 
         // Full-screen scenic background is optional until Reference/background.png is supplied.
         FrameLayout root = new FrameLayout(this);
@@ -227,35 +225,34 @@ public final class CarlMenuActivity extends Activity {
         status.setTextSize(10);
         status.setMaxLines(2);
         operationStatusCard.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
+        transferProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        transferProgress.setMax(1000);
+        transferProgress.setIndeterminate(false);
+        transferProgress.setVisibility(View.GONE);
+        LinearLayout.LayoutParams transferParams =
+                new LinearLayout.LayoutParams(dp(112), dp(5));
+        transferParams.leftMargin = dp(8);
+        operationStatusCard.addView(transferProgress, transferParams);
         cancelButton = addButton(operationStatusCard, "CANCELAR", () -> cancelled = true);
         cancelButton.setVisibility(View.GONE);
         cancelButton.setMinHeight(dp(34));
         operationStatusCard.setVisibility(View.GONE);
 
-        // Active installation and prominent amber launch action.
+        // Compact footer with only the launch action.
         LinearLayout footer = new LinearLayout(this);
         footer.setOrientation(LinearLayout.HORIZONTAL);
-        footer.setGravity(Gravity.CENTER_VERTICAL);
-        footer.setPadding(dp(11), dp(6), dp(7), dp(6));
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(dp(8), dp(5), dp(8), dp(5));
         footer.setBackground(makeBackground(new int[]{0xaa172117, 0x99101610},
                 GradientDrawable.Orientation.TOP_BOTTOM, 0, 0x557f9565));
-        LinearLayout footerInfo = new LinearLayout(this);
-        footerInfo.setOrientation(LinearLayout.VERTICAL);
-        footerInfo.setPadding(dp(3), dp(1), dp(7), dp(1));
-        TextView activeCaption = addText(footerInfo, "INSTALAÇÃO ATIVA", 8, ACCENT_GREEN);
-        activeCaption.setLetterSpacing(0.09f);
-        instanceLabel = addText(footerInfo, "", 11, Color.WHITE);
-        instanceLabel.setMaxLines(2);
-        footer.addView(footerInfo, new LinearLayout.LayoutParams(0, -2, 1));
-
         footerPlayButton = addPrimaryButton(footer, "▶  JOGAR", this::launchGame);
-        LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(dp(132), dp(42));
+        LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(dp(208), dp(42));
         footerPlayButton.setLayoutParams(playParams);
-        footer.addView(new View(this), new LinearLayout.LayoutParams(dp(2), 1));
         main.addView(footer, new LinearLayout.LayoutParams(-1, -2));
 
         setContentView(root);
-        refreshInstanceLabel();
+        hideSystemBars();
+        refreshLauncherActions();
         showPage(PAGE_HOME);
     }
 
@@ -760,21 +757,69 @@ public final class CarlMenuActivity extends Activity {
         return button;
     }
 
-    @Override protected void onResume() {
+    @Override
+    protected void onResume() {
         super.onResume();
-        if (instanceLabel != null) refreshInstanceLabel();
+        hideSystemBars();
+        CarlTransferState.addListener(transferListener);
+        refreshLauncherActions();
         if (currentPage == PAGE_SETTINGS && runtimeSettingsInfo != null) refreshRuntimeSettingsInfo();
     }
-    private void refreshInstanceLabel() {
-        File base = getFilesDir();
-        String id = CarlInstances.active(base);
-        String name = CarlInstances.name(base, id);
-        File game = CarlInstances.gameDir(base);
-        boolean installed = new File(game, "Vintagestory.dll").isFile()
-                && new File(game, "assets").isDirectory();
-        instanceLabel.setText(name + "\\n" + (installed
-                ? "Arquivos do jogo detectados"
-                : "Sem jogo • importe um .tar.gz"));
+
+    @Override
+    protected void onPause() {
+        CarlTransferState.removeListener(transferListener);
+        super.onPause();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+    }
+
+    private void hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            android.view.WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.hide(android.view.WindowInsets.Type.statusBars()
+                        | android.view.WindowInsets.Type.navigationBars());
+                controller.setSystemBarsBehavior(
+                        android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+    }
+
+    private final CarlTransferState.Listener transferListener = snapshot ->
+            runOnUiThread(() -> applyTransferSnapshot(snapshot));
+
+    private void applyTransferSnapshot(CarlTransferState.Snapshot snapshot) {
+        if (operationStatusCard == null || status == null || transferProgress == null) return;
+        if (snapshot.active) {
+            status.setText(snapshot.message);
+            cancelButton.setVisibility(View.GONE);
+            transferProgress.setVisibility(View.VISIBLE);
+            transferProgress.setIndeterminate(snapshot.indeterminate);
+            if (!snapshot.indeterminate) transferProgress.setProgress(snapshot.progress);
+            operationStatusCard.setVisibility(View.VISIBLE);
+        } else if (!busy) {
+            transferProgress.setIndeterminate(false);
+            transferProgress.setProgress(0);
+            transferProgress.setVisibility(View.GONE);
+            operationStatusCard.setVisibility(View.GONE);
+        }
+    }
+
+    private void refreshLauncherActions() {
         if (footerPlayButton != null) footerPlayButton.setEnabled(!busy);
     }
     private void chooseInstance() {
@@ -787,7 +832,7 @@ public final class CarlMenuActivity extends Activity {
                 .setItems(labels, (d, n) -> {
                     try {
                         CarlInstances.select(getFilesDir(),ids.get(n));
-                        refreshInstanceLabel();
+                        refreshLauncherActions();
                         updateStatus("Instância selecionada: " + labels[n]);
                     } catch(IOException e) { message(e.getMessage()); }
                 }).setNegativeButton("Cancelar",null).show();
@@ -803,7 +848,7 @@ public final class CarlMenuActivity extends Activity {
                 .setPositiveButton("Criar",(d,n)->{
                     try {
                         CarlInstances.create(getFilesDir(),input.getText().toString());
-                        refreshInstanceLabel();
+                        refreshLauncherActions();
                         startActivity(new Intent(this,AssetsCheckActivity.class));
                     } catch(IOException e){message(e.getMessage());}
                 }).show();
@@ -829,7 +874,7 @@ public final class CarlMenuActivity extends Activity {
                                     String err=null;
                                     try{CarlInstances.remove(getFilesDir(),id);}catch(IOException e){err=e.getMessage();}
                                     final String result=err==null?"Instância apagada":err;
-                                    runOnUiThread(()->{message(result);refreshInstanceLabel();});
+                                    runOnUiThread(()->{message(result);refreshLauncherActions();});
                                 },"CarlDeleteInstance").start();
                             }).show();
                 }).setNegativeButton("Cancelar",null).show();
@@ -1044,6 +1089,7 @@ public final class CarlMenuActivity extends Activity {
     private void updateStatus(String line) {
         runOnUiThread(() -> {
             if (operationStatusCard != null) operationStatusCard.setVisibility(View.VISIBLE);
+            if (transferProgress != null) transferProgress.setVisibility(View.GONE);
             if (status != null) status.setText(line == null ? "" : line);
         });
     }

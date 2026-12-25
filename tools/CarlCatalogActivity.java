@@ -87,9 +87,6 @@ public final class CarlCatalogActivity extends Activity {
         installedTab = getIntent().getBooleanExtra("installed", false)
                 || "installed".equalsIgnoreCase(getIntent().getStringExtra("tab"));
 
-        getWindow().setStatusBarColor(0x990a1009);
-        getWindow().setNavigationBarColor(0x990a1009);
-
         FrameLayout root = new FrameLayout(this);
         ImageView backdrop = new ImageView(this);
         backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -169,6 +166,40 @@ public final class CarlCatalogActivity extends Activity {
         if (mode == MODE_VERSIONS) showVersionsBrowser();
         else showModsTab(installedTab);
         setContentView(root);
+        hideSystemBars();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        hideSystemBars();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+    }
+
+    private void hideSystemBars() {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            android.view.WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.hide(android.view.WindowInsets.Type.statusBars()
+                        | android.view.WindowInsets.Type.navigationBars());
+                controller.setSystemBarsBehavior(
+                        android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
     }
 
     private Bitmap loadBackgroundBitmap() {
@@ -420,7 +451,9 @@ public final class CarlCatalogActivity extends Activity {
     }
 
     private void postTransferProgress(String message, long current, long total) {
+        CarlTransferState.update(message, current, total);
         int progress = total > 0 ? (int)Math.max(0, Math.min(1000, current * 1000L / total)) : -1;
+        if (isFinishing() || isDestroyed()) return;
         runOnUiThread(() -> {
             setStatus(message);
             if (downloadProgress != null) {
@@ -435,6 +468,8 @@ public final class CarlCatalogActivity extends Activity {
     }
 
     private void finishTransfer(String message) {
+        CarlTransferState.finish();
+        if (isFinishing() || isDestroyed()) return;
         runOnUiThread(() -> {
             if (downloadProgress != null) {
                 downloadProgress.setIndeterminate(false);
