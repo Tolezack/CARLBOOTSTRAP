@@ -65,29 +65,48 @@ public final class CarlShaderSafe {
         }
     }
 
-    /** Summarises previous shader failures from the client's own log. Read-only. */
+    /** Shows shader pass names and their GLSL linker/compiler messages, without editing game assets. */
     public static String lastFailures(Context ctx) {
         File logs=new File(CarlInstances.dataHome(ctx), ".config/VintagestoryData/Logs");
         File file=new File(logs,"client-main.log");
         if (!file.isFile()) file=new File(logs,"client-main.txt");
-        if (!file.isFile()) return "Sem log anterior para diagnosticar";
+        if (!file.isFile()) return "Sem log anterior para diagnosticar.";
         try {
             long length=file.length();
-            int wanted=(int)Math.min(length, 768 * 1024);
+            int wanted=(int)Math.min(length, 1536 * 1024);
             byte[] chunk=new byte[wanted];
             try (java.io.RandomAccessFile raf=new java.io.RandomAccessFile(file,"r")) {
                 raf.seek(length - wanted);
                 raf.readFully(chunk);
             }
-            String text=new String(chunk,StandardCharsets.UTF_8);
-            java.util.regex.Matcher matcher=java.util.regex.Pattern.compile(
-                    "Link error in shader program for pass ([a-zA-Z0-9_-]+)").matcher(text);
+            String[] lines=new String(chunk,StandardCharsets.UTF_8).split("\\r?\\n");
+            java.util.regex.Pattern errors=java.util.regex.Pattern.compile(
+                    "(?i)(?:Link error in shader program for pass\\s+([a-z0-9_-]+)|Shader compile error in\\s+([a-z0-9_.-]+))");
             java.util.LinkedHashSet<String> found=new java.util.LinkedHashSet<>();
-            while (matcher.find() && found.size()<25) found.add(matcher.group(1));
-            return found.isEmpty()?"Nenhuma falha de shader registrada" :
-                    "Falhas registradas (não corrigidas): "+android.text.TextUtils.join(", ",found);
+            for (int i=0;i<lines.length && found.size()<10;i++) {
+                java.util.regex.Matcher matcher=errors.matcher(lines[i]);
+                if (!matcher.find()) continue;
+                String pass=matcher.group(1)!=null?matcher.group(1):matcher.group(2);
+                StringBuilder detail=new StringBuilder("• ").append(pass).append(": ")
+                        .append(lines[i].trim());
+                for (int n=i+1;n<lines.length && n<=i+6;n++) {
+                    String continuation=lines[n].trim();
+                    if (continuation.isEmpty()
+                            || continuation.matches("^\\d{1,2}\\.\\d{1,2}\\.\\d{4}.*")
+                            || continuation.matches("^\\[[^]]+\\]\\s*(Error|Warning|Notification).*")) break;
+                    if (detail.length()>1100) break;
+                    detail.append("\\n  ").append(continuation);
+                }
+                String block=detail.toString();
+                if (block.length()>1200) block=block.substring(0,1200);
+                found.add(block);
+            }
+            return found.isEmpty()
+                    ? "Nenhum erro de compilação/link GLSL encontrado no trecho recente do client-main.log."
+                    : "Falhas GLSL recentes (passe e mensagem original):\\n"
+                            + android.text.TextUtils.join("\\n",found);
         } catch(Exception e) {
-            return "Não foi possível ler log anterior: "+e.getClass().getSimpleName();
+            return "Não foi possível ler o log de shaders: "+e.getClass().getSimpleName();
         }
     }
 
