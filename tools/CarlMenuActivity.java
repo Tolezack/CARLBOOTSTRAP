@@ -19,8 +19,12 @@ import android.widget.TextView;
 import android.widget.EditText;
 import android.widget.Toast;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -55,21 +59,23 @@ public final class CarlMenuActivity extends Activity {
     private int filesCopied;
     private String fileSubfolder = "";
 
-    // CARLBOOTSTRAP mobile launcher UI v2 — inspired by the Reference launcher screens.
+    // CARLBOOTSTRAP landscape launcher UI v3 — transparent panels over the supplied Reference background.
     private LinearLayout contentColumn;
     private LinearLayout navigationBar;
-    private TextView[] navigationItems = new TextView[4];
+    private TextView[] navigationItems = new TextView[6];
     private int currentPage = 0;
     private Button footerPlayButton;
 
     private static final int PAGE_HOME = 0;
     private static final int PAGE_INSTALLS = 1;
     private static final int PAGE_FILES = 2;
-    private static final int PAGE_SETTINGS = 3;
+    private static final int PAGE_DOWNLOADS = 3;
+    private static final int PAGE_MODS = 4;
+    private static final int PAGE_SETTINGS = 5;
 
     private static final int BG_ROOT = 0xff10170f;
-    private static final int BG_CARD = 0xe51c2918;
-    private static final int BG_CARD_ALT = 0xdd202b1b;
+    private static final int BG_CARD = 0x9a182116;
+    private static final int BG_CARD_ALT = 0x80151d13;
     private static final int ACCENT_GREEN = 0xff9bb86a;
     private static final int ACCENT_AMBER = 0xffbd8140;
     private static final int TEXT_MUTED = 0xffb4b9a9;
@@ -88,140 +94,188 @@ public final class CarlMenuActivity extends Activity {
                     Toast.LENGTH_LONG).show();
         }
 
-        getWindow().setStatusBarColor(0xff0c120b);
-        getWindow().setNavigationBarColor(0xff0c120b);
+        getWindow().setStatusBarColor(0x990a1009);
+        getWindow().setNavigationBarColor(0x990a1009);
+
+        // Full-screen scenic background is optional until Reference/background.png is supplied.
+        FrameLayout root = new FrameLayout(this);
+        ImageView backdrop = new ImageView(this);
+        backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        Bitmap backgroundBitmap = loadBackgroundBitmap();
+        if (backgroundBitmap != null) backdrop.setImageBitmap(backgroundBitmap);
+        else backdrop.setBackgroundColor(BG_ROOT);
+        root.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
+        View tint = new View(this);
+        tint.setBackgroundColor(0x8f070c07);
+        root.addView(tint, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout shell = new LinearLayout(this);
-        shell.setOrientation(LinearLayout.VERTICAL);
-        shell.setBackground(makeBackground(
-                new int[]{0xff26351c, BG_ROOT, 0xff111710},
-                GradientDrawable.Orientation.TOP_BOTTOM, 0, 0xff33442a));
-        shell.setPadding(dp(14), dp(9), dp(14), dp(7));
+        shell.setOrientation(LinearLayout.HORIZONTAL);
+        shell.setPadding(dp(9), dp(8), dp(9), dp(8));
+        root.addView(shell, new FrameLayout.LayoutParams(-1, -1));
 
-        // Brand header — compact on phones, with the same dark/green visual language
-        // as the desktop reference launcher.
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(4), dp(5), dp(4), dp(11));
+        // Reference-style left rail: square edges, thin separators and translucent surfaces.
+        LinearLayout sidebar = new LinearLayout(this);
+        sidebar.setOrientation(LinearLayout.VERTICAL);
+        sidebar.setPadding(dp(12), dp(13), dp(12), dp(10));
+        sidebar.setBackgroundColor(0xc710170f);
+        shell.addView(sidebar, new LinearLayout.LayoutParams(dp(176), -1));
 
+        LinearLayout brandRow = new LinearLayout(this);
+        brandRow.setOrientation(LinearLayout.HORIZONTAL);
+        brandRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView logo = new TextView(this);
         logo.setText("V");
         logo.setTextColor(Color.WHITE);
         logo.setTextSize(22);
         logo.setGravity(Gravity.CENTER);
         logo.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        logo.setBackground(makeBackground(new int[]{0xff71894b, 0xff364b2a},
-                GradientDrawable.Orientation.TL_BR, dp(13), 0xff9dbb69));
-        header.addView(logo, new LinearLayout.LayoutParams(dp(43), dp(43)));
+        logo.setBackground(makeBackground(new int[]{0xb47c9850, 0x99506439},
+                GradientDrawable.Orientation.TL_BR, 0, 0x557f985e));
+        brandRow.addView(logo, new LinearLayout.LayoutParams(dp(39), dp(39)));
 
         LinearLayout brandText = new LinearLayout(this);
         brandText.setOrientation(LinearLayout.VERTICAL);
-        brandText.setPadding(dp(11), 0, 0, 0);
-        TextView brand = new TextView(this);
-        brand.setText("CARLBOOTSTRAP");
-        brand.setTextColor(Color.WHITE);
-        brand.setTextSize(17);
+        brandText.setPadding(dp(9), 0, 0, 0);
+        TextView brand = addText(brandText, "CARLBOOTSTRAP", 13, Color.WHITE);
         brand.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        brandText.addView(brand);
-        TextView subtitle = new TextView(this);
-        subtitle.setText("VINTAGE STORY • ANDROID ARM64");
-        subtitle.setTextColor(TEXT_MUTED);
-        subtitle.setTextSize(9);
-        subtitle.setLetterSpacing(0.07f);
-        brandText.addView(subtitle);
-        header.addView(brandText, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView subtitle = addText(brandText, "VINTAGE STORY", 8, TEXT_MUTED);
+        subtitle.setLetterSpacing(0.08f);
+        brandRow.addView(brandText, new LinearLayout.LayoutParams(0, -2, 1));
+        sidebar.addView(brandRow);
 
+        View railDivider = new View(this);
+        railDivider.setBackgroundColor(0x557f9565);
+        LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(-1, dp(1));
+        dividerParams.topMargin = dp(15);
+        dividerParams.bottomMargin = dp(12);
+        sidebar.addView(railDivider, dividerParams);
+
+        navigationBar = new LinearLayout(this);
+        navigationBar.setOrientation(LinearLayout.VERTICAL);
+        navigationBar.setGravity(Gravity.TOP);
+        String[] labels = {"Início", "Instalações", "Versões", "Mods", "Arquivos", "Ajustes"};
+        String[] icons = {"⌂", "▦", "↓", "✣", "▤", "⚙"};
+        for (int i = 0; i < labels.length; i++) {
+            final int page = i;
+            TextView item = new TextView(this);
+            item.setText(icons[i] + "    " + labels[i]);
+            item.setTextColor(TEXT_MUTED);
+            item.setTextSize(12);
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setPadding(dp(11), 0, dp(7), 0);
+            item.setBackground(makeBackground(new int[]{0x0010170f, 0x0010170f},
+                    GradientDrawable.Orientation.TOP_BOTTOM, 0, Color.TRANSPARENT));
+            LinearLayout.LayoutParams navParams = new LinearLayout.LayoutParams(-1, dp(43));
+            navParams.bottomMargin = dp(3);
+            navigationBar.addView(item, navParams);
+            navigationItems[i] = item;
+            item.setOnClickListener(v -> showPage(page));
+        }
+        sidebar.addView(navigationBar, new LinearLayout.LayoutParams(-1, 0, 1));
+        TextView railFooter = addText(sidebar, "ANDROID ARM64  •  OPENGL", 8, 0xffa8b497);
+        railFooter.setLetterSpacing(0.04f);
+
+        // Main workspace.
+        LinearLayout main = new LinearLayout(this);
+        main.setOrientation(LinearLayout.VERTICAL);
+        main.setPadding(dp(17), dp(7), dp(14), dp(5));
+        shell.addView(main, new LinearLayout.LayoutParams(0, -1, 1));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(4), dp(1), dp(3), dp(7));
+        TextView headerTitle = addText(header, "VINTAGE STORY  /  GAME LAUNCHER", 10, 0xffd0d9c4);
+        headerTitle.setLetterSpacing(0.09f);
+        header.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         TextView headerSettings = new TextView(this);
         headerSettings.setText("⚙");
         headerSettings.setTextColor(0xffe4e8d9);
-        headerSettings.setTextSize(21);
+        headerSettings.setTextSize(18);
         headerSettings.setGravity(Gravity.CENTER);
-        headerSettings.setBackground(makeBackground(new int[]{0xdd263323, 0xdd171f16},
-                GradientDrawable.Orientation.TOP_BOTTOM, dp(11), 0xff40513a));
+        headerSettings.setBackground(makeBackground(new int[]{0x88263123, 0x77171f16},
+                GradientDrawable.Orientation.TOP_BOTTOM, 0, 0x557f9565));
         headerSettings.setOnClickListener(v -> showPage(PAGE_SETTINGS));
-        header.addView(headerSettings, new LinearLayout.LayoutParams(dp(43), dp(43)));
-        shell.addView(header);
+        header.addView(headerSettings, new LinearLayout.LayoutParams(dp(39), dp(35)));
+        main.addView(header);
 
-        // Page content scrolls independently; footer and navigation stay visible.
+        // Page content scrolls independently; the left rail and launch controls stay visible.
         ScrollView pageScroll = new ScrollView(this);
         pageScroll.setFillViewport(true);
         pageScroll.setClipToPadding(false);
         contentColumn = new LinearLayout(this);
         contentColumn.setOrientation(LinearLayout.VERTICAL);
-        contentColumn.setPadding(dp(2), dp(7), dp(2), dp(16));
+        contentColumn.setPadding(dp(2), dp(10), dp(2), dp(15));
         pageScroll.addView(contentColumn, new ScrollView.LayoutParams(-1, -2));
-        shell.addView(pageScroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        main.addView(pageScroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        // Persistent operation status so a long copy never disappears when changing tabs.
-        LinearLayout statusCard = makeCard(shell, BG_CARD_ALT);
-        statusCard.setPadding(dp(12), dp(8), dp(12), dp(8));
+        // Persistent operation status, now a flat translucent strip.
+        LinearLayout statusCard = makeCard(main, BG_CARD_ALT);
+        statusCard.setOrientation(LinearLayout.HORIZONTAL);
+        statusCard.setGravity(Gravity.CENTER_VERTICAL);
+        statusCard.setPadding(dp(10), dp(5), dp(10), dp(5));
         status = new TextView(this);
         status.setText("Pronto. Escolha uma instalação ou importe seus arquivos.");
         status.setTextColor(TEXT_MUTED);
-        status.setTextSize(11);
-        status.setMaxLines(3);
-        statusCard.addView(status, new LinearLayout.LayoutParams(-1, -2));
-        cancelButton = addButton(statusCard, "CANCELAR CÓPIA", () -> cancelled = true);
+        status.setTextSize(10);
+        status.setMaxLines(2);
+        statusCard.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
+        cancelButton = addButton(statusCard, "CANCELAR", () -> cancelled = true);
         cancelButton.setVisibility(View.GONE);
+        cancelButton.setMinHeight(dp(34));
 
-        // Sticky active installation + play action, matching the reference launcher's footer.
+        // Active installation and prominent amber launch action.
         LinearLayout footer = new LinearLayout(this);
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER_VERTICAL);
-        footer.setPadding(dp(10), dp(8), dp(8), dp(8));
-        footer.setBackground(makeBackground(new int[]{0xff273321, 0xff182116},
-                GradientDrawable.Orientation.TOP_BOTTOM, dp(14), 0xff3c5034));
+        footer.setPadding(dp(11), dp(6), dp(7), dp(6));
+        footer.setBackground(makeBackground(new int[]{0xaa172117, 0x99101610},
+                GradientDrawable.Orientation.TOP_BOTTOM, 0, 0x557f9565));
         LinearLayout footerInfo = new LinearLayout(this);
         footerInfo.setOrientation(LinearLayout.VERTICAL);
         footerInfo.setPadding(dp(3), dp(1), dp(7), dp(1));
-        TextView activeCaption = new TextView(this);
-        activeCaption.setText("INSTALAÇÃO ATIVA");
-        activeCaption.setTextColor(ACCENT_GREEN);
-        activeCaption.setTextSize(9);
-        activeCaption.setLetterSpacing(0.08f);
-        footerInfo.addView(activeCaption);
-        instanceLabel = new TextView(this);
-        instanceLabel.setTextColor(Color.WHITE);
-        instanceLabel.setTextSize(12);
+        TextView activeCaption = addText(footerInfo, "INSTALAÇÃO ATIVA", 8, ACCENT_GREEN);
+        activeCaption.setLetterSpacing(0.09f);
+        instanceLabel = addText(footerInfo, "", 11, Color.WHITE);
         instanceLabel.setMaxLines(2);
-        footerInfo.addView(instanceLabel);
         footer.addView(footerInfo, new LinearLayout.LayoutParams(0, -2, 1));
 
         footerPlayButton = addPrimaryButton(footer, "▶  JOGAR", this::launchGame);
-        LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(dp(126), dp(48));
+        LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(dp(132), dp(42));
         footerPlayButton.setLayoutParams(playParams);
-        footer.addView(new View(this), new LinearLayout.LayoutParams(dp(0), 1));
-        shell.addView(footer, new LinearLayout.LayoutParams(-1, -2));
+        footer.addView(new View(this), new LinearLayout.LayoutParams(dp(2), 1));
+        main.addView(footer, new LinearLayout.LayoutParams(-1, -2));
 
-        navigationBar = new LinearLayout(this);
-        navigationBar.setOrientation(LinearLayout.HORIZONTAL);
-        navigationBar.setGravity(Gravity.CENTER);
-        navigationBar.setPadding(dp(3), dp(7), dp(3), dp(2));
-        for (int i = 0; i < 4; i++) {
-            final int page = i;
-            String[] labels = {"Início", "Instalações", "Arquivos", "Ajustes"};
-            String[] icons = {"⌂", "▦", "▣", "⚙"};
-            TextView item = new TextView(this);
-            item.setText(icons[i] + "\n" + labels[i]);
-            item.setTextColor(TEXT_MUTED);
-            item.setTextSize(10);
-            item.setGravity(Gravity.CENTER);
-            item.setLineSpacing(dp(1), 1.0f);
-            item.setPadding(dp(2), dp(7), dp(2), dp(7));
-            item.setBackground(makeBackground(new int[]{0x0010170f, 0x0010170f},
-                    GradientDrawable.Orientation.TOP_BOTTOM, dp(11), Color.TRANSPARENT));
-            LinearLayout.LayoutParams navParams = new LinearLayout.LayoutParams(0, dp(53), 1);
-            navParams.setMargins(dp(2), 0, dp(2), 0);
-            navigationBar.addView(item, navParams);
-            navigationItems[i] = item;
-            item.setOnClickListener(v -> showPage(page));
-        }
-        shell.addView(navigationBar, new LinearLayout.LayoutParams(-1, -2));
-
-        setContentView(shell);
+        setContentView(root);
         refreshInstanceLabel();
         showPage(PAGE_HOME);
+    }
+
+    private Bitmap loadBackgroundBitmap() {
+        String[] names = {"carlbootstrap-background.webp", "carlbootstrap-background.png",
+                "carlbootstrap-background.jpg", "carlbootstrap-background.jpeg"};
+        for (String name : names) {
+            try (InputStream in = getAssets().open(name)) {
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeStream(in, null, bounds);
+                int targetW = getResources().getDisplayMetrics().widthPixels;
+                int targetH = getResources().getDisplayMetrics().heightPixels;
+                int sample = 1;
+                while (bounds.outWidth / (sample * 2) >= targetW
+                        && bounds.outHeight / (sample * 2) >= targetH) sample *= 2;
+                try (InputStream decoded = getAssets().open(name)) {
+                    BitmapFactory.Options options = new BitmapFactory.Options();
+                    options.inSampleSize = sample;
+                    options.inPreferredConfig = Bitmap.Config.RGB_565;
+                    return BitmapFactory.decodeStream(decoded, null, options);
+                }
+            } catch (IOException ignored) {
+                // The user-provided Reference background is optional during development.
+            }
+        }
+        return null;
     }
 
     private void launchGame() {
@@ -230,31 +284,69 @@ public final class CarlMenuActivity extends Activity {
     }
 
     private void showPage(int page) {
+        if (page < PAGE_HOME || page > PAGE_SETTINGS) page = PAGE_HOME;
         currentPage = page;
         contentColumn.removeAllViews();
         String[] overlines = {"PAINEL PRINCIPAL", "GERENCIAR INSTALAÇÕES",
-                "ARQUIVOS DO JOGO", "PREFERÊNCIAS"};
+                "ARQUIVOS DO JOGO", "CATÁLOGO DE VERSÕES",
+                "MODS DO VINTAGE STORY", "PREFERÊNCIAS"};
         String[] titles = {"Seu mundo começa aqui", "Suas instalações",
-                "Arquivos e conteúdo", "Configurações"};
+                "Arquivos e conteúdo", "Versões do Vintage Story",
+                "Gerenciador de mods", "Configurações"};
         String[] descriptions = {
                 "Abra o Vintage Story ou continue organizando suas instâncias.",
                 "Mantenha versões e mundos separados, sem misturar os saves.",
                 "Atualize arquivos modificados sem apagar o restante da instalação.",
+                "Consulte o arquivo de versões e baixe releases pelo VSVersions.",
+                "Explore o banco oficial de mods e gerencie os arquivos instalados.",
                 "Ajuste o launcher, o runtime .NET e os controles."
         };
-        addText(contentColumn, overlines[page], 10, ACCENT_GREEN);
+        addText(contentColumn, overlines[page], 9, ACCENT_GREEN);
         TextView title = addText(contentColumn, titles[page], 25, Color.WHITE);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        TextView description = addText(contentColumn, descriptions[page], 13, TEXT_MUTED);
-        description.setPadding(0, 0, 0, dp(15));
+        TextView description = addText(contentColumn, descriptions[page], 12, TEXT_MUTED);
+        description.setPadding(0, 0, 0, dp(12));
 
         if (page == PAGE_HOME) buildHomePage();
         else if (page == PAGE_INSTALLS) buildInstallPage();
         else if (page == PAGE_FILES) buildFilesPage();
+        else if (page == PAGE_DOWNLOADS) buildDownloadsPage();
+        else if (page == PAGE_MODS) buildModsPage();
         else buildSettingsPage();
 
         updateNavigationSelection();
         if (footerPlayButton != null) footerPlayButton.setEnabled(!busy);
+    }
+
+    private void buildDownloadsPage() {
+        LinearLayout catalog = makeCard(contentColumn, BG_CARD);
+        addText(catalog, "ARQUIVO EXTERNO", 9, ACCENT_GREEN);
+        addText(catalog, "Abra o VSVersions dentro do launcher. Escolha a versão e a plataforma; "
+                + "os arquivos baixados ficam em Downloads do Android.", 12, Color.WHITE);
+        addPrimaryButton(catalog, "ABRIR CATÁLOGO DE VERSÕES", () -> openCatalog("versions"));
+        addText(catalog, "A página oferece pacotes para diferentes sistemas. O pacote Linux "
+                + "x64 não é automaticamente compatível com Android ARM64/Bionic; confira a "
+                + "plataforma antes de importar o arquivo.", 10, TEXT_MUTED);
+    }
+
+    private void buildModsPage() {
+        LinearLayout mods = makeCard(contentColumn, BG_CARD);
+        addText(mods, "VINTAGE STORY MOD DB", 9, ACCENT_GREEN);
+        addText(mods, "Navegue pelo banco oficial, instale arquivos ZIP diretamente na pasta "
+                + "Mods da instância atual ou remova mods instalados.", 12, Color.WHITE);
+        addPrimaryButton(mods, "ABRIR BANCO DE MODS", () -> openCatalog("mods"));
+        addButton(mods, "GERENCIAR MODS INSTALADOS", () -> {
+            Intent intent = new Intent(this, CarlCatalogActivity.class);
+            intent.putExtra("mode", "mods");
+            intent.putExtra("tab", "installed");
+            startActivity(intent);
+        });
+    }
+
+    private void openCatalog(String mode) {
+        Intent intent = new Intent(this, CarlCatalogActivity.class);
+        intent.putExtra("mode", mode);
+        startActivity(intent);
     }
 
     private void buildHomePage() {
@@ -389,10 +481,10 @@ public final class CarlMenuActivity extends Activity {
             boolean active = i == currentPage;
             item.setTextColor(active ? 0xffe3efc9 : TEXT_MUTED);
             item.setBackground(makeBackground(
-                    active ? new int[]{0xff364a2c, 0xff253421}
+                    active ? new int[]{0x99617d43, 0x77334429}
                             : new int[]{0x0010170f, 0x0010170f},
-                    GradientDrawable.Orientation.TOP_BOTTOM, dp(11),
-                    active ? 0xff718a51 : Color.TRANSPARENT));
+                    GradientDrawable.Orientation.TOP_BOTTOM, 0,
+                    active ? 0x887f9b5a : Color.TRANSPARENT));
         }
     }
 
@@ -408,8 +500,8 @@ public final class CarlMenuActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(14), dp(13), dp(14), dp(13));
-        card.setBackground(makeBackground(new int[]{color, BG_CARD_ALT},
-                GradientDrawable.Orientation.TOP_BOTTOM, dp(15), 0xff3c4b34));
+        card.setBackground(makeBackground(new int[]{color, 0x66101810},
+                GradientDrawable.Orientation.TOP_BOTTOM, 0, 0x557f9565));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.bottomMargin = dp(12);
         parent.addView(card, params);
@@ -435,8 +527,8 @@ public final class CarlMenuActivity extends Activity {
         button.setAllCaps(false);
         button.setMinHeight(dp(48));
         button.setPadding(dp(13), dp(8), dp(13), dp(8));
-        button.setBackground(makeBackground(new int[]{0xff394832, 0xff253123},
-                GradientDrawable.Orientation.TOP_BOTTOM, dp(11), 0xff526848));
+        button.setBackground(makeBackground(new int[]{0x9946573b, 0x88303d2a},
+                GradientDrawable.Orientation.TOP_BOTTOM, 0, 0x667b925f));
         button.setOnClickListener(v -> fn.run());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.bottomMargin = dp(7);
@@ -453,8 +545,8 @@ public final class CarlMenuActivity extends Activity {
         button.setAllCaps(false);
         button.setMinHeight(dp(49));
         button.setPadding(dp(14), dp(8), dp(14), dp(8));
-        button.setBackground(makeBackground(new int[]{0xffc28a48, ACCENT_AMBER},
-                GradientDrawable.Orientation.TOP_BOTTOM, dp(12), 0xffe1ad69));
+        button.setBackground(makeBackground(new int[]{0xe0c28a48, 0xd0a9703d},
+                GradientDrawable.Orientation.TOP_BOTTOM, 0, 0x99e1ad69));
         button.setOnClickListener(v -> fn.run());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.topMargin = dp(8);
