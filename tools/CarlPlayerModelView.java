@@ -573,7 +573,8 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             applyTextureParts(parts, entityTexturePaths);
             applyWornSkinTextures();
             JSONObject shapeTextures = baseShape.optJSONObject("textures");
-            addShape(baseShape, identity(), entityTexturePaths, shapeTextures, true);
+            float[] playerShapeTransform = createPlayerShapeTransform(shapeSpec);
+            addShape(baseShape, playerShapeTransform, entityTexturePaths, shapeTextures, true);
 
             for (int i = 0; i < parts.length(); i++) {
                 JSONObject part = parts.optJSONObject(i);
@@ -594,41 +595,19 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 JSONObject partShape = store.readJson("shapes", partShapePath);
                 if (partShape == null) continue;
 
-                // Vanilla's EntityBehaviorExtraSkinnable subclasses every skin shape
-                // with "skinpart-" before attaching it. This prefixes element names,
-                // face texture codes and TextureSizes keys. Root elements without a
-                // StepParentName are deliberately invisible.
-                float[] parent = identity();
-                JSONObject parentData = shapeSource.optJSONObject("stepParentElementTo");
-                if (parentData == null) parentData = variant.optJSONObject("stepParentElementTo");
-                String parentName = parentData == null ? ""
-                        : parentData.optString("elementName", parentData.optString("ElementName", ""));
-                boolean wholePartAttached = false;
-                if (!parentName.isEmpty()) {
-                    float[] found = anchors.get(parentName.toLowerCase(Locale.ROOT));
-                    if (found != null) {
-                        parent = found.clone();
-                        wholePartAttached = true;
-                    }
-                }
-                applyModelTransform(parent, parentData);
-
+                // EntityBehaviorExtraSkinnable calls SubclassForStepParenting("skinpart-")
+                // and then Shape.StepParentShape(partShape). It does not apply a
+                // separate stepParentElementTo transform: each shape element must
+                // attach through its own StepParentName, exactly like vanilla.
                 JSONObject rawPartTextures = partShape.optJSONObject("textures");
                 JSONObject prefixedPartTextures = new JSONObject();
                 Map<String, String> partTexturePaths = new HashMap<>(entityTexturePaths);
                 if (rawPartTextures != null) {
                     copyTextureMembersWithPrefix(rawPartTextures, prefixedPartTextures, "skinpart-");
-                    JSONArray textureNames = rawPartTextures.names();
-                    for (int t = 0; textureNames != null && t < textureNames.length(); t++) {
-                        String key = textureNames.optString(t, "");
-                        String texture = texturePath(rawPartTextures.opt(key));
-                        if (!key.isEmpty() && !texture.isEmpty()) {
-                            partTexturePaths.put("skinpart-" + key, texture);
-                        }
-                    }
+                    addTexturePaths(partTexturePaths, rawPartTextures, "skinpart-", selected, "", "default");
                 }
-                addShape(partShape, parent, partTexturePaths, prefixedPartTextures,
-                        false, !wholePartAttached, "skinpart-");
+                addShape(partShape, identity(), partTexturePaths, prefixedPartTextures,
+                        false, true, "skinpart-");
             }
 
             addWornGear(entityTexturePaths);
@@ -862,8 +841,8 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 JSONObject shape = store.readJson("shapes", shapePath);
                 if (shape == null) continue;
 
-                JSONObject textures = resolveAttachedTextures(attachable, shapeVariant, slotCode);
-                if (textures == null) textures = item.optJSONObject("textures");
+                JSONObject itemTextures = item.optJSONObject("textures");
+                JSONObject attachedTextures = resolveAttachedTextures(attachable, shapeVariant, slotCode);
 
                 String prefix = attachable == null ? "" : attachable.optString("texturePrefixCode", "");
                 if (useSlotPrefix) prefix = prefix.isEmpty() ? slotCode : prefix + "-" + slotCode;
@@ -871,20 +850,20 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 JSONObject combinedTextures = new JSONObject();
                 JSONObject shapeTextures = shape.optJSONObject("textures");
                 if (shapeTextures != null) copyTextureMembersWithPrefix(shapeTextures, combinedTextures, prefix);
-                if (textures != null) copyTextureMembersWithPrefix(textures, combinedTextures, prefix);
+                // IAttachableToEntity.CollectTexturesFromCollectible() gives item
+                // textures precedence over the shape's own texture table.
+                if (itemTextures != null) copyTextureMembersWithPrefix(itemTextures, combinedTextures, prefix);
+                // GetAttachedTextures() is applied after the collectible textures
+                // and therefore has the final word for matching texture codes.
+                if (attachedTextures != null) copyTextureMembersWithPrefix(attachedTextures, combinedTextures, prefix);
 
                 Map<String, String> gearPaths = new HashMap<>(entityTexturePaths);
-                if (textures != null) {
-                    JSONArray names = textures.names();
-                    for (int i = 0; names != null && i < names.length(); i++) {
-                        String key = names.optString(i, "");
-                        String prefixedKey = prefix + key;
-                        String texture = resolveWearablePath(texturePath(textures.opt(key)),
-                                shapeVariant, textureVariant, slotCode);
-                        if (!prefixedKey.isEmpty() && !texture.isEmpty()) gearPaths.put(prefixedKey, texture);
-                    }
-                }
+                addTexturePaths(gearPaths, shapeTextures, prefix, shapeVariant, textureVariant, slotCode);
+                addTexturePaths(gearPaths, itemTextures, prefix, shapeVariant, textureVariant, slotCode);
+                addTexturePaths(gearPaths, attachedTextures, prefix, shapeVariant, textureVariant, slotCode);
 
+                JSONArray ignoredElements = shapeSource == null ? null : shapeSource.optJSONArray("ignoreElements");
+                removeIgnoredElements(shape, ignoredElements);
                 addShape(shape, identity(), gearPaths, combinedTextures,
                         false, true, prefix);
 
@@ -904,7 +883,11 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                         JSONObject overlayShapeTextures = overlayShape.optJSONObject("textures");
                         if (overlayShapeTextures != null) copyTextureMembersWithPrefix(
                                 overlayShapeTextures, overlayTextures, prefix);
-                        if (textures != null) copyTextureMembersWithPrefix(textures, overlayTextures, prefix);
+                        if (itemTextures != null) copyTextureMembersWithPrefix(itemTextures, overlayTextures, prefix);
+                        if (attachedTextures != null) copyTextureMembersWithPrefix(attachedTextures, overlayTextures, prefix);
+                        if (overlayDef.optJSONArray("ignoreElements") != null) {
+                            removeIgnoredElements(overlayShape, overlayDef.optJSONArray("ignoreElements"));
+                        }
                         addShape(overlayShape, identity(), gearPaths, overlayTextures,
                                 false, true, prefix);
                     }
@@ -974,6 +957,72 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             return value.matches(regex.append('$').toString());
         }
 
+        private static void addTexturePaths(Map<String, String> target, JSONObject textures,
+                                             String prefix, String shapeVariant,
+                                             String textureVariant, String slotCode) {
+            if (textures == null) return;
+            JSONArray names = textures.names();
+            for (int i = 0; names != null && i < names.length(); i++) {
+                String key = names.optString(i, "");
+                if (key.isEmpty()) continue;
+                String path = resolveWearablePath(texturePath(textures.opt(key)),
+                        shapeVariant, textureVariant, slotCode);
+                if (!path.isEmpty()) target.put((prefix == null ? "" : prefix) + key, path);
+            }
+        }
+
+        private static void removeIgnoredElements(JSONObject shape, JSONArray ignored) throws org.json.JSONException {
+            if (shape == null || ignored == null || ignored.length() == 0) return;
+            Set<String> names = new HashSet<>();
+            for (int i = 0; i < ignored.length(); i++) {
+                String name = ignored.optString(i, "");
+                if (!name.isEmpty()) names.add(name.toLowerCase(Locale.ROOT));
+            }
+            removeIgnoredElementsRecursive(shape.optJSONArray("elements"), names);
+        }
+
+        private static void removeIgnoredElementsRecursive(JSONArray elements, Set<String> ignored)
+                throws org.json.JSONException {
+            if (elements == null || ignored.isEmpty()) return;
+            for (int i = elements.length() - 1; i >= 0; i--) {
+                JSONObject element = elements.optJSONObject(i);
+                if (element == null) continue;
+                String name = element.optString("name", element.optString("Name", ""));
+                if (!name.isEmpty() && ignored.contains(name.toLowerCase(Locale.ROOT))) {
+                    elements.remove(i);
+                    continue;
+                }
+                removeIgnoredElementsRecursive(element.optJSONArray("children"), ignored);
+            }
+        }
+
+        private static float[] createPlayerShapeTransform(JSONObject shapeSpec) {
+            JSONObject shape = shapeSpec == null ? new JSONObject() : shapeSpec;
+            float[] composite = identity();
+            float[] offset = new float[]{
+                    (float) shape.optDouble("offsetX", 0),
+                    (float) shape.optDouble("offsetY", 0),
+                    (float) shape.optDouble("offsetZ", 0)
+            };
+            Matrix.translateM(composite, 0, offset[0], offset[1], offset[2]);
+            Matrix.translateM(composite, 0, 0.5f, 0.5f, 0.5f);
+            Matrix.rotateM(composite, 0, (float) shape.optDouble("rotateX", 0), 1f, 0f, 0f);
+            Matrix.rotateM(composite, 0, (float) shape.optDouble("rotateY", 0), 0f, 1f, 0f);
+            Matrix.rotateM(composite, 0, (float) shape.optDouble("rotateZ", 0), 0f, 0f, 1f);
+            Matrix.translateM(composite, 0, -0.5f, -0.5f, -0.5f);
+
+            // EntityPlayerShapeRenderer applies (90 + shape.rotateY) to the model
+            // so its local forward axis faces the same direction as a live player.
+            float[] playerYaw = identity();
+            Matrix.translateM(playerYaw, 0, 0.5f, 0f, 0.5f);
+            Matrix.rotateM(playerYaw, 0, 90f, 0f, 1f, 0f);
+            Matrix.translateM(playerYaw, 0, -0.5f, 0f, -0.5f);
+
+            float[] result = new float[16];
+            Matrix.multiplyMM(result, 0, playerYaw, 0, composite, 0);
+            return result;
+        }
+
         private static void copyTextureMembersWithPrefix(JSONObject source, JSONObject target,
                                                           String prefix) throws org.json.JSONException {
             JSONArray names = source.names();
@@ -1002,7 +1051,9 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                     .replace("{shapevariant}", shapeVariant).replace("{shapeVariant}", shapeVariant);
             if (textureVariant != null) result = result.replace("{additionalvariant}", textureVariant)
                     .replace("{texturevariant}", textureVariant).replace("{textureVariant}", textureVariant);
-            if (slotCode != null) result = result.replace("{slot}", slotCode).replace("{Slot}", slotCode);
+            if (slotCode != null) result = result.replace("{slot}", slotCode)
+                    .replace("{Slot}", slotCode).replace("{slotcode}", slotCode)
+                    .replace("{slotCode}", slotCode);
             return result;
         }
 
@@ -1078,8 +1129,9 @@ public final class CarlPlayerModelView extends GLSurfaceView {
 
                 String overlayPath = texturePath(variant.opt("texture"));
                 if (overlayPath.isEmpty()) {
-                    overlayPath = resolveSkinTemplate(texturePath(part.opt("textureTemplate")), selected, parts);
+                    overlayPath = texturePath(part.opt("textureTemplate"));
                 }
+                overlayPath = resolveSkinTemplate(overlayPath, selected, parts);
                 if (overlayPath.isEmpty()) continue;
                 Bitmap overlay = store.readTexture(overlayPath);
                 if (overlay == null) continue;
