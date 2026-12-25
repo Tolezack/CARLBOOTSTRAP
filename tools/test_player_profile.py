@@ -51,6 +51,8 @@ def main():
         "prefixedPartTextures", "partTexturePaths", '"skinpart-"',
         "String textureVariant, String slotCode)",
         "createPlayerShapeTransform", "playerShapeTransform",
+        "private volatile float yaw = 180f;", "attached = true;",
+        "return key.contains(\"/\") ? key : null;",
         "VSMC_CUBE_VERTICES", "VSMC_CUBE_UV", "VSMC_TRIANGLES",
         "official VSMC2 ShapeTesselator", "flipZ",
         "variant != null && !variant.isEmpty()",
@@ -109,6 +111,7 @@ def main():
     assert "createPlayerShapeTransform(shapeSpec)" in model
     assert "Matrix.scaleM(flipZ, 0, 1f, 1f, -1f)" in model
     assert "Matrix.rotateM(playerYaw" not in model
+    assert "return bitmap == null ? mainTexture : bitmap;" not in model
     assert "int uvIndex = 2 * ((turns + index) % 4) + faceIndex * 8" in model
     assert "VSMC_TRIANGLES" in model
     assert "copyResolvedTextureMembersWithPrefix(" in model
@@ -133,7 +136,7 @@ def main():
     assert "VSMC_CUBE_UV" in model
     assert "int uvIndex = 2 * ((turns + index) % 4) + faceIndex * 8" in model
 
-    print("PASS: per-world appearance, vanilla player yaw, skin-part attachment, texture templates, wearable texture precedence and front-facing profile")
+    print("PASS: per-world appearance, 180-degree front-facing preview, step-parent visibility, exact texture lookup, skin templates and wearable precedence")
 
 
 if __name__ == "__main__":
