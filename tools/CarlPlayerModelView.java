@@ -832,13 +832,16 @@ public final class CarlPlayerModelView extends GLSurfaceView {
 
                 JSONObject combinedTextures = new JSONObject();
                 JSONObject shapeTextures = shape.optJSONObject("textures");
-                if (shapeTextures != null) copyTextureMembersWithPrefix(shapeTextures, combinedTextures, prefix);
+                if (shapeTextures != null) copyResolvedTextureMembersWithPrefix(
+                        shapeTextures, combinedTextures, prefix, shapeVariant, textureVariant, slotCode);
                 // IAttachableToEntity.CollectTexturesFromCollectible() gives item
                 // textures precedence over the shape's own texture table.
-                if (itemTextures != null) copyTextureMembersWithPrefix(itemTextures, combinedTextures, prefix);
+                if (itemTextures != null) copyResolvedTextureMembersWithPrefix(
+                        itemTextures, combinedTextures, prefix, shapeVariant, textureVariant, slotCode);
                 // GetAttachedTextures() is applied after the collectible textures
                 // and therefore has the final word for matching texture codes.
-                if (attachedTextures != null) copyTextureMembersWithPrefix(attachedTextures, combinedTextures, prefix);
+                if (attachedTextures != null) copyResolvedTextureMembersWithPrefix(
+                        attachedTextures, combinedTextures, prefix, shapeVariant, textureVariant, slotCode);
 
                 Map<String, String> gearPaths = new HashMap<>(entityTexturePaths);
                 addTexturePaths(gearPaths, shapeTextures, prefix, shapeVariant, textureVariant, slotCode);
@@ -864,10 +867,12 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                         if (overlayShape == null) continue;
                         JSONObject overlayTextures = new JSONObject();
                         JSONObject overlayShapeTextures = overlayShape.optJSONObject("textures");
-                        if (overlayShapeTextures != null) copyTextureMembersWithPrefix(
-                                overlayShapeTextures, overlayTextures, prefix);
-                        if (itemTextures != null) copyTextureMembersWithPrefix(itemTextures, overlayTextures, prefix);
-                        if (attachedTextures != null) copyTextureMembersWithPrefix(attachedTextures, overlayTextures, prefix);
+                        if (overlayShapeTextures != null) copyResolvedTextureMembersWithPrefix(
+                                overlayShapeTextures, overlayTextures, prefix, shapeVariant, textureVariant, slotCode);
+                        if (itemTextures != null) copyResolvedTextureMembersWithPrefix(
+                                itemTextures, overlayTextures, prefix, shapeVariant, textureVariant, slotCode);
+                        if (attachedTextures != null) copyResolvedTextureMembersWithPrefix(
+                                attachedTextures, overlayTextures, prefix, shapeVariant, textureVariant, slotCode);
                         if (overlayDef.optJSONArray("ignoreElements") != null) {
                             removeIgnoredElements(overlayShape, overlayDef.optJSONArray("ignoreElements"));
                         }
@@ -1009,6 +1014,26 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             float[] result = new float[16];
             Matrix.multiplyMM(result, 0, playerYaw, 0, composite, 0);
             return result;
+        }
+
+        private static void copyResolvedTextureMembersWithPrefix(JSONObject source, JSONObject target,
+                                                                      String prefix, String shapeVariant,
+                                                                      String textureVariant, String slotCode)
+                throws org.json.JSONException {
+            if (source == null || target == null) return;
+            JSONArray names = source.names();
+            for (int i = 0; names != null && i < names.length(); i++) {
+                String key = names.optString(i, "");
+                if (key.isEmpty()) continue;
+                Object value = source.opt(key);
+                String rawPath = texturePath(value);
+                if (rawPath.isEmpty()) {
+                    target.put((prefix == null ? "" : prefix) + key, value);
+                    continue;
+                }
+                String resolved = resolveWearablePath(rawPath, shapeVariant, textureVariant, slotCode);
+                target.put((prefix == null ? "" : prefix) + key, resolved);
+            }
         }
 
         private static void copyTextureMembersWithPrefix(JSONObject source, JSONObject target,
