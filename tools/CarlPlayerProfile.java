@@ -56,8 +56,11 @@ public final class CarlPlayerProfile {
         public final String code;
         public final String slotName;
         public final boolean armor;
+        public final String shapeVariant;
+        public final String textureVariant;
 
-        EquippedItem(int slotId, int itemClass, int itemId, int stackSize, String code) {
+        EquippedItem(int slotId, int itemClass, int itemId, int stackSize, String code,
+                     String shapeVariant, String textureVariant) {
             this.slotId = slotId;
             this.itemClass = itemClass;
             this.itemId = itemId;
@@ -65,10 +68,13 @@ public final class CarlPlayerProfile {
             this.code = code == null ? "" : code;
             this.slotName = slotName(slotId);
             this.armor = slotId >= 12 && slotId <= 14;
+            this.shapeVariant = shapeVariant == null ? "" : shapeVariant;
+            this.textureVariant = textureVariant == null ? "" : textureVariant;
         }
 
         @Override public String toString() {
-            return slotId + ":" + itemClass + ":" + itemId + ":" + code;
+            return slotId + ":" + itemClass + ":" + itemId + ":" + code
+                    + ":" + shapeVariant + ":" + textureVariant;
         }
     }
 
@@ -162,10 +168,14 @@ public final class CarlPlayerProfile {
         final int itemClass;
         final int itemId;
         final int stackSize;
-        ItemStackData(int itemClass, int itemId, int stackSize) {
+        final String shapeVariant;
+        final String textureVariant;
+        ItemStackData(int itemClass, int itemId, int stackSize, TreeNode attributes) {
             this.itemClass = itemClass;
             this.itemId = itemId;
             this.stackSize = stackSize;
+            this.shapeVariant = attributes == null ? "" : stringValue(attributes.values.get("shapeVariant"));
+            this.textureVariant = attributes == null ? "" : stringValue(attributes.values.get("textureVariant"));
         }
     }
 
@@ -514,7 +524,7 @@ public final class CarlPlayerProfile {
                 if (code == null) code = "";
                 else if (!code.contains(":")) code = "game:" + code;
                 result.add(new EquippedItem(slotId, stack.itemClass, stack.itemId,
-                        stack.stackSize, code));
+                        stack.stackSize, code, stack.shapeVariant, stack.textureVariant));
             }
             result.sort((a, b) -> Integer.compare(a.slotId, b.slotId));
         } catch (Exception ignored) {
@@ -556,8 +566,8 @@ public final class CarlPlayerProfile {
                 int itemClass = cursor.readInt32();
                 int itemId = cursor.readInt32();
                 int stackSize = cursor.readInt32();
-                readTreeAttribute(cursor, depth + 1); // Per-stack attributes.
-                return new ItemStackData(itemClass, itemId, stackSize);
+                TreeNode attributes = readTreeAttribute(cursor, depth + 1);
+                return new ItemStackData(itemClass, itemId, stackSize, attributes);
             }
             case 8: {
                 int length = cursor.readUnsignedShort();
@@ -608,6 +618,10 @@ public final class CarlPlayerProfile {
             }
             default: throw new IllegalArgumentException("Unknown TreeAttribute type " + type);
         }
+    }
+
+    private static String stringValue(Object value) {
+        return value instanceof String ? (String) value : "";
     }
 
     private static int checkedArrayLength(int length, int maximum) {
