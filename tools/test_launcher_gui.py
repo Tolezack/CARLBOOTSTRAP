@@ -13,6 +13,8 @@ def main():
     settings_patch = read("patch_settings.py")
     folder_patch = read("patch_folder_menu.py")
     instance_patch = read("patch_instance_install_fix.py")
+    shader_safe = read("CarlShaderSafe.java")
+    diagnostics = read("CarlDiagnostics.java")
 
     assert "CARLBOOTSTRAP landscape launcher UI v3" in ui
     # javac rejects duplicate helper signatures; keep exactly one styled implementation.
@@ -37,6 +39,14 @@ def main():
     assert "profileNameView" in ui
     assert "profileAvatarFrame" in ui
     assert "profileAvatarView" in ui
+    assert "REQUEST_PROFILE_PHOTO" in ui
+    assert 'intent.setType("image/*")' in ui
+    assert "Intent.EXTRA_ALLOW_MULTIPLE, false" in ui
+    assert "profile-photo.img" in ui
+    assert "MAX_PROFILE_PHOTO_BYTES" in ui
+    assert "ImageView.ScaleType.CENTER_CROP" in ui
+    assert "loadProfilePhoto" in ui and "ExifInterface" in ui
+    assert "REMOVER FOTO E VOLTAR AO MODELO 3D" in ui
     assert "new CarlPlayerModelView(this, profile, null, false, true)" in ui
     assert "profileAvatar.setText" not in ui
     assert "ROUPAS E ARMADURAS DESTE MUNDO" in ui
@@ -57,6 +67,11 @@ def main():
     assert "ATIVAR DEBUG OPENGL NA PRÓXIMA EXECUÇÃO" in ui
     assert "CarlDiagnostics.restoreOpenGlDebug(this)" in ui
     assert 'getBoolean("shader_safe_mode", false)' in ui
+    assert "Link error in shader program for pass" in shader_safe
+    assert "Shader compile error in" in shader_safe
+    assert "1536 * 1024" in shader_safe
+    for token in ("celestialobject", "aurora", "shadowcoords", "framebuffer", "shadowmap"):
+        assert token in diagnostics.lower(), f"Missing shader diagnostic coverage: {token}"
     assert "showDebugReportDialog()" in ui
     assert "CarlDiagnostics.setEnabled(this, next)" in ui
     assert "CarlDiagnostics.importLog(this, data.getData())" in ui
@@ -113,8 +128,8 @@ def main():
                  "patch_instance_install_fix.py"):
         ast.parse(read(name), filename=name)
 
-    print("PASS: launcher navigation, installation/files/settings pages, "
-          "SAF import actions and patch compatibility")
+    print("PASS: launcher navigation, one-photo gallery profile, installation/files/settings pages, "
+          "shadow/sky GLSL diagnostics, SAF import actions and patch compatibility")
 
 if __name__ == "__main__":
     main()
