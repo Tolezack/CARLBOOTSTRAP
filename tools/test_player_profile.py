@@ -41,6 +41,9 @@ def main():
         "seraphskinnableparts", "mergeSkinnableParts", "resolveSkinTemplate",
         "textureDimensions", "stepParentName", "addWornGear",
         "applyWornSkinTextures", "collectWornGearDisabledElements",
+        "CubeMeshUtil.CubeVertices", "cornerU", "cornerV", "pixelU", "pixelV",
+        'case "north":', 'case "east":', 'case "south":', 'case "west":',
+        "createPlayerShapeTransform", "playerYaw",
         "useSlotPrefix", "prefixTextureCode", "rootRequiresStepParent",
         "attachedShapeByVariantBySlotCode", "attachedTexturesByVariantBySlotCode",
         "findWildcardObject", "matchesWildcard", "texturePrefixCode",
@@ -119,6 +122,9 @@ def main():
     assert "TesselationMetaData" not in model
     assert "removeIgnoredElements" in model
     assert "KeepElements" in model or "keepElements" in model
+    assert "float[] cornerU = {1f, 1f, 0f, 0f}" in model
+    assert "float[] cornerV = {0f, 1f, 1f, 0f}" in model
+    assert "int uvIndex = (turns + index) & 3" in model
 
     print("PASS: per-world appearance, vanilla player yaw, skin-part attachment, texture templates, wearable texture precedence and front-facing profile")
 
