@@ -635,14 +635,8 @@ public final class CarlPlayerModelView extends GLSurfaceView {
 
 
         private void registerSeraphTextureAliases() throws IOException {
-            String baseSkinCode = profile.skinParts.get("baseskin");
-            if (baseSkinCode != null && !baseSkinCode.isEmpty()
-                    && !"none".equalsIgnoreCase(baseSkinCode)) {
-                Bitmap selectedSkin = store.readTexture(
-                        "entity/humanoid/seraphskinparts/body/" + baseSkinCode);
-                if (selectedSkin != null) mainTexture = selectedSkin;
-            }
-
+            // The selected body/underwear layers are applied later using the
+            // exact TextureTarget and TextureRenderTo metadata from skinnableParts.
             // The stock Seraph shapes reference these exact texture keys:
             // #seraph/#skin for the body, #eye for eye/face details and #hair for hair.
             bitmaps.put("main:" + mainTextureKey, mainTexture);
@@ -673,26 +667,6 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 bitmaps.put("key:skinpart-hair", hairTexture);
             }
 
-            // Underwear is composited into the base Seraph skin in the same way
-            // EntityBehaviorTexturedClothing builds its skin atlas.
-            String underwear = profile.skinParts.get("underwear");
-            if (underwear != null && !underwear.isEmpty() && !"none".equalsIgnoreCase(underwear)) {
-                Bitmap underwearTexture = store.readTexture(
-                        "entity/humanoid/seraphskinparts/underwear/" + underwear);
-                if (underwearTexture != null) {
-                    Bitmap composed = copyBitmap(mainTexture);
-                    Canvas canvas = new Canvas(composed);
-                    Paint paint = new Paint();
-                    paint.setFilterBitmap(false);
-                    canvas.drawBitmap(underwearTexture, 0f, 0f, paint);
-                    mainTexture = composed;
-                    bitmaps.put("main:" + mainTextureKey, composed);
-                    bitmaps.put("key:" + mainTextureKey, composed);
-                    bitmaps.put("key:seraph", composed);
-                    bitmaps.put("key:skin", composed);
-                    bitmaps.put("key:skinpart-" + mainTextureKey, composed);
-                }
-            }
         }
 
         private JSONArray mergeSkinnableParts(JSONArray baseParts, JSONArray additions) throws Exception {
@@ -1136,10 +1110,9 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 JSONObject variant = findVariant(part.optJSONArray("variants"), selected);
                 if (variant == null) continue;
 
-                String overlayPath = texturePath(variant.opt("texture"));
-                if (overlayPath.isEmpty()) {
-                    overlayPath = texturePath(part.opt("textureTemplate"));
-                }
+                String templatePath = texturePath(part.opt("textureTemplate"));
+                String overlayPath = templatePath.isEmpty()
+                        ? texturePath(variant.opt("texture")) : templatePath;
                 overlayPath = resolveSkinTemplate(overlayPath, selected, parts);
                 if (overlayPath.isEmpty()) continue;
                 Bitmap overlay = store.readTexture(overlayPath);
