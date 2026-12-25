@@ -567,7 +567,9 @@ public final class CarlPlayerModelView extends GLSurfaceView {
             JSONArray parts = mergeSkinnableParts(attributes.optJSONArray("skinnableParts"),
                     store.readJsonArray("config", "seraphskinnableparts"));
             collectDisabledElements(parts);
+            collectWornGearDisabledElements();
             applyTextureParts(parts, entityTexturePaths);
+            applyWornSkinTextures();
             JSONObject shapeTextures = baseShape.optJSONObject("textures");
             addShape(baseShape, identity(), entityTexturePaths, shapeTextures, true);
 
@@ -602,6 +604,8 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 addShape(partShape, parent, entityTexturePaths,
                         partShape.optJSONObject("textures"), false);
             }
+
+            addWornGear(entityTexturePaths);
 
             List<Mesh> meshes = new ArrayList<>();
             for (MeshBucket bucket : buckets.values()) {
@@ -689,6 +693,132 @@ public final class CarlPlayerModelView extends GLSurfaceView {
                 }
                 if (selected != null && !selected.isEmpty()) result = result.replace(placeholder, selected);
             }
+            return result;
+        }
+
+
+        private void collectWornGearDisabledElements() throws IOException {
+            if (profile.equippedItems == null) return;
+            for (CarlPlayerProfile.EquippedItem worn : profile.equippedItems) {
+                if (worn.itemClass != 1 || worn.code == null || worn.code.isEmpty()) continue;
+                JSONObject item = store.readJson("itemtypes", worn.code);
+                JSONObject attrs = item == null ? null : item.optJSONObject("attributes");
+                JSONObject attachable = attrs == null ? null : attrs.optJSONObject("attachableToEntity");
+                JSONArray disabled = attachable == null ? null : attachable.optJSONArray("disableElements");
+                if (disabled == null && attrs != null) disabled = attrs.optJSONArray("disableElements");
+                if (disabled != null) for (int n = 0; n < disabled.length(); n++) {
+                    String name = disabled.optString(n, "");
+                    if (!name.isEmpty()) disabledElements.add(name.toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+
+        private void applyWornSkinTextures() throws IOException {
+            if (profile.equippedItems == null || profile.equippedItems.isEmpty() || mainTexture == null) return;
+            // Vanilla applies these wearables in this order when composing the skin atlas.
+            int[] order = {3, 4, 2, 11, 9, 1, 7, 6, 0, 5, 10, 8};
+            Bitmap composed = mainTexture;
+            boolean changed = false;
+            for (int slotId : order) for (CarlPlayerProfile.EquippedItem worn : profile.equippedItems) {
+                if (worn.slotId != slotId || worn.itemClass != 1 || worn.code == null || worn.code.isEmpty()) continue;
+                JSONObject item = store.readJson("itemtypes", worn.code);
+                JSONObject attrs = item == null ? null : item.optJSONObject("attributes");
+                if (attrs == null || !attrs.optBoolean("renderOntoSkin", false)) continue;
+                JSONObject attachable = attrs.optJSONObject("attachableToEntity");
+                JSONObject textures = item.optJSONObject("textures");
+                if (attachable != null && attachable.optJSONObject("attachedTextures") != null) {
+                    textures = attachable.optJSONObject("attachedTextures");
+                }
+                String path = firstWearableTexture(textures);
+                if (path.isEmpty()) continue;
+                path = resolveWearablePath(path, worn.shapeVariant, worn.textureVariant);
+                Bitmap overlay = store.readTexture(path);
+                if (overlay == null) continue;
+                if (!changed) composed = copyBitmap(composed);
+                Canvas canvas = new Canvas(composed);
+                Paint paint = new Paint();
+                paint.setFilterBitmap(false);
+                canvas.drawBitmap(overlay, 0f, 0f, paint);
+                changed = true;
+            }
+            if (changed) {
+                mainTexture = composed;
+                bitmaps.put("main:" + mainTextureKey, composed);
+            }
+        }
+
+        private void addWornGear(Map<String, String> entityTexturePaths) throws Exception {
+            if (profile.equippedItems == null || profile.equippedItems.isEmpty()) return;
+            for (CarlPlayerProfile.EquippedItem worn : profile.equippedItems) {
+                if (worn.itemClass != 1 || worn.code == null || worn.code.isEmpty()) continue;
+                JSONObject item = store.readJson("itemtypes", worn.code);
+                if (item == null) continue;
+                JSONObject attrs = item.optJSONObject("attributes");
+                JSONObject attachable = attrs == null ? null : attrs.optJSONObject("attachableToEntity");
+                String shapeVariant = worn.shapeVariant == null ? "" : worn.shapeVariant;
+                String textureVariant = worn.textureVariant == null ? "" : worn.textureVariant;
+
+                JSONObject shapeSource = null;
+                JSONObject variants = attachable == null ? null : attachable.optJSONObject("attachedShapeByVariant");
+                if (variants != null && !shapeVariant.isEmpty()) shapeSource = variants.optJSONObject(shapeVariant);
+                if (shapeSource == null && attachable != null) {
+                    JSONObject bySlot = attachable.optJSONObject("attachedShapeBySlotCode");
+                    if (bySlot != null) shapeSource = bySlot.optJSONObject("default");
+                    if (shapeSource == null) shapeSource = attachable.optJSONObject("attachedShape");
+                }
+                if (shapeSource == null) shapeSource = item.optJSONObject("shape");
+                if (shapeSource == null) continue;
+
+                String shapePath = resolveWearablePath(compositeBase(shapeSource), shapeVariant, textureVariant);
+                if (shapePath.isEmpty()) continue;
+                JSONObject shape = store.readJson("shapes", shapePath);
+                if (shape == null) continue;
+
+                JSONObject gearTextures = item.optJSONObject("textures");
+                if (attachable != null && attachable.optJSONObject("attachedTextures") != null) {
+                    gearTextures = attachable.optJSONObject("attachedTextures");
+                }
+                JSONObject combinedTextures = new JSONObject();
+                JSONObject shapeTextures = shape.optJSONObject("textures");
+                if (shapeTextures != null) copyTextureMembers(shapeTextures, combinedTextures);
+                if (gearTextures != null) copyTextureMembers(gearTextures, combinedTextures);
+
+                Map<String, String> gearPaths = new HashMap<>(entityTexturePaths);
+                if (gearTextures != null) {
+                    JSONArray names = gearTextures.names();
+                    for (int i = 0; names != null && i < names.length(); i++) {
+                        String key = names.optString(i, "");
+                        String texture = resolveWearablePath(texturePath(gearTextures.opt(key)),
+                                shapeVariant, textureVariant);
+                        if (!key.isEmpty() && !texture.isEmpty()) gearPaths.put(key, texture);
+                    }
+                }
+                addShape(shape, identity(), gearPaths, combinedTextures, false);
+            }
+        }
+
+        private static void copyTextureMembers(JSONObject source, JSONObject target) throws org.json.JSONException {
+            JSONArray names = source.names();
+            for (int i = 0; names != null && i < names.length(); i++) {
+                String key = names.optString(i, "");
+                if (!key.isEmpty()) target.put(key, source.opt(key));
+            }
+        }
+
+        private static String firstWearableTexture(JSONObject textures) {
+            if (textures == null) return "";
+            JSONArray names = textures.names();
+            if (names == null || names.length() == 0) return "";
+            return texturePath(textures.opt(names.optString(0, "")));
+        }
+
+        private static String resolveWearablePath(String path, String shapeVariant, String textureVariant) {
+            if (path == null) return "";
+            String result = path;
+            if (shapeVariant != null) result = result.replace("{variant}", shapeVariant)
+                    .replace("{shapevariant}", shapeVariant).replace("{shapeVariant}", shapeVariant);
+            if (textureVariant != null) result = result.replace("{additionalvariant}", textureVariant)
+                    .replace("{texturevariant}", textureVariant).replace("{textureVariant}", textureVariant);
             return result;
         }
 
