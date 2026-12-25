@@ -79,13 +79,15 @@ def patch(root: Path):
     once(settings, '"Configurações • as alterações gráficas valem na próxima inicialização"',
          '"Configurações • o modo inteligente aprende entre inicializações"')
 
-    # The responsive v3 launcher keeps performance controls in the dedicated
-    # CarlSettingsActivity; it has no legacy menu selector or carlLaunchGame().
+    # The responsive v3 launcher owns its Settings tab. Do not restore the
+    # separate-Activity button or inject legacy navigation controls.
     menu_source = menu.read_text('utf-8')
     if "CARLBOOTSTRAP landscape launcher UI v3" in menu_source:
-        if "buildSettingsPage()" not in menu_source or "CarlSettingsActivity.class" not in menu_source:
-            raise RuntimeError("Responsive launcher lost its settings entry point")
-        print("SMART PERF: keeping v3 launcher navigation; controls live in Settings")
+        if ("buildSettingsPage()" not in menu_source
+                or "CarlOptimization.enabled(getFilesDir())" not in menu_source
+                or "CarlOptimization.setEnabled(getFilesDir(), next)" not in menu_source):
+            raise RuntimeError("Responsive launcher lost its embedded performance settings")
+        print("SMART PERF: keeping v3 launcher navigation; settings remain inside the Settings tab")
     else:
         # Preserve compatibility with the old single-column launcher.
         once(menu, '"CONFIGURAÇÕES: TELA / GRÁFICOS / .NET"', '"CONFIGURAÇÕES"')

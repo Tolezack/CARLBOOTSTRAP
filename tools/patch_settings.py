@@ -42,8 +42,10 @@ def patch(root):
     menu_source = menu.read_text(encoding="utf-8")
     if "CARLBOOTSTRAP landscape launcher UI v3" not in menu_source:
         raise RuntimeError("The responsive CARLBOOTSTRAP launcher template is missing.")
-    if "CarlSettingsActivity.class" not in menu_source or "launchGame()" not in menu_source:
-        raise RuntimeError("CARLBOOTSTRAP UI v3 is missing its settings or launch entry point.")
+    if ("buildSettingsPage()" not in menu_source
+            or "CarlRuntimeInstaller.ensureRuntime(getFilesDir(), gameDir)" not in menu_source
+            or "launchGame()" not in menu_source):
+        raise RuntimeError("CARLBOOTSTRAP UI v3 is missing its in-tab settings or launch entry point.")
 
     once(main, '''        InsetUtils.setInsetsMode(this, true, false);''',
          '''        // CARLBOOTSTRAP: honor display choices without changing the game renderer.

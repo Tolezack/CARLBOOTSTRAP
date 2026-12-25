@@ -27,7 +27,8 @@ def test_performance_patch_skips_legacy_menu() -> None:
         menu = make_java(root, "CarlMenuActivity.java", """
 // CARLBOOTSTRAP landscape launcher UI v3
 private void buildSettingsPage() {
-    startActivity(new Intent(this, CarlSettingsActivity.class));
+    CarlRuntimeInstaller.ensureRuntime(getFilesDir(), gameDir);
+    CarlOptimization.setEnabled(getFilesDir(), true);
 }
 private void chooseFolder() {}
 """)
@@ -72,7 +73,8 @@ def test_smart_performance_keeps_responsive_menu() -> None:
         menu = make_java(root, "CarlMenuActivity.java", """
 // CARLBOOTSTRAP landscape launcher UI v3
 private void buildSettingsPage() {
-    startActivity(new Intent(this, CarlSettingsActivity.class));
+    CarlRuntimeInstaller.ensureRuntime(getFilesDir(), gameDir);
+    CarlOptimization.setEnabled(getFilesDir(), true);
 }
 private void chooseFolder() {}
 private void launchGame() {}
@@ -102,7 +104,9 @@ private void launchGame() {}
         assert "CarlOptimization.currentScale(this)" in patched_main
         assert "CarlOptimization.startWatch(this)" in patched_main
         assert menu.read_text(encoding="utf-8") == original_menu
-        assert "CarlSettingsActivity.class" in menu.read_text(encoding="utf-8")
+        assert "CarlRuntimeInstaller.ensureRuntime" in menu.read_text(encoding="utf-8")
+        assert "CarlOptimization.setEnabled" in menu.read_text(encoding="utf-8")
+        assert "CarlSettingsActivity.class" not in menu.read_text(encoding="utf-8")
 
 
 def test_resolution_patch_matches_settings_template() -> None:

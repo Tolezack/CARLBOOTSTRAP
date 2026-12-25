@@ -55,13 +55,14 @@ def patch(root):
         }
         surfaceView.getHolder().addCallback(new NativeSurfaceListener());''')
 
-    # The redesigned mobile launcher delegates performance controls to
-    # CarlSettingsActivity. Do not inject legacy controls into its navigation.
+    # UI v3 keeps display/runtime/performance controls in the launcher's Settings tab.
     menu_source = menu.read_text(encoding='utf-8')
     if "CARLBOOTSTRAP landscape launcher UI v3" in menu_source:
-        if "buildSettingsPage()" not in menu_source or "CarlSettingsActivity.class" not in menu_source:
-            raise RuntimeError("Responsive launcher lost its settings entry point")
-        print("CARLBOOTSTRAP v3 menu: performance options remain in CarlSettingsActivity")
+        if ("buildSettingsPage()" not in menu_source
+                or "CarlRuntimeInstaller.ensureRuntime" not in menu_source
+                or "CarlOptimization.setEnabled" not in menu_source):
+            raise RuntimeError("Responsive launcher lost its in-tab settings controls")
+        print("CARLBOOTSTRAP v3 menu: performance controls are embedded in the Settings tab")
     else:
         # Compatibility for the older single-column launcher template.
         patch_once(menu,
