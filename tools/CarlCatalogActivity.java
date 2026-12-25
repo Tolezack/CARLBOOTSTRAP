@@ -574,4 +574,16 @@ public final class CarlCatalogActivity extends Activity {
         if (browser != null && browser.canGoBack() && !installedTab) browser.goBack();
         else super.onBackPressed();
     }
+
+    @Override
+    protected void onDestroy() {
+        if (browser != null) {
+            browser.stopLoading();
+            browser.setWebChromeClient(null);
+            browser.setWebViewClient(null);
+            browser.destroy();
+            browser = null;
+        }
+        super.onDestroy();
+    }
 }
