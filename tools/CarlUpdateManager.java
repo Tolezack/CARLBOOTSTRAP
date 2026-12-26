@@ -54,6 +54,7 @@ public final class CarlUpdateManager {
     private static final String PREFS = "carl_launcher_updates";
     private static final String KEY_PENDING_APK = "pending_apk_path";
     private static final String KEY_AWAITING_PERMISSION = "awaiting_install_permission";
+    private static final String KEY_TOKEN_HINT_SHOWN = "token_hint_shown";
     private static final long MAX_APK_BYTES = 220L * 1024L * 1024L;
     private static final int MAX_JSON_BYTES = 5 * 1024 * 1024;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -99,7 +100,18 @@ public final class CarlUpdateManager {
         // The repository is private. Reuse the user's encrypted fine-grained token;
         // never ship a personal access token inside the APK.
         if (!CarlGitHubLogUploader.isConfigured(app)) {
-            Log.i(TAG, "Update check skipped: private GitHub token is not configured.");
+            SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            if (!prefs.getBoolean(KEY_TOKEN_HINT_SHOWN, false)) {
+                prefs.edit().putBoolean(KEY_TOKEN_HINT_SHOWN, true).apply();
+                MAIN.post(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                    new AlertDialog.Builder(activity)
+                            .setTitle("ATUALIZAÇÕES AUTOMÁTICAS")
+                            .setMessage("O repositório do CARLBOOTSTRAP é privado. Para verificar novas versões, configure o token GitHub na seção de diagnóstico do launcher, em “CONFIGURAR ENVIO AUTOMÁTICO”. O token precisa ter acesso Contents: Read ao repositório e fica criptografado no aparelho.")
+                            .setPositiveButton("ENTENDI", null)
+                            .show();
+                });
+            }
             return;
         }
         if (!CHECKING.compareAndSet(false, true)) return;
