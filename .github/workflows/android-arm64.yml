@@ -83,6 +83,10 @@ jobs:
         shell: bash
         run: python3 tools/patch_settings.py upstream
 
+      - name: "CARLBOOTSTRAP: verify original landscape launcher UI and runtime manager"
+        shell: bash
+        run: python3 tools/test_runtime_manager.py
+
       - name: "CARLBOOTSTRAP: independent instances and save directories"
         shell: bash
         run: python3 tools/patch_instances.py upstream
@@ -133,6 +137,10 @@ jobs:
           python3 tools/patch_smart_performance.py upstream
           python3 tools/test_smart_performance.py
 
+      - name: "CARLBOOTSTRAP: verify performance patches preserve the original launcher UI"
+        shell: bash
+        run: python3 tools/test_gui_patch_compat.py
+
       - name: "CARLBOOTSTRAP: keyboard/mouse + hide virtual controls + thermal guarded turbo"
         shell: bash
         run: |
@@ -148,6 +156,16 @@ jobs:
         run: |
           python3 tools/patch_shader_guard.py upstream
           python3 tools/test_carlboost_patch.py
+
+      - name: "CARLBOOTSTRAP: verify restored landscape launcher, catalog, profile and diagnostics"
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/test_launcher_gui.py
+          python3 tools/test_catalog_manager.py
+          python3 tools/test_json5.py
+          python3 tools/test_player_profile.py
+          python3 tools/test_diagnostics.py
 
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
