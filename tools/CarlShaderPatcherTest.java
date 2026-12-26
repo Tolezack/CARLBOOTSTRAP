@@ -139,6 +139,14 @@ public final class CarlShaderPatcherTest {
                 + "void main () { uv = uvIn; gl_Position = vec4(0.0); rgbaFog = vec4(0.0); }\n");
         put(assets, "survival/shaders/machinegear.fsh",
                 "#version 330 core\n#include fogandlight.fsh\nvoid main() {}\n");
+        // Regression: the vertex include alone can reference shadowCoordsNear.
+        put(assets, "survival/shaders/fogvertexonly.vsh",
+                "#version 330 core\n"
+                + "out vec2 uv;\n"
+                + "#include fogandlight.vsh\n"
+                + "void main () { uv = vec2(0.0); gl_Position = vec4(0.0); }\n");
+        put(assets, "survival/shaders/fogvertexonly.fsh",
+                "#version 330 core\nvoid main () {}\n");
         return game;
     }
 
@@ -184,6 +192,10 @@ public final class CarlShaderPatcherTest {
             contains(cloud, "out vec4 shadowCoordsFar;", "cloud map");
             contains(cloud, "out float blockBrightness;", "cloud map");
             contains(cloud, "shadowCoordsFar = vec4(0.0);", "cloud map defaults");
+
+            String fogVertexOnly = get(mod, "assets/game/shaders/fogvertexonly.vsh");
+            contains(fogVertexOnly, "out vec4 shadowCoordsNear;", "fog-only vertex shader declaration");
+            contains(fogVertexOnly, "shadowCoordsNear = vec4(0.0);", "fog-only vertex shader default");
 
             String gear = get(mod, "assets/game/shaders/machinegear.vsh");
             contains(gear, "out vec4 shadowCoordsFar;", "machinegear");

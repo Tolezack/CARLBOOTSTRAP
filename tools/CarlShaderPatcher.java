@@ -185,7 +185,9 @@ public final class CarlShaderPatcher {
             boolean fragmentNeedsFog = hasInclude(fragment, "fogandlight.fsh");
             boolean cloudMap = relativeDomainPath.equals("game/shaders/cloudmap.vsh");
 
-            if (!fragmentNeedsFog && !importsShadowCoords) continue;
+            // A vertex shader may use fogandlight.vsh without a matching fogandlight.fsh.
+            // That include still references shadow varyings, so it must receive declarations.
+            if (!fragmentNeedsFog && !importsShadowCoords && !importsFogVertex) continue;
 
             String patched = vertex;
             if (!importsShadowCoords) {
