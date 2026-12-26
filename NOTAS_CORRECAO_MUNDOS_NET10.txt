@@ -1,19 +1,24 @@
-CARLBOOTSTRAP — World GC compatibility v2, .NET 10
+CARLBOOTSTRAP — World GC compatibility v3, Android .NET 10
 
-Motivo: logcat da execucao anterior nao continha QUALQUER log do CarlWorldCompat.
-O novo patch sempre escreve "WORLD-COMPAT v2 IN LAUNCHER" ao entrar no jogo.
-Depois, registra quantas DLLs foram encontradas, quais foram examinadas e
-quantas chamadas a GCSettings.set_LargeObjectHeapCompactionMode foram neutralizadas.
+O relatório do Galaxy A16 registrou:
+System.PlatformNotSupportedException em GCSettings.set_LargeObjectHeapCompactionMode,
+chamado por GuiScreenMainRight.ensureLOHCompacted(Single dt).
 
-Se o launcher nao encontrar nenhuma chamada e nenhuma copia original, agora
-mostrara um erro claro em vez de prosseguir silenciosamente.
-A verificacao de compilacao impede a entrega de APK que nao contenha a classe e
-seu marcador diagnostico no DEX.
+A correção anterior já cobria OnServerTick e TryCompactLargeObjectHeap, mas não o
+terceiro método usado pelo caminho de renderização do menu. CarlWorldCompat agora
+neutraliza a chamada somente em ensureLOHCompacted também, substituindo o IL
+da chamada ao setter por POP + quatro NOPs. O restante do método e do renderizador
+permanece inalterado.
 
-A instalacao original do jogo e copiada para *.carlbootstrap-original ANTES de
-uma alteracao de IL. Saves e mundos nao sao alterados. Se um backup ja existir
-e nenhuma chamada for encontrada, ele informa que pode haver patch anterior.
+Na próxima execução, o log deve conter:
+"WORLD-COMPAT v3: skipped unsupported LOH setter in ensureLOHCompacted"
+e WORLD-COMPAT v3 RESULT deve indicar pelo menos uma chamada alterada.
 
-IMPORTANTE: nao pude testar com DLLs reais do Vintage Story 1.22.7.
-A correção continua experimental e um aviso grafico pode ter outra causa,
-inclusive o erro GTK/libdl.so.2 observado antes.
+O arquivo client-crash.log enviado tinha timestamp 20:39:14, anterior ao início
+da sessão registrada às 20:41:43. Por isso não é prova isolada de que a última
+tentativa caiu pela mesma exceção. A correção foi feita porque o método faltava
+na lista de alvos e a exceção Android já estava documentada.
+
+A correção modifica somente IL nas DLLs do jogo instalado pelo usuário; não
+edita mundos, saves, chunks nem assets. O backup .carlbootstrap-original é
+preservado.
