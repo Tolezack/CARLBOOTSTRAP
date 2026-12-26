@@ -45,9 +45,11 @@ def main():
     assert "CarlDiagnostics.restoreOpenGlDebug(this)" in menu
     assert "CarlDiagnostics.prepareOpenGlDebugForRun(this)" in read("patch_shader_guard.py")
     assert "CarlDiagnostics.java" in folder
-    assert 'getBoolean("shader_safe_mode",false)' in safe_shader
-    assert "shadowMapQuality" in safe_shader and "ssaoQuality" in safe_shader
-    assert "clouds untouched" in safe_shader
+    assert 'getBoolean("shader_safe_mode", false)' in safe_shader
+    assert "CarlShaderPatcher.install(gameDir)" in safe_shader
+    assert "CarlShaderPatcher.remove(gameDir)" in safe_shader
+    assert "shadowMapQuality and ssaoQuality were not changed" in safe_shader
+    assert "CarlDiagnostics.prepareOpenGlDebugForRun(this)" in read("patch_shader_guard.py")
 
     # Reports stay local and are shared only after the user presses Share.
     assert "https://" not in diagnostics
