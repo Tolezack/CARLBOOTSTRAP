@@ -25,6 +25,7 @@ def main():
         "importLog", "exportShareFile", "prepareOpenGlDebugForRun",
         "restoreOpenGlDebug", "setOpenGlDebugArmed", "client-debug.txt",
         "glDebugMode", "JSONObject", "5L * 1024 * 1024", "adreno", "mali", "gllinkprogram", "cloud",
+        "Android GLES/ANGLE", "Skipped Vintage Story glDebugMode",
     ):
         assert token in diagnostics, f"Missing diagnostic feature: {token}"
 
@@ -41,7 +42,9 @@ def main():
     assert "COPIAR LOG COMPLETO" in menu
     assert "COMPARTILHAR LOG COMPLETO" in menu
     assert "IMPORTAR client-main.log / .txt" in menu
-    assert "ATIVAR DEBUG OPENGL NA PRÓXIMA EXECUÇÃO" in menu
+    assert "DEBUG OPENGL INTERNO: BLOQUEADO NO ANDROID" in menu
+    assert "client-debug.log, client-main.log e logcat" in menu
+    assert "doc.put(\"glDebugMode\", true)" not in diagnostics
     assert "CarlDiagnostics.restoreOpenGlDebug(this)" in menu
     assert "CarlDiagnostics.prepareOpenGlDebugForRun(this)" in read("patch_shader_guard.py")
     assert "CarlDiagnostics.java" in folder
