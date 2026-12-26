@@ -506,6 +506,11 @@ public final class CarlMenuActivity extends Activity {
         LinearLayout graphics = makeCard(contentColumn, BG_CARD);
         addText(graphics, "MOTOR GRÁFICO", 10, ACCENT_GREEN);
         addText(graphics, "ATIVO: OpenGL via ANGLE. Vulkan via ANGLE e Zink/Mesa não estão integrados neste APK.", 12, TEXT_MUTED);
+        addButton(graphics, "SOMBRAS DINÂMICAS: " + CarlNativeShadows.label(this),
+                this::chooseNativeShadowQuality);
+        addText(graphics, "Sombras nativas do Vintage Story projetam sombra no terreno, blocos e criaturas. "
+                + "Comece em BAIXA no Galaxy A16. SMAA é anti-serrilhamento separado e pode ficar desligado. "
+                + "A alteração é aplicada ao reiniciar o jogo.", 11, TEXT_MUTED);
         boolean shaderSafe = getSharedPreferences("carl_perf", MODE_PRIVATE)
                 .getBoolean("shader_safe_mode", false);
         addButton(graphics, "COMPATIBILIDADE SOMBRAS / SSAO: " + (shaderSafe ? "ATIVADA" : "DESATIVADA"), () -> {
@@ -615,6 +620,27 @@ public final class CarlMenuActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Motores gráficos")
                 .setMessage("OpenGL via ANGLE é o único backend integrado nesta compilação. Vulkan via ANGLE e Zink/Mesa exigem bibliotecas ARM64 e adaptação EGL/GLFW próprias; escolher um deles não faria o jogo trocar de motor.")
                 .setPositiveButton("OK", null).show();
+    }
+
+    private void chooseNativeShadowQuality() {
+        String[] options = {"Desativadas (0)", "Baixa (1)", "Média (2)", "Alta (3)", "Muito alta (4)"};
+        int current = CarlNativeShadows.quality(this);
+        new AlertDialog.Builder(this)
+                .setTitle("Sombras dinâmicas do Vintage Story")
+                .setSingleChoiceItems(options, current, (dialog, which) -> {
+                    dialog.dismiss();
+                    try {
+                        CarlNativeShadows.setQuality(this, which);
+                        message("Sombras " + CarlNativeShadows.label(which)
+                                + ". Feche e abra o Vintage Story para aplicar.");
+                        showPage(PAGE_SETTINGS);
+                    } catch (Exception exception) {
+                        message("Não foi possível salvar a qualidade das sombras: "
+                                + exception.getMessage());
+                    }
+                })
+                .setNegativeButton("CANCELAR", null)
+                .show();
     }
 
     private void refreshRuntimeSettingsInfo() {
