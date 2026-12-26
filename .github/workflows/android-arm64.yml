@@ -272,22 +272,55 @@ jobs:
           echo "Build copiado para: $LATEST_DIR"
           echo "Snapshot versionado: $VERSION_DIR"
 
-      - name: Prepare self-update package
+      - name: Publish private launcher update branch
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp UPDATE_NOTES.md result/UPDATE_NOTES.md
-          sha256sum result/CARLBOOTSTRAP-ARM64-piloto.apk > result/CARLBOOTSTRAP-ARM64-piloto.apk.sha256
-          test -s result/UPDATE_NOTES.md
-          test -s result/CARLBOOTSTRAP-ARM64-piloto.apk.sha256
 
-      - name: Publish verified self-update artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: CARLBOOTSTRAP-UPDATE-${{ github.run_number }}
-          path: |
-            result/CARLBOOTSTRAP-ARM64-piloto.apk
-            result/CARLBOOTSTRAP-ARM64-piloto.apk.sha256
-            result/UPDATE_NOTES.md
-          if-no-files-found: error
-          retention-days: 90
+          python3 - <<'PYUPDATE'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          apk_path = Path("result/CARLBOOTSTRAP-ARM64-piloto.apk")
+          apk_bytes = apk_path.read_bytes()
+          build = int(os.environ["GITHUB_RUN_NUMBER"])
+          notes = Path("UPDATE_NOTES.md").read_text(encoding="utf-8")
+          manifest = {
+              "schema": 1,
+              "build": build,
+              "versionName": f"2.0.{build}",
+              "versionCode": 1000 + build,
+              "apk": apk_path.name,
+              "apkSize": len(apk_bytes),
+              "sha256": hashlib.sha256(apk_bytes).hexdigest(),
+              "commit": os.environ["GITHUB_SHA"],
+              "notes": notes,
+          }
+          Path("result/update.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\\n",
+              encoding="utf-8",
+          )
+          print(f"Prepared CARLBOOTSTRAP {manifest['versionName']} ({manifest['apkSize']} bytes)")
+          PYUPDATE
+
+          UPDATE_DIR="$(mktemp -d)"
+          cleanup() { rm -rf "$UPDATE_DIR"; }
+          trap cleanup EXIT
+          cp result/CARLBOOTSTRAP-ARM64-piloto.apk "$UPDATE_DIR/"
+          cp result/update.json "$UPDATE_DIR/"
+          cp UPDATE_NOTES.md "$UPDATE_DIR/"
+
+          cd "$UPDATE_DIR"
+          git init -q
+          git checkout --orphan updates
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CARLBOOTSTRAP-ARM64-piloto.apk update.json UPDATE_NOTES.md
+          git commit -m "Publish CARLBOOTSTRAP 2.0.$GITHUB_RUN_NUMBER"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          GIT_TERMINAL_PROMPT=0 git push --force origin HEAD:refs/heads/updates
+          echo "Private self-update branch updated: ${GITHUB_REPOSITORY}@updates"
