@@ -102,6 +102,7 @@ void main()
         private float _lastHour = -100f;
         private bool _disposed;
         private bool _loggedFirstMesh;
+        private bool _hasGeneratedAtLeastOnce;
 
         public double RenderOrder => 0.48;
         public int RenderRange => 48;
@@ -141,14 +142,23 @@ void main()
                 EntityAgent player = _api.World?.Player?.Entity;
                 if (player == null || player.Pos == null) return;
 
+                // The height-map APIs used by this prototype describe the main world only.
+                if (player.Pos.Dimension != 0)
+                {
+                    DeleteTerrainMesh();
+                    _hasGeneratedAtLeastOnce = true;
+                    _lastRefreshMs = _api.ElapsedMilliseconds;
+                    return;
+                }
+
                 float hour = (float)_api.World.Calendar.HourOfDay;
                 long now = _api.ElapsedMilliseconds;
                 double dx = player.Pos.X - _meshOriginX;
                 double dz = player.Pos.Z - _meshOriginZ;
-                bool moved = _terrainShadowMesh == null
+                bool moved = !_hasGeneratedAtLeastOnce
                     || dx * dx + dz * dz >= MaxPlayerDrift * MaxPlayerDrift;
 
-                if (_terrainShadowMesh == null
+                if (!_hasGeneratedAtLeastOnce
                     || moved
                     || now - _lastRefreshMs >= (long)RefreshIntervalMs
                     || Math.Abs(hour - _lastHour) >= 0.04f)
@@ -213,6 +223,7 @@ void main()
                 _meshOriginZ = player.Pos.Z;
                 _lastRefreshMs = now;
                 _lastHour = hour;
+                _hasGeneratedAtLeastOnce = true;
                 return;
             }
 
@@ -246,6 +257,7 @@ void main()
             _meshOriginZ = originZ;
             _lastRefreshMs = now;
             _lastHour = hour;
+            _hasGeneratedAtLeastOnce = true;
         }
 
         private MeshData BuildTerrainMesh(
