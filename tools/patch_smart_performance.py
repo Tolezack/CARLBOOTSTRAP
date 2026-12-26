@@ -79,25 +79,29 @@ def patch(root: Path):
     once(settings, '"Configurações • as alterações gráficas valem na próxima inicialização"',
          '"Configurações • o modo inteligente aprende entre inicializações"')
 
-    # Old menu resolution selector is hidden too; leave instance import and runtime intact.
-    once(menu, '"CONFIGURAÇÕES: TELA / GRÁFICOS / .NET"', '"CONFIGURAÇÕES"')
-    once(menu, '"Configure resolução, tela, motor gráfico e compatibilidade .NET "',
-         '"Configure desempenho inteligente, tela e compatibilidade .NET "')
-    # The installer/.NET 10 validator is placed immediately after the old
-    # resolution selector by patch_settings.py. Never delete it with that UI.
+    # Landscape launcher UI v3 already contains its own settings and actions.
+    # Do not rewrite or remove any of its pages/buttons.
     menu_source = menu.read_text('utf-8')
-    resolution_start = '    private void chooseRenderScale() {'
-    folder_start = '    private void chooseFolder() {'
-    launcher_start = '    private void carlLaunchGame() {'
-    if (menu_source.count(resolution_start) != 1 or menu_source.count(folder_start) != 1
-            or menu_source.count(launcher_start) != 1):
-        raise RuntimeError('Cannot locate the resolution selector and the game launcher exactly once')
-    region = menu_source[menu_source.index(resolution_start):menu_source.index(folder_start)]
-    if region.count(launcher_start) != 1:
-        raise RuntimeError('carlLaunchGame was moved out of the resolution block; refuse unsafe deletion')
-    # Preserve the entire method, including the .NET 10 runtime check.
-    launcher_method = region[region.index(launcher_start):]
-    replace_range(menu, resolution_start, folder_start, launcher_method)
+    if "CARLBOOTSTRAP landscape launcher UI v3" not in menu_source:
+        once(menu, '"CONFIGURAÇÕES: TELA / GRÁFICOS / .NET"', '"CONFIGURAÇÕES"')
+        once(menu, '"Configure resolução, tela, motor gráfico e compatibilidade .NET "',
+             '"Configure desempenho inteligente, tela e compatibilidade .NET "')
+        # Preserve the game-launch runtime gate while removing only the old
+        # manual resolution method from pre-v3 menu templates.
+        menu_source = menu.read_text('utf-8')
+        resolution_start = '    private void chooseRenderScale() {'
+        folder_start = '    private void chooseFolder() {'
+        launcher_start = '    private void carlLaunchGame() {'
+        if (menu_source.count(resolution_start) != 1 or menu_source.count(folder_start) != 1
+                or menu_source.count(launcher_start) != 1):
+            raise RuntimeError('Cannot locate legacy resolution selector and game launcher exactly once')
+        region = menu_source[menu_source.index(resolution_start):menu_source.index(folder_start)]
+        if region.count(launcher_start) != 1:
+            raise RuntimeError('carlLaunchGame was moved out of resolution block; refuse unsafe deletion')
+        launcher_method = region[region.index(launcher_start):]
+        replace_range(menu, resolution_start, folder_start, launcher_method)
+    else:
+        print('SMART PERF: landscape UI v3 detected; preserving the original menu unchanged.')
 
     # Ignore old custom/manual scale and keep original SurfaceView path.
     once(main,
