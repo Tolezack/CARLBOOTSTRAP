@@ -125,12 +125,14 @@ void main()
             _program.VertexShader = vertex;
             _program.FragmentShader = fragment;
 
+            // Vintage Story assigns the pass metadata when registering the in-memory
+            // program; compile only after registration (same order as vanilla code mods).
+            _api.Shader.RegisterMemoryShaderProgram("carlshadows", _program);
+
             if (!_program.Compile())
             {
                 throw new InvalidOperationException("The CARL Shadows GLSL program did not compile.");
             }
-
-            _api.Shader.RegisterMemoryShaderProgram("carlshadows", _program);
         }
 
         public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
@@ -280,6 +282,7 @@ void main()
             float spacing = (GridRadius * 2f) / (GridSize - 1);
             float half = (GridSize - 1) * 0.5f;
             IBlockAccessor blocks = _api.World.BlockAccessor;
+            byte[] vertexColor = new byte[] { 12, 16, 12, 0 };
 
             for (int z = 0; z < GridSize; z++)
             {
@@ -298,14 +301,14 @@ void main()
                         blocks, worldX, surfaceY, worldZ,
                         sunX, sunZ, verticalSlope);
 
-                    byte alpha = occluded ? (byte)220 : (byte)0;
+                    vertexColor[3] = occluded ? (byte)220 : (byte)0;
                     data.AddVertex(
                         localX,
                         (float)(surfaceY + 0.035 - originY),
                         localZ,
                         x / (float)(GridSize - 1),
                         z / (float)(GridSize - 1),
-                        new byte[] { 12, 16, 12, alpha });
+                        vertexColor);
                 }
             }
 
