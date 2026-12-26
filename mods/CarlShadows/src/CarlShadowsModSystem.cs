@@ -58,8 +58,8 @@ namespace CarlShadows
     {
         private const int GridSize = 32;
         private const float GridRadius = 20f;
-        private const float RayStep = 1f;
-        private const float RayLength = 24f;
+        private const float RayStep = 1.25f;
+        private const float RayLength = 48f;
         private const float RefreshIntervalMs = 900f;
         private const float MaxPlayerDrift = 1.25f;
 
@@ -99,7 +99,9 @@ void main()
         private double _meshOriginY;
         private double _meshOriginZ;
         private long _lastRefreshMs;
-        private float _lastHour = -100f;
+        private float _lastSunX = float.NaN;
+        private float _lastSunY = float.NaN;
+        private float _lastSunZ = float.NaN;
         private bool _disposed;
         private bool _loggedFirstMesh;
         private bool _hasGeneratedAtLeastOnce;
@@ -153,19 +155,65 @@ void main()
                     return;
                 }
 
-                float hour = (float)_api.World.Calendar.HourOfDay;
+                IClientGameCalendar calendar = _api.World.Calendar as IClientGameCalendar;
+                if (calendar == null)
+                {
+                    DeleteTerrainMesh();
+                    _hasGeneratedAtLeastOnce = true;
+                    return;
+                }
+
+                // Use the exact vector used by the client sky, including latitude and season.
+                Vec3f sunDirection = calendar.SunPositionNormalized;
+                float sunLength = (float)Math.Sqrt(
+                    sunDirection.X * sunDirection.X +
+                    sunDirection.Y * sunDirection.Y +
+                    sunDirection.Z * sunDirection.Z);
+
+                if (sunLength < 0.001f)
+                {
+                    DeleteTerrainMesh();
+                    _hasGeneratedAtLeastOnce = true;
+                    return;
+                }
+
+                float sunX = sunDirection.X / sunLength;
+                float sunY = sunDirection.Y / sunLength;
+                float sunZ = sunDirection.Z / sunLength;
+                float daylight = calendar.DayLightStrength;
                 long now = _api.ElapsedMilliseconds;
+
+                // No direct sunlight below the horizon: remove the daytime terrain overlay.
+                if (daylight <= 0.015f || sunY <= 0.015f)
+                {
+                    DeleteTerrainMesh();
+                    _meshOriginX = player.Pos.X;
+                    _meshOriginY = player.Pos.Y;
+                    _meshOriginZ = player.Pos.Z;
+                    _lastSunX = sunX;
+                    _lastSunY = sunY;
+                    _lastSunZ = sunZ;
+                    _lastRefreshMs = now;
+                    _hasGeneratedAtLeastOnce = true;
+                    return;
+                }
+
                 double dx = player.Pos.X - _meshOriginX;
                 double dz = player.Pos.Z - _meshOriginZ;
                 bool moved = !_hasGeneratedAtLeastOnce
                     || dx * dx + dz * dz >= MaxPlayerDrift * MaxPlayerDrift;
+                float sunDeltaX = sunX - _lastSunX;
+                float sunDeltaY = sunY - _lastSunY;
+                float sunDeltaZ = sunZ - _lastSunZ;
+                bool sunMoved = float.IsNaN(_lastSunX)
+                    || sunDeltaX * sunDeltaX + sunDeltaY * sunDeltaY + sunDeltaZ * sunDeltaZ > 0.000025f;
 
                 if (!_hasGeneratedAtLeastOnce
                     || moved
-                    || now - _lastRefreshMs >= (long)RefreshIntervalMs
-                    || Math.Abs(hour - _lastHour) >= 0.04f)
+                    || sunMoved
+                    || now - _lastRefreshMs >= (long)RefreshIntervalMs)
                 {
-                    RebuildTerrainShadowMesh(player, hour, now);
+                    RebuildTerrainShadowMesh(player, sunX, sunY, sunZ, daylight, now);
                 }
 
                 if (_terrainShadowMesh == null) return;
@@ -211,36 +259,21 @@ void main()
             }
         }
 
-        private void RebuildTerrainShadowMesh(EntityAgent player, float hour, long now)
+        private void RebuildTerrainShadowMesh(
+            EntityAgent player,
+            float sunX,
+            float sunY,
+            float sunZ,
+            float daylight,
+            long now)
         {
-            double phase = (hour - 6.0) * Math.PI / 12.0;
-            float daylight = (float)Math.Sin(phase);
-            if (daylight < 0f) daylight = 0f;
-
-            if (daylight < 0.015f)
-            {
-                DeleteTerrainMesh();
-                _meshOriginX = player.Pos.X;
-                _meshOriginY = player.Pos.Y;
-                _meshOriginZ = player.Pos.Z;
-                _lastRefreshMs = now;
-                _lastHour = hour;
-                _hasGeneratedAtLeastOnce = true;
-                return;
-            }
-
-            float sunAzimuthX = (float)Math.Cos(phase);
-            float sunAzimuthZ = (float)Math.Sin(phase);
-            float sunAltitude = 0.12f + daylight * 1.08f;
-            float verticalSlope = (float)Math.Tan(sunAltitude);
-
             double originX = player.Pos.X;
             double originY = player.Pos.Y;
             double originZ = player.Pos.Z;
 
             MeshData meshData = BuildTerrainMesh(
                 originX, originY, originZ,
-                sunAzimuthX, sunAzimuthZ, verticalSlope);
+                sunX, sunY, sunZ);
 
             MeshRef newMesh = null;
             try
@@ -258,7 +291,9 @@ void main()
             _meshOriginY = originY;
             _meshOriginZ = originZ;
             _lastRefreshMs = now;
-            _lastHour = hour;
+            _lastSunX = sunX;
+            _lastSunY = sunY;
+            _lastSunZ = sunZ;
             _hasGeneratedAtLeastOnce = true;
         }
 
@@ -267,8 +302,8 @@ void main()
             double originY,
             double originZ,
             float sunX,
-            float sunZ,
-            float verticalSlope)
+            float sunY,
+            float sunZ)
         {
             int vertexCount = GridSize * GridSize;
             int indexCount = (GridSize - 1) * (GridSize - 1) * 6;
@@ -299,7 +334,7 @@ void main()
 
                     bool occluded = IsPointOccluded(
                         blocks, worldX, surfaceY, worldZ,
-                        sunX, sunZ, verticalSlope);
+                        sunX, sunY, sunZ);
 
                     vertexColor[3] = occluded ? (byte)220 : (byte)0;
                     data.AddVertex(
@@ -335,14 +370,16 @@ void main()
             int terrainY,
             int worldZ,
             float sunX,
-            float sunZ,
-            float verticalSlope)
+            float sunY,
+            float sunZ)
         {
-            for (float distance = 1.5f; distance <= RayLength; distance += RayStep)
+            // March from the ground toward the actual sun vector. A hit means
+            // this surface point is blocked from sunlight and belongs to a shadow.
+            for (float distance = 1.0f; distance <= RayLength; distance += RayStep)
             {
                 int sampleX = (int)Math.Floor(worldX + sunX * distance);
                 int sampleZ = (int)Math.Floor(worldZ + sunZ * distance);
-                int sampleY = (int)Math.Floor(terrainY + 1.0f + verticalSlope * distance);
+                int sampleY = (int)Math.Floor(terrainY + 1.0f + sunY * distance);
 
                 Block block = blocks.GetBlock(sampleX, sampleY, sampleZ);
                 if (block != null && block.Id != 0) return true;
