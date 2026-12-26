@@ -101,11 +101,14 @@ def patch(root: Path) -> None:
     update_manager_template = templates / "CarlUpdateManager.java"
     update_receiver_template = templates / "CarlUpdateInstallReceiver.java"
     json5_template = templates / "CarlJson5.java"
+    native_shadows_template = templates / "CarlNativeShadows.java"
+    mod_config_editor_template = templates / "CarlModConfigEditor.java"
     background_template = templates.parent / "Reference" / "10.jpg"
     shadow_mod_source = templates.parent / "mods" / "CarlShadows"
     for item in (menu_template, catalog_template, transfer_template, profile_template,
                  model_template, diagnostics_template, github_uploader_template,
                  update_manager_template, update_receiver_template, json5_template,
+                 native_shadows_template, mod_config_editor_template,
                  background_template, shadow_mod_source / "modinfo.json",
                  shadow_mod_source / "src" / "CarlShadowsModSystem.cs"):
         if not item.is_file():
@@ -122,6 +125,8 @@ def patch(root: Path) -> None:
     shutil.copy2(update_manager_template, java.parent / "CarlUpdateManager.java")
     shutil.copy2(update_receiver_template, java.parent / "CarlUpdateInstallReceiver.java")
     shutil.copy2(json5_template, java.parent / "CarlJson5.java")
+    shutil.copy2(native_shadows_template, java.parent / "CarlNativeShadows.java")
+    shutil.copy2(mod_config_editor_template, java.parent / "CarlModConfigEditor.java")
     assets.mkdir(parents=True, exist_ok=True)
     shutil.copy2(background_template, assets / "carlbootstrap-background.jpg")
 
