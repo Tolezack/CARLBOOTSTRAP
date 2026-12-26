@@ -49,6 +49,14 @@ def main():
     assert "CarlDiagnostics.restoreOpenGlDebug(this)" in menu
     assert "CarlDiagnostics.prepareOpenGlDebugForRun(this)" in read("patch_shader_guard.py")
     assert "CarlDiagnostics.java" in folder
+
+    assert "appendShaderSources(report, gameDir)" in diagnostics
+    assert "FONTES DOS SHADERS INSTALADOS" in diagnostics
+    assert "MAX_SHADER_SOURCE_BYTES" in diagnostics
+    assert "IMPORTANT_SHADER_BASENAMES" in diagnostics
+    assert "shadowMapQuality" in diagnostics and "ssaoQuality" in diagnostics
+    assert "SHA-256=" in diagnostics
+    assert "GLSL pré-processado enviado ao driver" in diagnostics
     assert 'getBoolean("shader_safe_mode", false)' in safe_shader
     assert "CarlShaderPatcher.install(gameDir)" in safe_shader
     assert "CarlShaderPatcher.remove(gameDir)" in safe_shader

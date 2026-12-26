@@ -21,6 +21,11 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
+import java.security.MessageDigest;
+import java.nio.file.Path;
+import java.util.stream.Stream;
 import java.util.regex.Pattern;
 
 /**
@@ -39,6 +44,14 @@ public final class CarlDiagnostics {
     private static final int MAX_FILE_BYTES = 480 * 1024;
     private static final int MAX_LOGCAT_LINES = 4000;
     private static final int MAX_IMPORT_BYTES = 4 * 1024 * 1024;
+    // Keep the raw source dump bounded so automatic GitHub upload stays below 5 MiB.
+    private static final int MAX_SHADER_SOURCE_BYTES = 768 * 1024;
+    private static final Set<String> IMPORTANT_SHADER_BASENAMES = new HashSet<>(Arrays.asList(
+            "sky", "nightsky", "cloudmap", "cloudvolumetric", "aurora",
+            "machinegear", "celestialobject", "particlesquad", "particlesquad2d",
+            "chunkliquid", "chunktransparent", "blockhighlights", "entityanimated",
+            "woittest", "standard"
+    ));
     private static final Pattern LOGCAT_FILTER = Pattern.compile(
             "(carlbootstrap|vintagestory|shader|skyshader|celestialobject|aurora|shadow|shadowmap|framebuffer|water|cloud|glsl|opengl|egl|libegl|angle|gles|glcompileshader|gllinkprogram|mali|adreno|powervr|chromium|hostfxr|dotnet|mono|fatal|exception|crash)",
             Pattern.CASE_INSENSITIVE);
@@ -271,7 +284,10 @@ public final class CarlDiagnostics {
             return false;
         }
         File marker = new File(directory, ".last-collected");
-        String state = sourceState(sources);
+        File gameDir = CarlInstances.gameDir(context);
+        String state = sourceState(sources)
+                + "\nSHADER_ASSETS\n" + shaderAssetState(gameDir)
+                + "\nGRAPHICS_SETTINGS\n" + graphicsSettingsState(dataRoot);
         try {
             if (marker.isFile()) {
                 String previous = readSmall(marker);
@@ -304,6 +320,8 @@ public final class CarlDiagnostics {
 
             report.append("\n================ LOGS DO JOGO ================\n");
             for (File file : sources) appendFileTail(report, file);
+            appendGraphicsSettings(report, dataRoot);
+            appendShaderSources(report, gameDir);
             report.append("\n================ LOGCAT ANDROID ================\n");
             appendLogcat(report);
             report.append("\n================ FIM DO RELATÓRIO ================\n");
@@ -324,6 +342,182 @@ public final class CarlDiagnostics {
             Log.e("CARLBOOTSTRAP_DEBUG", "Could not collect previous game diagnostics", e);
             return false;
         }
+    }
+
+    /**
+     * Exports read-only source copies of the installed shader assets into the next
+     * diagnostic report. This intentionally does not rewrite any game asset and
+     * does not claim to capture the post-include GLSL sent to the driver.
+     */
+    private static void appendShaderSources(StringBuilder report, File gameDir) {
+        report.append("\n================ FONTES DOS SHADERS INSTALADOS (SOMENTE LEITURA) ================\n");
+        File assetsRoot = findDiagnosticAssetsRoot(gameDir);
+        if (assetsRoot == null) {
+            report.append("Não foi possível localizar assets/game/shaders na instalação.\n");
+            return;
+        }
+
+        File compatMarker = new File(new File(gameDir, ".carlbootstrap-shader-backup"),
+                ".carlbootstrap-managed");
+        report.append("Assets root: ").append(assetsRoot.getAbsolutePath()).append('\n');
+        report.append("GLSL_COMPAT: ").append(compatMarker.isFile()
+                ? "ATIVADO (fontes atuais podem conter alterações reversíveis do patcher)"
+                : "DESATIVADO / fontes-base restauradas").append('\n');
+
+        List<File> files = findDiagnosticShaderFiles(assetsRoot);
+        report.append("Arquivos de shader encontrados: ").append(files.size())
+                .append(" • Limite de conteúdo: ").append(MAX_SHADER_SOURCE_BYTES)
+                .append(" bytes\n");
+        if (files.isEmpty()) {
+            report.append("Nenhum arquivo .vsh/.fsh/.ash/.glsl encontrado nas pastas de shaders.\n");
+            return;
+        }
+
+        int used = 0;
+        int exported = 0;
+        for (File file : files) {
+            if (used >= MAX_SHADER_SOURCE_BYTES) break;
+            long fullLength = file.length();
+            if (fullLength <= 0L || fullLength > 2L * 1024 * 1024) continue;
+            try {
+                byte[] original = Files.readAllBytes(file.toPath());
+                int visible = Math.min(original.length, MAX_SHADER_SOURCE_BYTES - used);
+                String relative = relativePath(assetsRoot, file);
+                report.append("\n----- SOURCE: ").append(relative)
+                        .append(" • bytes=").append(original.length)
+                        .append(" • SHA-256=").append(sha256(original)).append(" -----\n");
+                report.append(new String(original, 0, visible, StandardCharsets.UTF_8));
+                if (visible < original.length) {
+                    report.append("\n[CONTEÚDO TRUNCADO PELO LIMITE DO RELATÓRIO: ")
+                            .append(original.length - visible).append(" bytes omitidos]\n");
+                }
+                report.append("\n----- END SOURCE: ").append(relative).append(" -----\n");
+                used += visible;
+                exported++;
+            } catch (Exception e) {
+                report.append("Falha ao ler ").append(file.getName()).append(": ")
+                        .append(e.getClass().getSimpleName()).append('\n');
+            }
+        }
+        report.append("\nFontes exportadas: ").append(exported)
+                .append(" • Bytes de fonte incluídos: ").append(used).append('\n');
+        if (used >= MAX_SHADER_SOURCE_BYTES) {
+            report.append("Limite atingido; arquivos restantes foram omitidos. Os includes e shaders relevantes foram priorizados.\n");
+        }
+        report.append("NOTA: estes são os assets-fonte instalados antes da expansão runtime de #include/macros; não são o GLSL pré-processado enviado ao driver.\n");
+    }
+
+    private static File findDiagnosticAssetsRoot(File gameDir) {
+        if (gameDir == null || !gameDir.isDirectory()) return null;
+        for (String name : new String[]{"assets", "Assets"}) {
+            File candidate = new File(gameDir, name);
+            if (new File(candidate, "game/shaders").isDirectory()) return candidate;
+        }
+        return new File(gameDir, "game/shaders").isDirectory() ? gameDir : null;
+    }
+
+    private static List<File> findDiagnosticShaderFiles(File assetsRoot) {
+        List<File> priority = new ArrayList<>();
+        List<File> remaining = new ArrayList<>();
+        try (Stream<Path> walk = Files.walk(assetsRoot.toPath())) {
+            walk.filter(Files::isRegularFile).filter(path -> !Files.isSymbolicLink(path))
+                    .forEach(path -> {
+                String relative = assetsRoot.toPath().relativize(path).toString()
+                        .replace(File.separatorChar, '/');
+                String lower = relative.toLowerCase(Locale.ROOT);
+                String filename = path.getFileName().toString().toLowerCase(Locale.ROOT);
+                boolean shaderFolder = lower.contains("/shaders/")
+                        || lower.startsWith("shaders/")
+                        || lower.contains("/shaderincludes/")
+                        || lower.startsWith("shaderincludes/");
+                if (!shaderFolder || !(filename.endsWith(".vsh") || filename.endsWith(".fsh")
+                        || filename.endsWith(".ash") || filename.endsWith(".glsl")
+                        || filename.endsWith(".vert") || filename.endsWith(".frag"))) return;
+
+                int dot = filename.lastIndexOf('.');
+                String basename = dot > 0 ? filename.substring(0, dot) : filename;
+                boolean include = lower.contains("/shaderincludes/")
+                        || lower.startsWith("shaderincludes/") || filename.endsWith(".ash");
+                if (include || IMPORTANT_SHADER_BASENAMES.contains(basename)) {
+                    priority.add(path.toFile());
+                } else {
+                    remaining.add(path.toFile());
+                }
+            });
+        } catch (Exception ignored) {
+            // The report still contains the game logs if the assets directory is unreadable.
+        }
+        Comparator<File> byPath = Comparator.comparing(File::getAbsolutePath);
+        priority.sort(byPath);
+        remaining.sort(byPath);
+        priority.addAll(remaining);
+        return priority;
+    }
+
+    private static String relativePath(File root, File file) {
+        String base = root.getAbsolutePath();
+        String absolute = file.getAbsolutePath();
+        if (absolute.startsWith(base + File.separator)) {
+            return absolute.substring(base.length() + 1).replace(File.separatorChar, '/');
+        }
+        return file.getName();
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(bytes);
+            StringBuilder out = new StringBuilder(hash.length * 2);
+            for (byte value : hash) out.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+            return out.toString();
+        } catch (Exception e) {
+            return "indisponível";
+        }
+    }
+
+    private static String shaderAssetState(File gameDir) {
+        File assetsRoot = findDiagnosticAssetsRoot(gameDir);
+        if (assetsRoot == null) return "assets-unavailable";
+        StringBuilder signature = new StringBuilder();
+        List<File> files = findDiagnosticShaderFiles(assetsRoot);
+        for (File file : files) {
+            signature.append(relativePath(assetsRoot, file)).append('|')
+                    .append(file.length()).append('|').append(file.lastModified()).append('\n');
+        }
+        return files.size() + "|" + sha256(signature.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void appendGraphicsSettings(StringBuilder report, File dataRoot) {
+        report.append("\n================ CONFIGURAÇÕES GRÁFICAS RELEVANTES ================\n");
+        File settings = new File(dataRoot, "clientsettings.json");
+        if (!settings.isFile()) {
+            report.append("clientsettings.json não encontrado.\n");
+            return;
+        }
+        try {
+            JSONObject document = new JSONObject(readTextFile(settings, 2L * 1024 * 1024));
+            JSONObject integers = document.optJSONObject("intSettings");
+            if (integers == null) {
+                report.append("intSettings não encontrado em clientsettings.json.\n");
+                return;
+            }
+            for (String key : new String[]{"shadowMapQuality", "ssaoQuality"}) {
+                report.append(key).append('=');
+                if (integers.has(key)) report.append(integers.optInt(key));
+                else report.append("não definido");
+                report.append('\n');
+            }
+            report.append("Fonte: clientsettings.json (somente as duas opções de qualidade foram incluídas).\n");
+        } catch (Exception e) {
+            report.append("Não foi possível ler as opções gráficas: ")
+                    .append(e.getClass().getSimpleName()).append('\n');
+        }
+    }
+
+    private static String graphicsSettingsState(File dataRoot) {
+        File settings = new File(dataRoot, "clientsettings.json");
+        return settings.isFile()
+                ? settings.length() + "|" + settings.lastModified()
+                : "settings-unavailable";
     }
 
     private static void addIfPresent(List<File> files, File file) {
