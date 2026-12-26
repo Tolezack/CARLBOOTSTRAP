@@ -355,9 +355,9 @@ public final class CarlShaderPatcher {
             if (!standardShader && !fragmentNeedsFog && !importsShadowCoords
                     && !importsFogVertex && !referencesShadow) continue;
 
-            // Each root vertex shader owns its varying declarations. Shared includes keep
-            // only calculations/functions, so the driver cannot lose declarations inside
-            // a conditional include or see them redeclared through another include path.
+            // Root shaders receive guarded declarations for stable stage linking. Shared
+            // includes retain the same guarded declarations as a fallback for nested or
+            // otherwise unpatched shader paths. The macro guards prevent duplicate GLSL symbols.
             String patched = removeDeclarationLines(vertex,
                     "out vec4 shadowCoordsFar;", "out vec4 shadowCoordsNear;",
                     "out float blockBrightness;");
@@ -413,17 +413,33 @@ public final class CarlShaderPatcher {
     }
 
     private static String patchShadowCoords(String source) {
-        return removeDeclarationLines(source,
+        source = removeDeclarationLines(source,
                 "out vec4 shadowCoordsFar;", "out vec4 shadowCoordsNear;");
+        return insertAfterVersionOrAtStart(source,
+                guardedDeclarations("// CARLBOOTSTRAP: shared shadow output fallback",
+                        "CARLBOOTSTRAP_SHADOW_OUTPUTS_DEFINED",
+                        "out vec4 shadowCoordsFar;", "out vec4 shadowCoordsNear;"),
+                "shadowcoords.vsh guarded shadow outputs");
     }
 
     private static String patchFogVertex(String source) {
-        return removeDeclarationLines(source, "out float blockBrightness;");
+        source = removeDeclarationLines(source, "out float blockBrightness;");
+        return insertAfterVersionOrAtStart(source,
+                guardedDeclarations("// CARLBOOTSTRAP: shared block brightness fallback",
+                        "CARLBOOTSTRAP_BLOCK_BRIGHTNESS_OUTPUT_DEFINED",
+                        "out float blockBrightness;"),
+                "fogandlight.vsh guarded block brightness output");
     }
 
     private static String patchFogFragment(String source) {
-        return removeDeclarationLines(source,
+        source = removeDeclarationLines(source,
                 "in float blockBrightness;", "in vec4 shadowCoordsFar;", "in vec4 shadowCoordsNear;");
+        return insertAfterVersionOrAtStart(source,
+                guardedDeclarations("// CARLBOOTSTRAP: shared shadow input fallback",
+                        "CARLBOOTSTRAP_SHADOW_INPUTS_DEFINED",
+                        "in float blockBrightness;", "in vec4 shadowCoordsFar;",
+                        "in vec4 shadowCoordsNear;"),
+                "fogandlight.fsh guarded shadow inputs");
     }
 
     private static String makeIncludeUnconditional(String source, String includeName,
@@ -440,17 +456,20 @@ public final class CarlShaderPatcher {
         if (source.contains("// CARLBOOTSTRAP: root shadow varying declarations")) return source;
         source = removeDeclarationLines(source,
                 "out vec4 shadowCoordsFar;", "out vec4 shadowCoordsNear;");
-        String declarations = "// CARLBOOTSTRAP: root shadow varying declarations\n"
-                + "out vec4 shadowCoordsFar;\n"
-                + "out vec4 shadowCoordsNear;\n";
+        String declarations = guardedDeclarations(
+                "// CARLBOOTSTRAP: root shadow varying declarations",
+                "CARLBOOTSTRAP_SHADOW_OUTPUTS_DEFINED",
+                "out vec4 shadowCoordsFar;", "out vec4 shadowCoordsNear;");
         return insertAfterVersionOrAtStart(source, declarations, path + " root shadow outputs");
     }
 
     private static String ensureBlockBrightnessOutput(String source, String path) throws IOException {
         if (source.contains("// CARLBOOTSTRAP: root block brightness declaration")) return source;
         source = removeDeclarationLines(source, "out float blockBrightness;");
-        String declaration = "// CARLBOOTSTRAP: root block brightness declaration\n"
-                + "out float blockBrightness;\n";
+        String declaration = guardedDeclarations(
+                "// CARLBOOTSTRAP: root block brightness declaration",
+                "CARLBOOTSTRAP_BLOCK_BRIGHTNESS_OUTPUT_DEFINED",
+                "out float blockBrightness;");
         return insertAfterVersionOrAtStart(source, declaration, path + " root blockBrightness");
     }
 
@@ -458,10 +477,11 @@ public final class CarlShaderPatcher {
         if (source.contains("// CARLBOOTSTRAP: root shadow varying inputs")) return source;
         source = removeDeclarationLines(source,
                 "in float blockBrightness;", "in vec4 shadowCoordsFar;", "in vec4 shadowCoordsNear;");
-        String declarations = "// CARLBOOTSTRAP: root shadow varying inputs\n"
-                + "in float blockBrightness;\n"
-                + "in vec4 shadowCoordsFar;\n"
-                + "in vec4 shadowCoordsNear;\n";
+        String declarations = guardedDeclarations(
+                "// CARLBOOTSTRAP: root shadow varying inputs",
+                "CARLBOOTSTRAP_SHADOW_INPUTS_DEFINED",
+                "in float blockBrightness;", "in vec4 shadowCoordsFar;",
+                "in vec4 shadowCoordsNear;");
         return insertAfterVersionOrAtStart(source, declarations, path + " root shadow inputs");
     }
 
@@ -472,6 +492,19 @@ public final class CarlShaderPatcher {
             source = pattern.matcher(source).replaceAll("");
         }
         return source;
+    }
+
+    private static String guardedDeclarations(String marker, String macro,
+                                               String... declarations) {
+        StringBuilder block = new StringBuilder();
+        block.append(marker).append('\n')
+                .append("#ifndef ").append(macro).append('\n')
+                .append("#define ").append(macro).append('\n');
+        for (String declaration : declarations) {
+            block.append(declaration).append('\n');
+        }
+        block.append("#endif\n");
+        return block.toString();
     }
 
     private static String insertAfterVersionOrAtStart(String source, String text,

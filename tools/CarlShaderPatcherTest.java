@@ -220,6 +220,18 @@ public final class CarlShaderPatcherTest {
                 + "void main () { uv = vec2(0.0); gl_Position = vec4(0.0); }\n");
         put(assets, "survival/shaders/fogvertexonly.fsh",
                 "#version 330 core\nvoid main () {}\n");
+
+        // Nested includes are not visible to the patcher's root-level scan. The
+        // shared includes must therefore retain guarded declarations as fallbacks.
+        put(assets, "game/shaderincludes/indirectshadow.vsh",
+                "#include shadowcoords.vsh\nvoid indirectShadowPass() {}\n");
+        put(assets, "game/shaderincludes/indirectfog.fsh",
+                "#include fogandlight.fsh\nfloat indirectFogPass() { return testShadow(); }\n");
+        put(assets, "survival/shaders/unpatchednested.vsh",
+                "#version 330 core\n#include indirectshadow.vsh\n"
+                + "void main () { gl_Position = vec4(0.0); }\n");
+        put(assets, "survival/shaders/unpatchednested.fsh",
+                "#version 330 core\n#include indirectfog.fsh\nvoid main () {}\n");
         return game;
     }
 
@@ -277,19 +289,29 @@ public final class CarlShaderPatcherTest {
             }
 
             String shadow = get(assets, "game/shaderincludes/shadowcoords.vsh");
-            notContains(shadow, "out vec4 shadowCoordsFar;", "shared shadow include must not redeclare root outputs");
-            notContains(shadow, "out vec4 shadowCoordsNear;", "shared shadow include must not redeclare root outputs");
+            contains(shadow, "#ifndef CARLBOOTSTRAP_SHADOW_OUTPUTS_DEFINED", "shared shadow output fallback guard");
+            contains(shadow, "out vec4 shadowCoordsFar;", "shared shadow fallback far output");
+            contains(shadow, "out vec4 shadowCoordsNear;", "shared shadow fallback near output");
             contains(shadow, "void calcShadowMapCoords", "shared shadow calculations remain intact");
 
             String fogVertex = get(assets, "game/shaderincludes/fogandlight.vsh");
-            notContains(fogVertex, "out float blockBrightness;", "shared fog vertex include must not redeclare root output");
+            contains(fogVertex, "#ifndef CARLBOOTSTRAP_BLOCK_BRIGHTNESS_OUTPUT_DEFINED", "shared fog vertex fallback guard");
+            contains(fogVertex, "out float blockBrightness;", "shared fog vertex fallback output");
             contains(fogVertex, "void applyTestLight()", "shared fog vertex body remains intact");
 
             String fogFragment = get(assets, "game/shaderincludes/fogandlight.fsh");
-            notContains(fogFragment, "in float blockBrightness;", "shared fog fragment include must not redeclare root input");
-            notContains(fogFragment, "in vec4 shadowCoordsFar;", "shared fog fragment include must not redeclare root inputs");
-            notContains(fogFragment, "in vec4 shadowCoordsNear;", "shared fog fragment include must not redeclare root inputs");
+            contains(fogFragment, "#ifndef CARLBOOTSTRAP_SHADOW_INPUTS_DEFINED", "shared fog fragment fallback guard");
+            contains(fogFragment, "in float blockBrightness;", "shared fog fragment fallback brightness input");
+            contains(fogFragment, "in vec4 shadowCoordsFar;", "shared fog fragment fallback far input");
+            contains(fogFragment, "in vec4 shadowCoordsNear;", "shared fog fragment fallback near input");
             contains(fogFragment, "float testShadow()", "shared fragment shadow body remains intact");
+
+            String unpatchedNestedVertex = get(assets, "survival/shaders/unpatchednested.vsh");
+            String unpatchedNestedFragment = get(assets, "survival/shaders/unpatchednested.fsh");
+            notContains(unpatchedNestedVertex, "CARLBOOTSTRAP", "nested unpatched vertex remains vanilla");
+            notContains(unpatchedNestedFragment, "CARLBOOTSTRAP", "nested unpatched fragment remains vanilla");
+            contains(unpatchedNestedVertex, "#include indirectshadow.vsh", "nested shadow include path");
+            contains(unpatchedNestedFragment, "#include indirectfog.fsh", "nested fog include path");
 
             String sky = get(assets, "game/shaders/sky.vsh");
             contains(sky, "out vec4 shadowCoordsFar;", "sky root interface");
