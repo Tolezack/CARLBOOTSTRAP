@@ -641,7 +641,7 @@ public final class CarlShaderPatcher {
     }
 
     private static boolean isManagedMod(File mod) {
-        return new File(mod, MARKER).isFile();
+        return new File(mod, LEGACY_MARKER).isFile();
     }
 
     private static void moveDirectory(File source, File target) throws IOException {
