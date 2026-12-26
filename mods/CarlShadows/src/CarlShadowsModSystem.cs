@@ -11,8 +11,15 @@ namespace CarlShadows
     /// nearby world blocks and draws it directly over the terrain. It does not
     /// enable or modify the engine's native shadow-map setting.
     /// </summary>
+    public sealed class CarlShadowsConfig
+    {
+        public bool Enabled = true;
+        public float ShadowOpacity = 0.30f;
+    }
+
     public sealed class CarlShadowsModSystem : ModSystem
     {
+        private const string ConfigFileName = "carlshadows.json";
         private ICoreClientAPI _api;
         private CarlShadowsRenderer _renderer;
 
@@ -28,9 +35,36 @@ namespace CarlShadows
 
             try
             {
-                _renderer = new CarlShadowsRenderer(api);
+                CarlShadowsConfig config;
+                try
+                {
+                    config = api.LoadModConfig<CarlShadowsConfig>(ConfigFileName);
+                    if (config == null)
+                    {
+                        config = new CarlShadowsConfig();
+                        api.StoreModConfig(config, ConfigFileName);
+                    }
+                }
+                catch (Exception configError)
+                {
+                    // Never overwrite a config file that failed to parse.
+                    api.Logger.Error("[CARL Shadows] Could not read {0}; using defaults without saving: {1}",
+                        ConfigFileName, configError);
+                    config = new CarlShadowsConfig();
+                }
+
+                if (!config.Enabled)
+                {
+                    api.Logger.Notification("[CARL Shadows] Disabled by carlshadows.json.");
+                    return;
+                }
+
+                float opacity = float.IsNaN(config.ShadowOpacity)
+                    ? 0.30f : Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
+                _renderer = new CarlShadowsRenderer(api, opacity);
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
-                api.Logger.Notification("[CARL Shadows] Renderer registered. Vanilla shadow maps remain untouched.");
+                api.Logger.Notification("[CARL Shadows] Terrain overlay registered; opacity {0:F2}. "
+                    + "Native entity/block shadow maps are controlled by the game graphics setting.", opacity);
             }
             catch (Exception exception)
             {
@@ -93,6 +127,7 @@ void main()
 }";
 
         private readonly ICoreClientAPI _api;
+        private readonly float _shadowOpacity;
         private IShaderProgram _program;
         private MeshRef _terrainShadowMesh;
         private double _meshOriginX;
@@ -110,9 +145,10 @@ void main()
         public double RenderOrder => 0.48;
         public int RenderRange => 48;
 
-        public CarlShadowsRenderer(ICoreClientAPI api)
+        public CarlShadowsRenderer(ICoreClientAPI api, float shadowOpacity)
         {
             _api = api ?? throw new ArgumentNullException(nameof(api));
+            _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
             CreateShader();
         }
 
@@ -229,7 +265,7 @@ void main()
                 _program.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
                 _program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
                 _program.UniformMatrix("modelMatrix", model);
-                _program.Uniform("shadowOpacity", 0.30f);
+                _program.Uniform("shadowOpacity", _shadowOpacity);
 
                 render.GLEnableDepthTest();
                 render.GLDepthMask(false);
