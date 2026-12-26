@@ -30,7 +30,10 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
 import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -900,6 +903,73 @@ public final class CarlCatalogActivity extends Activity {
             removeParams.leftMargin = dp(5);
             row.addView(remove, removeParams);
         }
+        addModConfigButton(row, target, "CARL Shadows");
+    }
+
+    private String readModId(File source) {
+        if (source == null) return "";
+        try {
+            byte[] bytes;
+            if (source.isDirectory()) {
+                File info = new File(source, "modinfo.json");
+                if (!info.isFile() || info.length() <= 1024L * 1024L) return "";
+                try (InputStream input = new FileInputStream(info)) {
+                    bytes = readLimited(input, 1024 * 1024);
+                }
+            } else if (source.isFile() && source.getName().toLowerCase(Locale.ROOT).endsWith(".zip")) {
+                try (ZipFile zip = new ZipFile(source)) {
+                    ZipEntry selected = null;
+                    Enumeration<? extends ZipEntry> entries = zip.entries();
+                    while (entries.hasMoreElements()) {
+                        ZipEntry entry = entries.nextElement();
+                        String name = entry.getName().replace('\\', '/').toLowerCase(Locale.ROOT);
+                        if (!entry.isDirectory() && name.endsWith("/modinfo.json")) {
+                            selected = entry;
+                            if (name.equals("modinfo.json")) break;
+                        } else if (!entry.isDirectory() && name.equals("modinfo.json")) {
+                            selected = entry;
+                            break;
+                        }
+                    }
+                    if (selected == null || selected.getSize() > 1024L * 1024L) return "";
+                    try (InputStream input = zip.getInputStream(selected)) {
+                        bytes = readLimited(input, 1024 * 1024);
+                    }
+                }
+            } else {
+                return "";
+            }
+            JSONObject info = CarlJson5.parseObject(bytes);
+            return info.optString("modid", "").trim();
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private byte[] readLimited(InputStream input, int limit) throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int total = 0;
+        int read;
+        while ((read = input.read(buffer)) != -1) {
+            total += read;
+            if (total > limit) throw new IOException("modinfo.json muito grande.");
+            output.write(buffer, 0, read);
+        }
+        return output.toByteArray();
+    }
+
+    private void addModConfigButton(LinearLayout row, File source, String modName) {
+        String modId = readModId(source);
+        if (modId.isEmpty() || CarlModConfigEditor.findConfigs(this, modId).isEmpty()) return;
+
+        Button gear = button("⚙", false);
+        gear.setContentDescription("Configurar " + modName);
+        gear.setOnClickListener(v -> CarlModConfigEditor.show(this, modName, modId,
+                () -> setStatus("Configuração de " + modName + " salva. Reinicie o Vintage Story.")));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(38), dp(34));
+        params.leftMargin = dp(5);
+        row.addView(gear, params);
     }
 
     private boolean isManagedCarlShadows(File target) {
@@ -1131,7 +1201,9 @@ public final class CarlCatalogActivity extends Activity {
         File folder = modsFolder();
         addCarlShadowsLocalOption(list);
         File[] mods = folder.listFiles(file -> file.isFile()
-                && file.getName().toLowerCase(Locale.ROOT).endsWith(".zip"));
+                && file.getName().toLowerCase(Locale.ROOT).endsWith(".zip")
+                || file.isDirectory() && !file.getName().equalsIgnoreCase("CarlShadows")
+                && new File(file, "modinfo.json").isFile());
         if (mods == null || mods.length == 0) {
             TextView empty = text(list, folder.isDirectory()
                     ? "Nenhum ZIP de mod instalado nesta instância."
@@ -1156,8 +1228,10 @@ public final class CarlCatalogActivity extends Activity {
             labels.setOrientation(LinearLayout.VERTICAL);
             TextView name = text(labels, file.getName(), 11, Color.WHITE);
             name.setMaxLines(2);
-            text(labels, readableSize(file.length()), 9, 0xffb3bea8);
+            text(labels, file.isDirectory() ? "MOD EM PASTA" : readableSize(file.length()),
+                    9, 0xffb3bea8);
             row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+            addModConfigButton(row, file, file.getName());
             Button remove = button("REMOVER", false);
             remove.setOnClickListener(v -> confirmRemove(file));
             row.addView(remove, new LinearLayout.LayoutParams(dp(92), dp(34)));
@@ -1165,10 +1239,13 @@ public final class CarlCatalogActivity extends Activity {
     }
 
     private void confirmRemove(File mod) {
+        boolean directoryMod = mod != null && mod.isDirectory()
+                && new File(mod, "modinfo.json").isFile();
         new AlertDialog.Builder(this)
                 .setTitle("Remover mod")
                 .setMessage("Apagar " + mod.getName() + " da instância ativa?\n"
-                        + "O arquivo não poderá ser recuperado pelo launcher.")
+                        + (directoryMod ? "A pasta inteira deste mod será removida." :
+                        "O arquivo não poderá ser recuperado pelo launcher."))
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("REMOVER", (dialog, which) -> {
                     try {
@@ -1176,7 +1253,13 @@ public final class CarlCatalogActivity extends Activity {
                         File target = mod.getCanonicalFile();
                         if (!root.equals(target.getParentFile()))
                             throw new IOException("Arquivo fora da pasta Mods.");
-                        if (!target.delete()) throw new IOException("Não foi possível remover o arquivo.");
+                        if (target.isDirectory()) {
+                            if (!new File(target, "modinfo.json").isFile())
+                                throw new IOException("A pasta não contém modinfo.json.");
+                            deleteModTree(target);
+                        } else if (!target.delete()) {
+                            throw new IOException("Não foi possível remover o arquivo.");
+                        }
                         setStatus("Mod removido: " + mod.getName());
                         showModsTab(true);
                     } catch (IOException e) {
