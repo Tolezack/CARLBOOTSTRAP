@@ -22,11 +22,9 @@ def main() -> None:
 
     for token in (
         "RegisterRenderer", "EnumRenderStage.Opaque", "RegisterMemoryShaderProgram",
-        "UploadMesh", "GetTerrainMapheightAt", "IsPointOccluded",
-        "CameraMatrixOriginf", "GLDepthMask(false)", "GLSL_COMPAT",
+        "UploadMesh", "GetRainMapHeightAt", "IsPointOccluded",
+        "CameraMatrixOriginf", "GLDepthMask(false)",
     ):
-        if token == "GLSL_COMPAT":
-            continue
         assert token in source, f"missing renderer feature: {token}"
 
     assert "carlbootstrap-mods/CarlShadows" in installer
