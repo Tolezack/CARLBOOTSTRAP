@@ -24,7 +24,8 @@ def main() -> None:
         "RegisterRenderer", "EnumRenderStage.Opaque", "RegisterMemoryShaderProgram",
         "UploadMesh", "GetRainMapHeightAt", "IsPointOccluded",
         "CameraMatrixOriginf", "GLDepthMask(false)", "IClientGameCalendar",
-        "SunPositionNormalized", "DayLightStrength",
+        "SunPositionNormalized", "DayLightStrength", "LoadModConfig<CarlShadowsConfig>",
+        "StoreModConfig", "carlshadows.json", "ShadowOpacity", "Enabled",
     ):
         assert token in source, f"missing renderer feature: {token}"
 
