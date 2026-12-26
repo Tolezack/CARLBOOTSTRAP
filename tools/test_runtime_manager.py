@@ -54,7 +54,8 @@ def main():
     assert 'MAX_EXTRACTED = 1500L * 1024L * 1024L' in settings_ui
     assert 'private void extractRuntime10(Uri uri)' in settings_ui
     assert 'CarlInstances.gameDir(this)' in instance_patch
-    assert 'strstr(dotnetRoot, "dotnet-runtime10")' in native_patch
+    assert 'carl_runtime_major(dotnetRoot) < 10' in native_patch
+    assert native_patch.count('static int carl_runtime_major(') == 1
     assert 'hostfxr_initialize_for_dotnet_command_line' in native_patch
     assert 'hostfxr_run_app' in native_patch and 'hostfxr_close' in native_patch
     assert 'selectedRuntime.getName().contains("runtime10")' in skia_patch
