@@ -471,6 +471,20 @@ public final class CarlMenuActivity extends Activity {
             showPage(PAGE_SETTINGS);
         });
         addButton(debug, "ABRIR / COPIAR / COMPARTILHAR ÚLTIMO LOG", this::showDebugReportDialog);
+        addButton(debug, "CAPTURAR SHADERS REAIS (1 SESSÃO / SEM GLSL_COMPAT)", () -> {
+            if (!CarlShaderSafe.armNextShaderCapture(this)) {
+                message(CarlShaderSafe.shaderCaptureStatus(this)
+                        + " Envie ou resolva essa captura antes de iniciar outra.");
+                return;
+            }
+            CarlDiagnostics.setEnabled(this, true);
+            message("Captura agendada para a próxima sessão. O launcher vai desligar GLSL_COMPAT apenas nessa execução, restaurar os shaders originais e registrar GLSL expandido, ESSL enviado ao driver e logs reais de compilação/linkagem. Entre no menu ou mundo e depois volte ao launcher para enviar a pasta ao GitHub.");
+            showPage(PAGE_SETTINGS);
+        });
+        addText(debug, CarlShaderSafe.shaderCaptureStatus(this), 10, TEXT_MUTED);
+        addButton(debug, "ENVIAR CAPTURA DE SHADERS PENDENTE AO GITHUB", () ->
+                CarlGitHubLogUploader.uploadPendingShaderCapture(this,
+                        (success, result) -> message(result)));
         addButton(debug, "IMPORTAR client-main.log / .txt", this::chooseDebugLogFile);
         addButton(debug, "GITHUB PRIVADO: " + (CarlGitHubLogUploader.isConfigured(this)
                 ? "CONECTADO / CONFIGURAR" : "CONFIGURAR ENVIO AUTOMÁTICO"),

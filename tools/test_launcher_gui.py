@@ -72,6 +72,12 @@ def main():
     assert "CarlShaderPatcher.remove(gameDir)" in shader_safe
     assert "shadowMapQuality and ssaoQuality were not changed" in shader_safe
     assert "Link error in shader program for pass" in shader_safe
+    assert "armNextShaderCapture" in shader_safe
+    assert "Os.setenv(\"CARL_SHADER_CAPTURE_DIR\"" in shader_safe
+    assert "GLSL_COMPAT bypassed for this run" in shader_safe
+    assert "CAPTURAR SHADERS REAIS" in ui
+    assert "CarlShaderSafe.armNextShaderCapture(this)" in ui
+    assert "shaderCaptureStatus(this)" in ui
     assert "client-debug.log" in diagnostics
     assert 'new File(logs, "client-debug.log")' in diagnostics
     for token in ("celestialobject", "aurora", "shadowcoords", "framebuffer", "shadowmap"):

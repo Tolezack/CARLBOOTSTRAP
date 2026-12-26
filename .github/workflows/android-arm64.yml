@@ -57,7 +57,7 @@ jobs:
         shell: bash
         run: |
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          sdkmanager --install "platforms;android-34" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Download original dnbootstrap and submodules
         shell: bash
@@ -65,6 +65,38 @@ jobs:
           git clone --depth 1 --recurse-submodules --shallow-submodules --branch master             https://github.com/Temder/dnbootstrap.git upstream
           (cd upstream && git rev-parse HEAD) > UPSTREAM_COMMIT.txt
           cat UPSTREAM_COMMIT.txt
+
+      - name: "CARLBOOTSTRAP: test one-session native shader capture patch"
+        shell: bash
+        run: python3 tools/test_ltw_shader_capture.py
+
+      - name: "CARLBOOTSTRAP: build pinned LTW with native GLSL/ESSL capture"
+        shell: bash
+        run: |
+          set -euo pipefail
+          LTW_REVISION="abd4672c6aadcbef7271148943f5d119c17a096b"
+          git clone --filter=blob:none --no-checkout https://github.com/MojoLauncher/LTW.git ltw-capture
+          git -C ltw-capture fetch --depth 1 origin "$LTW_REVISION"
+          git -C ltw-capture checkout --detach FETCH_HEAD
+          test "$(git -C ltw-capture rev-parse HEAD)" = "$LTW_REVISION"
+          python3 tools/patch_ltw_shader_capture.py ltw-capture upstream
+          (cd ltw-capture && bash ./gradlew :ltw:assembleRelease --no-daemon --stacktrace)
+          mkdir -p upstream/app/libs
+          cp ltw-capture/ltw/build/outputs/aar/ltw-release.aar upstream/app/libs/ltw-capture.aar
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import Path
+          aar = Path("upstream/app/libs/ltw-capture.aar")
+          if not aar.is_file() or aar.stat().st_size < 1024:
+              raise SystemExit("Instrumented LTW AAR missing or unexpectedly small")
+          with ZipFile(aar) as archive:
+              native = [name for name in archive.namelist()
+                        if name.endswith("arm64-v8a/libltw.so")]
+          if not native:
+              raise SystemExit("Instrumented LTW AAR does not contain ARM64 libltw.so")
+          print("Verified instrumented LTW AAR:", aar.stat().st_size, "bytes")
+          print("Native ARM64 library:", native)
+          PY
 
       - name: "CARLBOOTSTRAP: test Android version and update identity"
         shell: bash

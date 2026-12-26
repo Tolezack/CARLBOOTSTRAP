@@ -8,10 +8,12 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -21,7 +23,10 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -50,7 +55,14 @@ public final class CarlGitHubLogUploader {
     private static final String LAST_TIME = "last_uploaded_time";
     private static final String LAST_STATUS = "last_upload_status";
     private static final int MAX_REPORT_BYTES = 5 * 1024 * 1024;
+    private static final int MAX_CAPTURE_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_CAPTURE_FILE_BYTES = 512 * 1024;
+    private static final int MAX_CAPTURE_FILES = 2048;
+    private static final String CAPTURE_PREFS = "carl_shader_capture";
+    private static final String CAPTURE_PENDING_DIR = "pending_dir";
+    private static final String CAPTURE_PENDING_ID = "pending_id";
     private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
+    private static final AtomicBoolean CAPTURE_RUNNING = new AtomicBoolean(false);
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "CARLBOOTSTRAP-GitHub-log-upload");
         thread.setDaemon(true);
@@ -75,11 +87,18 @@ public final class CarlGitHubLogUploader {
         }
         long uploadedAt = prefs.getLong(LAST_TIME, 0L);
         String previous = prefs.getString(LAST_STATUS, "");
+        SharedPreferences capture = context.getSharedPreferences(CAPTURE_PREFS, Context.MODE_PRIVATE);
+        String pendingCapture = capture.getString(CAPTURE_PENDING_ID, "");
+        String lastCapture = prefs.getString("last_shader_capture_id", "");
+        String captureState = !capture.getString(CAPTURE_PENDING_DIR, "").isEmpty()
+                ? " • captura de shaders pendente: " + pendingCapture
+                : (!lastCapture.isEmpty() ? " • última captura: " + lastCapture : "");
         if (uploadedAt > 0L) {
             return "GitHub privado conectado • último envio: " + new Date(uploadedAt)
-                    + (previous.isEmpty() ? "" : " • " + previous);
+                    + (previous.isEmpty() ? "" : " • " + previous) + captureState;
         }
-        return "GitHub privado conectado. O próximo relatório será enviado automaticamente.";
+        return "GitHub privado conectado. O próximo relatório será enviado automaticamente."
+                + captureState;
     }
 
     public static void saveToken(Context context, String token) throws Exception {
@@ -113,8 +132,200 @@ public final class CarlGitHubLogUploader {
 
     /** Called when the launcher resumes after collecting the previous game session. */
     public static void autoUploadIfPending(Context context) {
-        if (!CarlDiagnostics.enabled(context) || !isConfigured(context)) return;
-        uploadLatest(context, true, null);
+        if (!isConfigured(context)) return;
+        if (CarlDiagnostics.enabled(context)) uploadLatest(context, true, null);
+        uploadPendingShaderCapture(context, null);
+    }
+
+    /** Uploads a previously captured one-session shader directory to shader-captures/<id>/. */
+    public static void uploadPendingShaderCapture(Context context, Callback callback) {
+        final Context app = context.getApplicationContext();
+        if (!isConfigured(app)) {
+            notify(callback, false, "Configure primeiro o token do GitHub privado.");
+            return;
+        }
+        SharedPreferences capture = app.getSharedPreferences(CAPTURE_PREFS, Context.MODE_PRIVATE);
+        if (capture.getString(CAPTURE_PENDING_DIR, "").isEmpty()) {
+            notify(callback, false, "Não existe captura de shaders pendente para enviar.");
+            return;
+        }
+        if (!CAPTURE_RUNNING.compareAndSet(false, true)) {
+            notify(callback, false, "O envio da captura de shaders já está em andamento.");
+            return;
+        }
+
+        EXECUTOR.execute(() -> {
+            boolean success = false;
+            String message;
+            try {
+                String token = readToken(app);
+                message = uploadShaderCaptureNow(app, token);
+                success = true;
+                preferences(app).edit()
+                        .putString("last_shader_capture_status", "sincronizada")
+                        .commit();
+            } catch (Exception error) {
+                message = safeError(error);
+                preferences(app).edit()
+                        .putString("last_shader_capture_status", message)
+                        .commit();
+                android.util.Log.e(TAG, "Private GitHub shader capture upload failed: " + message);
+            } finally {
+                CAPTURE_RUNNING.set(false);
+            }
+            notify(callback, success, message);
+        });
+    }
+
+    private static String uploadShaderCaptureNow(Context context, String token) throws Exception {
+        SharedPreferences capture = context.getSharedPreferences(CAPTURE_PREFS, Context.MODE_PRIVATE);
+        String directoryPath = capture.getString(CAPTURE_PENDING_DIR, "");
+        String captureId = capture.getString(CAPTURE_PENDING_ID, "");
+        if (directoryPath.isEmpty() || !captureId.matches("capture-[A-Za-z0-9-]{8,100}")) {
+            throw new IOException("Identificador ou pasta da captura de shaders inválido.");
+        }
+
+        File captureBase = new File(context.getFilesDir(), "diagnostics/shader-captures");
+        File captureDirectory = new File(directoryPath);
+        String basePath = captureBase.getCanonicalPath() + File.separator;
+        String directoryCanonical = captureDirectory.getCanonicalPath();
+        if (!directoryCanonical.startsWith(basePath) || !captureDirectory.isDirectory()) {
+            throw new IOException("A pasta de captura não está dentro do armazenamento privado esperado.");
+        }
+
+        JSONArray entries = new JSONArray();
+        int[] totals = new int[]{0, 0};
+        addCaptureFiles(captureDirectory, captureDirectory, entries, totals);
+        if (entries.length() == 0) throw new IOException("A captura não contém arquivos para enviar.");
+
+        JSONObject ref = readApiObject(
+                API_ROOT + "/git/ref/heads/" + BRANCH, token, "ler a branch para enviar shaders");
+        String parentSha = ref.optJSONObject("object") == null ? ""
+                : ref.optJSONObject("object").optString("sha", "");
+        String refNodeId = ref.optString("node_id", "");
+        if (parentSha.isEmpty() || refNodeId.isEmpty()) {
+            throw new IOException("GitHub não retornou o commit ou ID da branch principal.");
+        }
+
+        JSONObject parent = readApiObject(
+                API_ROOT + "/git/commits/" + parentSha, token, "ler a árvore atual do repositório");
+        String baseTree = parent.optJSONObject("tree") == null ? ""
+                : parent.optJSONObject("tree").optString("sha", "");
+        if (baseTree.isEmpty()) throw new IOException("GitHub não retornou a árvore base.");
+
+        JSONObject treePayload = new JSONObject();
+        treePayload.put("base_tree", baseTree);
+        treePayload.put("tree", entries);
+        HttpResult treeResult = request("POST", API_ROOT + "/git/trees", token,
+                treePayload.toString().getBytes(StandardCharsets.UTF_8));
+        if (treeResult.code != 201) throw httpError(treeResult, "criar a pasta de captura de shaders");
+        JSONObject createdTree = new JSONObject(treeResult.body);
+        String treeSha = createdTree.optString("sha", "");
+        if (treeSha.isEmpty()) throw new IOException("GitHub não retornou o SHA da pasta de shaders.");
+
+        JSONArray parents = new JSONArray().put(parentSha);
+        JSONObject commitPayload = new JSONObject();
+        commitPayload.put("message", "Add Android shader capture " + captureId);
+        commitPayload.put("tree", treeSha);
+        commitPayload.put("parents", parents);
+        HttpResult commitResult = request("POST", API_ROOT + "/git/commits", token,
+                commitPayload.toString().getBytes(StandardCharsets.UTF_8));
+        if (commitResult.code != 201) throw httpError(commitResult, "criar commit da captura de shaders");
+        String newCommitSha = new JSONObject(commitResult.body).optString("sha", "");
+        if (newCommitSha.isEmpty()) throw new IOException("GitHub não retornou o commit da captura.");
+
+        // HttpURLConnection on Android does not consistently support PATCH. Use the
+        // official GraphQL updateRef mutation to move main with force=false (fast-forward only).
+        JSONObject input = new JSONObject();
+        input.put("refId", refNodeId);
+        input.put("oid", newCommitSha);
+        input.put("force", false);
+        JSONObject graphql = new JSONObject();
+        graphql.put("query", "mutation($input: UpdateRefInput!) { updateRef(input: $input) { ref { name } } }");
+        graphql.put("variables", new JSONObject().put("input", input));
+        HttpResult updateResult = request("POST", "https://api.github.com/graphql", token,
+                graphql.toString().getBytes(StandardCharsets.UTF_8));
+        if (updateResult.code != 200) throw httpError(updateResult, "atualizar a branch com a captura");
+        JSONObject updated = new JSONObject(updateResult.body);
+        JSONArray errors = updated.optJSONArray("errors");
+        if (errors != null && errors.length() > 0) {
+            JSONObject first = errors.optJSONObject(0);
+            String errorText = first == null ? "" : first.optString("message", "");
+            throw new IOException("GitHub recusou atualizar a branch da captura"
+                    + (errorText.isEmpty() ? "." : ": " + errorText));
+        }
+        JSONObject data = updated.optJSONObject("data");
+        if (data == null || data.optJSONObject("updateRef") == null) {
+            throw new IOException("GitHub não confirmou a publicação da pasta de shaders.");
+        }
+
+        capture.edit().remove(CAPTURE_PENDING_DIR).putString("last_uploaded_capture_id", captureId).commit();
+        preferences(context).edit().putString("last_shader_capture_id", captureId).commit();
+        return "Captura enviada para shader-captures/" + captureId + "/ (" + entries.length()
+                + " arquivos, " + (totals[0] / 1024) + " KiB).";
+    }
+
+    private static void addCaptureFiles(File root, File directory, JSONArray entries,
+                                        int[] totals) throws Exception {
+        File[] children = directory.listFiles();
+        if (children == null) throw new IOException("Não foi possível listar a pasta de captura.");
+        Arrays.sort(children, (left, right) -> left.getName().compareTo(right.getName()));
+        String rootCanonical = root.getCanonicalPath() + File.separator;
+        for (File child : children) {
+            if (child.isDirectory()) {
+                addCaptureFiles(root, child, entries, totals);
+                continue;
+            }
+            if (!child.isFile()) continue;
+            String name = child.getName().toLowerCase(java.util.Locale.ROOT);
+            if (!(name.endsWith(".glsl") || name.endsWith(".txt")
+                    || name.endsWith(".md") || name.endsWith(".log") || name.endsWith(".json"))) {
+                continue;
+            }
+            if (entries.length() >= MAX_CAPTURE_FILES) {
+                throw new IOException("A captura excedeu o limite de " + MAX_CAPTURE_FILES + " arquivos.");
+            }
+            String canonical = child.getCanonicalPath();
+            if (!canonical.startsWith(rootCanonical)) {
+                throw new IOException("Foi encontrado um arquivo fora da pasta de captura.");
+            }
+            long length = child.length();
+            if (length <= 0L || length > MAX_CAPTURE_FILE_BYTES) {
+                if (length == 0L) continue;
+                throw new IOException("Arquivo de captura acima de 512 KiB: " + child.getName());
+            }
+            if (totals[0] + length > MAX_CAPTURE_BYTES) {
+                throw new IOException("A captura excede o limite de 4 MiB para envio GitHub.");
+            }
+
+            byte[] bytes;
+            try (FileInputStream input = new FileInputStream(child);
+                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, count);
+                    if (output.size() > MAX_CAPTURE_FILE_BYTES) {
+                        throw new IOException("Arquivo de captura acima de 512 KiB: " + child.getName());
+                    }
+                }
+                bytes = output.toByteArray();
+            }
+
+            String relative = canonical.substring(rootCanonical.length()).replace(File.separatorChar, '/');
+            if (relative.isEmpty() || relative.startsWith("/") || relative.contains("../")) {
+                throw new IOException("Caminho inválido dentro da captura.");
+            }
+            String captureId = root.getName();
+            JSONObject entry = new JSONObject();
+            entry.put("path", "shader-captures/" + captureId + "/" + relative);
+            entry.put("mode", "100644");
+            entry.put("type", "blob");
+            entry.put("content", new String(bytes, StandardCharsets.UTF_8));
+            entries.put(entry);
+            totals[0] += bytes.length;
+            totals[1]++;
+        }
     }
 
     /**
@@ -342,8 +553,8 @@ public final class CarlGitHubLogUploader {
         try {
             connection = (HttpURLConnection) new URL(address).openConnection();
             connection.setRequestMethod(method);
-            connection.setConnectTimeout(15000);
-            connection.setReadTimeout(20000);
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(45000);
             connection.setUseCaches(false);
             connection.setRequestProperty("Accept", "application/vnd.github+json");
             connection.setRequestProperty("Authorization", "Bearer " + token);
@@ -370,7 +581,7 @@ public final class CarlGitHubLogUploader {
                     int count;
                     while ((count = input.read(buffer)) != -1) {
                         output.write(buffer, 0, count);
-                        if (output.size() > 128 * 1024) break;
+                        if (output.size() > 4 * 1024 * 1024) break;
                     }
                     text = new String(output.toByteArray(), StandardCharsets.UTF_8);
                 }

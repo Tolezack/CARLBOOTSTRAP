@@ -69,6 +69,12 @@ class MainActivity {
     assert "CarlShaderPatcher.remove(gameDir)" in safe_source
     assert "restoreLegacyShaderSettings" in safe_source
     assert "shadowMapQuality" in safe_source  # old forced-zero values are restored; quality isn't lowered
+    assert "armNextShaderCapture" in safe_source
+    assert 'Os.setenv("CARL_SHADER_CAPTURE_DIR"' in safe_source
+    assert "GLSL_COMPAT bypassed for this run" in safe_source
+    assert "CAPTURAR SHADERS REAIS" in menu
+    assert "CarlShaderSafe.armNextShaderCapture(this)" in menu
+    assert "shaderCaptureStatus(this)" in menu
 
     try:
         move(root)

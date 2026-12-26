@@ -60,6 +60,15 @@ def main():
     # Automatic upload uses a user-provided fine-grained token encrypted by Android Keystore
     # and only overwrites one path in the private repository.
     assert "autoUploadIfPending" in menu
+    assert "uploadPendingShaderCapture" in uploader
+    assert "CAPTURE_PENDING_DIR" in uploader
+    assert 'API_ROOT + "/git/trees"' in uploader
+    assert "https://api.github.com/graphql" in uploader
+    assert "shader-captures/" in uploader
+    assert "MAX_CAPTURE_BYTES" in uploader
+    assert "armNextShaderCapture" in safe_shader
+    assert "CARL_SHADER_CAPTURE_DIR" in safe_shader
+    assert "CAPTURAR SHADERS REAIS" in menu
     assert "showGitHubTokenDialog" in menu
     assert "uploadLatestLogToGitHub" in menu
     assert "CarlGitHubLogUploader.java" in folder
