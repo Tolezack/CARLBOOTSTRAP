@@ -74,6 +74,10 @@ jobs:
         shell: bash
         run: python3 tools/prepare_upstream.py upstream
 
+      - name: Validate standalone CARL Shadows folder mod and local installer
+        shell: bash
+        run: python3 tools/test_carl_shadows_mod.py
+
       - name: Add CARLBOOTSTRAP folder-import menu (SAF)
         shell: bash
         run: python3 tools/patch_folder_menu.py upstream
