@@ -91,7 +91,6 @@ public final class CarlModConfigEditor {
             if (!(name.endsWith(".json") || name.endsWith(".json5"))) continue;
             if (!matchesModConfig(root, child, normalizedId)) continue;
             try {
-                File canonicalRoot = root.getCanonicalFile();
                 File canonical = child.getCanonicalFile();
                 if (canonical.getPath().startsWith(canonicalRoot.getPath() + File.separator)) {
                     matches.add(canonical);
