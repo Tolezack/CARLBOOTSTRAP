@@ -2,6 +2,7 @@ using System;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
+using Vintagestory.API.MathTools;
 
 namespace CarlShadows
 {
@@ -276,18 +277,19 @@ void main()
                     float localZ = (z - half) * spacing;
                     int worldX = (int)Math.Floor(originX + localX);
                     int worldZ = (int)Math.Floor(originZ + localZ);
-                    int terrainY = blocks.GetTerrainMapheightAt(worldX, worldZ);
+                    int terrainBlockY = blocks.GetRainMapHeightAt(worldX, worldZ);
+                    int surfaceY = terrainBlockY + 1;
 
-                    if (terrainY < 0) terrainY = 0;
+                    if (surfaceY < 1) surfaceY = 1;
 
                     bool occluded = IsPointOccluded(
-                        blocks, worldX, terrainY, worldZ,
+                        blocks, worldX, surfaceY, worldZ,
                         sunX, sunZ, verticalSlope);
 
                     byte alpha = occluded ? (byte)220 : (byte)0;
                     data.AddVertex(
                         localX,
-                        (float)(terrainY + 0.035 - originY),
+                        (float)(surfaceY + 0.035 - originY),
                         localZ,
                         x / (float)(GridSize - 1),
                         z / (float)(GridSize - 1),
