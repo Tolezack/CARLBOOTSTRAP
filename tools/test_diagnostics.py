@@ -65,7 +65,8 @@ def main():
     assert "AndroidKeyStore" in uploader
     assert "AES/GCM/NoPadding" in uploader
     assert 'API_ROOT = "https://api.github.com/repos/" + OWNER + "/" + REPOSITORY' in uploader
-    assert 'CONTENT_URL = API_ROOT + "/contents/" + REPORT_PATH' in uploader
+    assert "private static final String API_ROOT" in uploader
+    assert 'private static final String CONTENT_URL = API_ROOT + "/contents/" + REPORT_PATH' in uploader
     assert 'private static final String REPORT_PATH = "vintage-story-debug-log.txt"' in uploader
     assert 'private static final String BRANCH = "main"' in uploader
     assert "last_uploaded_sha256" in uploader
