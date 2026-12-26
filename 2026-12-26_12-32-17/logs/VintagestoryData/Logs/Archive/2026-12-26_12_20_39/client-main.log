@@ -1,0 +1,86 @@
+26.12.2026 12:20:39 [Notification] Client logger started.
+26.12.2026 12:20:39 [Notification] Game Version: v1.22.8 (Stable)
+26.12.2026 12:20:39 [Notification] Process path: ~/.local/share/vintagestory/Vintagestory
+26.12.2026 12:20:39 [Notification] Operating System: Linux (CachyOS) [Kernel 7.3.5.2]
+26.12.2026 12:20:39 [Notification] CPU Cores: 12
+26.12.2026 12:20:39 [Notification] CPU: AMD Ryzen 5 5600GT with Radeon Graphics
+26.12.2026 12:20:39 [Notification] Available RAM: 15368 MB
+26.12.2026 12:20:39 [Notification] OpenAL Initialized. Available Mono/Stereo Sources: 255/1
+26.12.2026 12:20:39 [Notification] Graphics Card Vendor: AMD
+26.12.2026 12:20:39 [Notification] Graphics Card Version: 4.6 (Core Profile) Mesa 26.3.1-arch3.5
+26.12.2026 12:20:39 [Notification] Graphics Card Renderer: AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.3.5-2-cachyos)
+26.12.2026 12:20:39 [Notification] Graphics Card ShadingLanguageVersion: 4.60
+26.12.2026 12:20:39 [Notification] GL.MaxVertexUniformComponents: 16384
+26.12.2026 12:20:39 [Notification] GL.MaxUniformBlockSize: 2014345216
+26.12.2026 12:20:39 [Notification] C# Framework: .net 10.0.14
+26.12.2026 12:20:39 [Notification] Cairo Graphics Version: 1.18.6
+26.12.2026 12:20:39 [Notification] OpenAL Version: 1.1 ALSOFT 1.23.0
+26.12.2026 12:20:39 [Notification] Zstd Version: 1.5.7
+26.12.2026 12:20:39 [Notification] Start discovering assets
+26.12.2026 12:20:39 [Notification] Found 35 base assets in category lang
+26.12.2026 12:20:39 [Notification] Found 0 base assets in category patches
+26.12.2026 12:20:39 [Notification] Found 24 base assets in category config
+26.12.2026 12:20:39 [Notification] Found 0 base assets in category worldproperties
+26.12.2026 12:20:39 [Notification] Found 49 base assets in category sounds
+26.12.2026 12:20:39 [Notification] Found 230 base assets in category shapes
+26.12.2026 12:20:39 [Notification] Found 84 base assets in category shaders
+26.12.2026 12:20:39 [Notification] Found 19 base assets in category shaderincludes
+26.12.2026 12:20:39 [Notification] Found 182 base assets in category textures
+26.12.2026 12:20:39 [Notification] Found 4 base assets in category music
+26.12.2026 12:20:39 [Notification] Found 0 base assets in category dialog
+26.12.2026 12:20:39 [Notification] Found 627 base assets in total
+26.12.2026 12:20:39 [Notification] Loading sounds
+26.12.2026 12:20:40 [Notification] (Re-)loaded frame buffers
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass .
+26.12.2026 12:20:40 [Notification] Sounds loaded
+26.12.2026 12:20:40 [Notification] Begin loading shaders
+26.12.2026 12:20:40 [Notification] Load shaders now
+26.12.2026 12:20:40 [Notification] Loading shaders...
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass standard.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass particlescube.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass particlesquad.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass sky.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass nightsky.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass woittest.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass transparentcompose.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass debugdepthbuffer.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass helditem.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass chunkopaque.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass chunkliquid.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass decals.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass final.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass gui.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass blur.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass chunktransparent.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass findbright.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass chunktopsoil.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass godrays.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass autocamera.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass blockhighlights.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass wireframe.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass entityanimated.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass luma.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass blit.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass particlesquad2d.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass shadowmapentityanimated.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass chunkshadowmap.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass texture2texture.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass celestialobject.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass guitopsoil.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass colorgrade.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass guigear.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass ssao.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass bilateralblur.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass chunkliquiddepth.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass aurora.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass cloudmap.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass cloudvolumetric.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass instanced.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass lines.
+26.12.2026 12:20:40 [Notification] Loaded Shaderprogramm for render pass entityanimated.
+26.12.2026 12:20:40 [Notification] Cached session key is valid, validating with server
+26.12.2026 12:20:40 [Notification] Server validation response: Good
+26.12.2026 12:20:40 [Notification] Will search the following paths for mods:
+26.12.2026 12:20:40 [Notification]     ~/.local/share/vintagestory/Mods
+26.12.2026 12:20:40 [Notification]     ~/.config/VintagestoryData/Mods
+26.12.2026 12:21:41 [Notification] Exiting game now. Server running=False. Exit reason: Main screen quit button was pressed

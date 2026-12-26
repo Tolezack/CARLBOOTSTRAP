@@ -1,0 +1,10 @@
+26.12.2026 12:20:39 [Debug] Creating game window with window mode Fullscreen
+26.12.2026 12:20:39.997 [VerboseDebug] Loadsounds, found 49 sounds
+26.12.2026 12:20:40.279 [VerboseDebug] [VSCreativeMod.dll] Check for mod systems in mod ~/.local/share/vintagestory/Mods/VSCreativeMod.dll
+26.12.2026 12:20:40.333 [VerboseDebug] [VSCreativeMod.dll] Selected assembly ~/.local/share/vintagestory/Mods/VSCreativeMod.dll
+26.12.2026 12:20:40.348 [VerboseDebug] [VSEssentials.dll] Check for mod systems in mod ~/.local/share/vintagestory/Mods/VSEssentials.dll
+26.12.2026 12:20:40.365 [VerboseDebug] [VSEssentials.dll] Selected assembly ~/.local/share/vintagestory/Mods/VSEssentials.dll
+26.12.2026 12:20:40.367 [VerboseDebug] [VSSurvivalMod.dll] Check for mod systems in mod ~/.local/share/vintagestory/Mods/VSSurvivalMod.dll
+26.12.2026 12:20:40.377 [VerboseDebug] [VSSurvivalMod.dll] Selected assembly ~/.local/share/vintagestory/Mods/VSSurvivalMod.dll
+26.12.2026 12:20:40.481 [VerboseDebug] Left bottom main menu text is at 13/1019,7 w/h 300,52,3
+26.12.2026 12:21:41 [Debug] After gamewindow.Run()
