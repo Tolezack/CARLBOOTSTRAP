@@ -176,37 +176,24 @@ public final class CarlDiagnostics {
      * The original top-level JSON property is backed up and restored by the
      * launcher after the game exits or on the next launcher process start.
      */
+    /**
+     * Android's ANGLE/GLES path does not enable Vintage Story's internal
+     * glDebugMode: on unsupported GLES drivers this can terminate the client
+     * before the game is entered. Normal client-debug.log, client-main.log
+     * and Android logcat collection stays enabled and does not need this flag.
+     */
     public static void prepareOpenGlDebugForRun(Context context) {
         android.content.SharedPreferences prefs =
                 context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (!prefs.getBoolean(GL_DEBUG_ONCE, false)) return;
-        File dataRoot = new File(CarlInstances.dataHome(context), ".config/VintagestoryData");
-        File settings = new File(dataRoot, "clientsettings.json");
-        File backup = new File(new File(context.getFilesDir(), "diagnostics"),
-                "gl-debug-original.json");
-        if (!settings.isFile()) {
-            Log.w("CARLBOOTSTRAP_DEBUG", "OpenGL debug one-shot pending: clientsettings.json not found");
-            return;
-        }
-        try {
-            JSONObject doc = new JSONObject(readTextFile(settings, 2L * 1024 * 1024));
-            JSONObject original = new JSONObject();
-            original.put("wasPresent", doc.has("glDebugMode"));
-            if (doc.has("glDebugMode")) original.put("value", doc.opt("glDebugMode"));
-            File folder = backup.getParentFile();
-            if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("diagnostics folder unavailable");
-            writeAtomic(backup, original.toString(2));
-            // Mark active before touching clientsettings: if the process crashes
-            // during the write, the launcher still knows it must restore the backup.
-            prefs.edit().putBoolean(GL_DEBUG_ACTIVE, true).apply();
-            doc.put("glDebugMode", true);
-            writeAtomic(settings, doc.toString(2));
-            prefs.edit().putBoolean(GL_DEBUG_ONCE, false)
-                    .putBoolean(GL_DEBUG_ACTIVE, true).apply();
-            Log.w("CARLBOOTSTRAP_DEBUG", "OpenGL debug mode armed for one game run; it may crash on unsupported GLES drivers");
-        } catch (Exception e) {
-            Log.e("CARLBOOTSTRAP_DEBUG", "Could not enable one-run OpenGL debug mode", e);
-        }
+
+        // Recover a legacy one-shot setting first. Never leave a stale debug
+        // preference active from a previous CARLBOOTSTRAP release.
+        restoreOpenGlDebug(context);
+        prefs.edit().putBoolean(GL_DEBUG_ONCE, false).apply();
+        Log.w("CARLBOOTSTRAP_DEBUG",
+                "Skipped Vintage Story glDebugMode on Android GLES/ANGLE; "
+                + "normal client-debug.log/client-main.log/logcat capture remains enabled");
     }
 
     /** Restore the user's exact glDebugMode value after collecting the previous session. */
