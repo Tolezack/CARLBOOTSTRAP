@@ -68,6 +68,11 @@ public final class CarlGitHubLogUploader {
         return !preferences(context).getString(TOKEN_CIPHER, "").isEmpty();
     }
 
+    /** Reuses the encrypted private-repository credential for authenticated release checks. */
+    public static String tokenForUpdateChecks(Context context) throws Exception {
+        return readToken(context.getApplicationContext());
+    }
+
     public static String status(Context context) {
         SharedPreferences prefs = preferences(context);
         if (!isConfigured(context)) {
