@@ -63,8 +63,9 @@ public final class CarlShaderPatcher {
             File fogVertex = new File(assetsRoot, "game/shaderincludes/fogandlight.vsh");
             File fogFragment = new File(assetsRoot, "game/shaderincludes/fogandlight.fsh");
 
-            // Preserve the original rgbaFog interface. Rewriting shared includes and
-            // injecting another declaration into root shaders can create duplicate ESSL symbols.
+            // Protect original rgbaFog declarations with a stage-wide preprocessor guard.
+            // Root fallbacks use the same macro, so includes cannot duplicate the varying.
+            int guardedFogFiles = guardFogColorDeclarationsInAllShaderSources(assetsRoot, backupRoot);
 
             writePatchedAsset(assetsRoot, backupRoot, shadowCoords,
                     patchShadowCoords(readRequired(shadowCoords)));
@@ -85,7 +86,7 @@ public final class CarlShaderPatcher {
             requireGenerated(generated, "game/shaders/standard.vsh");
             requireGenerated(generated, "game/shaders/standard.fsh");
 
-            return shaderCount + 3;
+            return shaderCount + 3 + guardedFogFiles;
         } catch (Exception failure) {
             try {
                 restoreOriginalAssets(gameDir);
@@ -350,13 +351,17 @@ public final class CarlShaderPatcher {
                     || fragment.contains("shadowCoordsFar")
                     || fragment.contains("shadowCoordsNear")
                     || fragment.contains("blockBrightness");
+            boolean referencesFogColor = referencesFogColor(vertex) || referencesFogColor(fragment);
+            boolean needsFogColorInterface = standardShader || importsFogVertex
+                    || fragmentNeedsFog || referencesFogColor;
             boolean cloudMap = shaderPath.equals("cloudmap.vsh");
 
             // Every effective root shader is given a safe ESSL default precision,
             // including shaders that do not need the stage-interface repair below.
             // Fragment shaders have no implicit default float precision in ESSL.
             boolean interfacePatchNeeded = standardShader || fragmentNeedsFog
-                    || importsShadowCoords || importsFogVertex || referencesShadow;
+                    || importsShadowCoords || importsFogVertex || referencesShadow
+                    || needsFogColorInterface;
             if (!interfacePatchNeeded) {
                 String vertexWithPrecision = ensureEsslDefaultPrecision(vertex, overlayPath);
                 if (!vertexWithPrecision.equals(vertex)) {
@@ -392,6 +397,9 @@ public final class CarlShaderPatcher {
             }
             patched = ensureShadowOutputs(patched, overlayPath);
             patched = ensureBlockBrightnessOutput(patched, overlayPath);
+            if (needsFogColorInterface) {
+                patched = ensureFogColorOutput(patched, overlayPath);
+            }
             patched = initializeShadowVaryings(patched, overlayPath);
             patched = ensureEsslDefaultPrecision(patched, overlayPath);
 
@@ -413,13 +421,18 @@ public final class CarlShaderPatcher {
             if (standardShader && fragmentSource == null) {
                 throw new IOException("standard.fsh não encontrado no conjunto efetivo de assets");
             }
-            if (fragmentSource != null && (standardShader || fragmentNeedsFog || referencesShadow)) {
+            if (fragmentSource != null && (standardShader || fragmentNeedsFog
+                    || referencesShadow || needsFogColorInterface)) {
                 String fragmentPatched = removeDeclarationLines(fragment,
                         "in float blockBrightness;", "in vec4 shadowCoordsFar;", "in vec4 shadowCoordsNear;");
                 fragmentPatched = makeIncludeUnconditional(fragmentPatched,
                         "fogandlight.fsh", "game/shaders/" + fragmentPath);
                 fragmentPatched = ensureShadowInputs(fragmentPatched,
                         "game/shaders/" + fragmentPath);
+                if (needsFogColorInterface) {
+                    fragmentPatched = ensureFogColorInput(fragmentPatched,
+                            "game/shaders/" + fragmentPath);
+                }
                 if (shaderPath.equals("celestialobject.vsh")) {
                     fragmentPatched = patchCelestialFragment(fragmentPatched);
                 }
@@ -462,6 +475,74 @@ public final class CarlShaderPatcher {
      * matching highp defaults to both stages. The guard leaves desktop OpenGL
      * sources unchanged and makes the stage interface precision deterministic.
      */
+    /**
+     * Protect original rgbaFog interface declarations using one macro per shader
+     * stage. Root fallbacks share these macros, so declarations from expanded
+     * includes and root sources cannot both survive GLSL preprocessing.
+     */
+    private static int guardFogColorDeclarationsInAllShaderSources(
+            File assetsRoot, File backupRoot) throws IOException {
+        int changed = 0;
+        try (Stream<Path> stream = Files.walk(assetsRoot.toPath())) {
+            List<Path> sources = new ArrayList<>();
+            stream.filter(Files::isRegularFile).forEach(path -> {
+                String name = path.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+                if (name.endsWith(".ash") || name.endsWith(".vsh")
+                        || name.endsWith(".fsh") || name.endsWith(".glsl")
+                        || name.endsWith(".vert") || name.endsWith(".frag")) {
+                    sources.add(path);
+                }
+            });
+            for (Path source : sources) {
+                String original = readText(source.toFile());
+                String guarded = guardFogColorDeclarations(original);
+                if (!original.equals(guarded)) {
+                    writePatchedAsset(assetsRoot, backupRoot, source.toFile(), guarded);
+                    changed++;
+                }
+            }
+        }
+        return changed;
+    }
+
+    private static String guardFogColorDeclarations(String source) {
+        if (source.contains("// CARLBOOTSTRAP: guarded rgbaFog interface")) return source;
+        Pattern declaration = Pattern.compile(
+                "(?m)^([\\t ]*(?:layout\\s*\\([^\\r\\n]*\\)\\s*)?"
+                + "(?:(?:flat|smooth|noperspective|centroid|sample|invariant|precise|"
+                + "highp|mediump|lowp|coherent|volatile|restrict|readonly|writeonly)\\s+)*"
+                + "(in|out)\\s+(?:(?:highp|mediump|lowp)\\s+)?"
+                + "[A-Za-z_][A-Za-z0-9_]*\\s+rgbaFog\\s*;"
+                + "[\\t ]*(?://[^\\r\\n]*)?)(\\r?\\n|$)");
+        Matcher matcher = declaration.matcher(source);
+        StringBuffer result = new StringBuffer();
+        while (matcher.find()) {
+            String macro = "out".equals(matcher.group(2))
+                    ? "CARLBOOTSTRAP_RGBAFOG_OUT_DEFINED"
+                    : "CARLBOOTSTRAP_RGBAFOG_IN_DEFINED";
+            StringBuilder replacement = new StringBuilder();
+            replacement.append("// CARLBOOTSTRAP: guarded rgbaFog interface\n")
+                    .append("#ifndef ").append(macro).append('\n')
+                    .append("#define ").append(macro).append('\n')
+                    .append(matcher.group(1)).append('\n')
+                    .append("#endif");
+            matcher.appendReplacement(result, Matcher.quoteReplacement(
+                    replacement.toString() + matcher.group(3)));
+        }
+        matcher.appendTail(result);
+        return result.toString();
+    }
+
+    private static boolean referencesFogColor(String source) {
+        if (source == null || source.isEmpty()) return false;
+        String withoutAliases = source.replaceAll(
+                "(?m)^[\\t ]*#\\s*define\\s+rgbaFog\\b[^\\r\\n]*", "");
+        withoutAliases = withoutAliases.replaceAll(
+                "(?m)^[\\t ]*uniform\\s+(?:(?:highp|mediump|lowp)\\s+)?"
+                + "[A-Za-z_][A-Za-z0-9_]*\\s+rgbaFog\\s*;[^\\r\\n]*", "");
+        return Pattern.compile("\\brgbaFog\\b").matcher(withoutAliases).find();
+    }
+
     private static String ensureEsslDefaultPrecision(String source, String path) throws IOException {
         if (source.contains("// CARLBOOTSTRAP: ESSL high precision defaults")) return source;
         String precision = "\n// CARLBOOTSTRAP: ESSL high precision defaults\n"
@@ -536,6 +617,22 @@ public final class CarlShaderPatcher {
                 "CARLBOOTSTRAP_BLOCK_BRIGHTNESS_OUTPUT_DEFINED",
                 "out float blockBrightness;");
         return insertAfterVersionOrAtStart(source, declaration, path + " root blockBrightness");
+    }
+
+    private static String ensureFogColorOutput(String source, String path) throws IOException {
+        if (source.contains("// CARLBOOTSTRAP: root fog color output")) return source;
+        String declaration = guardedDeclarations(
+                "// CARLBOOTSTRAP: root fog color output",
+                "CARLBOOTSTRAP_RGBAFOG_OUT_DEFINED", "out vec4 rgbaFog;");
+        return insertAfterVersionOrAtStart(source, declaration, path + " root rgbaFog output");
+    }
+
+    private static String ensureFogColorInput(String source, String path) throws IOException {
+        if (source.contains("// CARLBOOTSTRAP: root fog color input")) return source;
+        String declaration = guardedDeclarations(
+                "// CARLBOOTSTRAP: root fog color input",
+                "CARLBOOTSTRAP_RGBAFOG_IN_DEFINED", "in vec4 rgbaFog;");
+        return insertAfterVersionOrAtStart(source, declaration, path + " root rgbaFog input");
     }
 
     private static String ensureShadowInputs(String source, String path) throws IOException {
