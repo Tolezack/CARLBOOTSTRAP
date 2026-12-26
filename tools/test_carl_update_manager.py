@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Static regression checks for the authenticated CARLBOOTSTRAP self-updater."""
+from pathlib import Path
+import ast
+import json
+
+ROOT = Path(__file__).resolve().parent
+
+
+def read(name: str) -> str:
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+def main() -> None:
+    updater = read("CarlUpdateManager.java")
+    receiver = read("CarlUpdateInstallReceiver.java")
+    menu = read("CarlMenuActivity.java")
+    uploader = read("CarlGitHubLogUploader.java")
+    patcher = read("patch_folder_menu.py")
+    workflow = (ROOT.parent / ".github" / "workflows" / "android-arm64.yml").read_text(encoding="utf-8")
+    notes = (ROOT.parent / "UPDATE_NOTES.md").read_text(encoding="utf-8")
+
+    for token in (
+        "/releases?per_page=50", "carlbootstrap-pilot-", "CARLBOOTSTRAP-ARM64-piloto.apk",
+        "tokenForUpdateChecks", "APK-SHA256", "/releases/assets/", "MessageDigest",
+        "SHA-256 do APK não confere", "getPackageArchiveInfo", "sameSigningCertificates",
+        "getLongVersionCode", "PackageInstaller", "USER_ACTION_REQUIRED",
+        "canRequestPackageInstalls", "ACTION_MANAGE_UNKNOWN_APP_SOURCES",
+        "REQUEST_INSTALL_PACKAGES", "CarlUpdateInstallReceiver",
+    ):
+        assert token in updater, f"missing updater feature: {token}"
+
+    assert "CarlUpdateManager.checkForUpdates(CarlMenuActivity.this)" in menu
+    assert "CarlUpdateManager.resumePendingInstall(this)" in menu
+    assert "tokenForUpdateChecks" in uploader
+    assert "return readToken(context.getApplicationContext())" in uploader
+    assert "TOKEN_CIPHER" in uploader
+    assert "github_pat_" not in updater, "never embed a personal access token in the APK"
+
+    assert "CarlUpdateManager.java" in patcher
+    assert "CarlUpdateInstallReceiver.java" in patcher
+    assert "android.permission.REQUEST_INSTALL_PACKAGES" in patcher
+    assert 'android:name=".CarlUpdateInstallReceiver"' in patcher
+    assert "android:exported=\"false\"" in patcher
+
+    assert "UPDATE_NOTES.md" in workflow
+    assert "APK-SHA256:" in workflow
+    assert "VersionName:" in workflow
+    assert "Android versionCode:" in workflow
+    assert "CARLBOOTSTRAP-ARM64-piloto.apk" in workflow
+    assert "PackageInstaller" in notes
+    assert "preserva os dados" in notes
+
+    ast.parse(patcher, filename="patch_folder_menu.py")
+    json.loads('{"name":"CARLBOOTSTRAP self-update test","ok":true}')
+    print("PASS: private release lookup, notes, APK integrity/signature checks, Android installer and manifest integration")
+
+
+if __name__ == "__main__":
+    main()
