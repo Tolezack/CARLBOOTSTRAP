@@ -238,10 +238,18 @@ public final class CarlShaderPatcher {
             String patched = removeDeclarationLines(vertex,
                     "out vec4 shadowCoordsFar;", "out vec4 shadowCoordsNear;");
             patched = makeIncludeUnconditional(patched, "shadowcoords.vsh", overlayPath);
+            // Keep the interface declared in the root shader as well as the shared include.
+            // Both use the same preprocessor guard, so either declaration path is safe and
+            // the translator cannot lose a varying when conditional includes are expanded.
+            patched = ensureShadowOutputs(patched, overlayPath);
 
             if (importsFogVertex) {
                 patched = removeDeclarationLines(patched, "out float blockBrightness;");
                 patched = makeIncludeUnconditional(patched, "fogandlight.vsh", overlayPath);
+                // fogandlight.vsh references GlowLevelBitMask from vertexflagbits.ash.
+                // Make that dependency unconditional and place it before fogandlight.vsh.
+                patched = makeIncludeUnconditional(patched, "vertexflagbits.ash", overlayPath);
+                patched = ensureBlockBrightnessOutput(patched, overlayPath);
             } else {
                 patched = ensureBlockBrightnessOutput(patched, overlayPath);
             }
@@ -270,6 +278,8 @@ public final class CarlShaderPatcher {
                         "in float blockBrightness;", "in vec4 shadowCoordsFar;", "in vec4 shadowCoordsNear;");
                 fragmentPatched = makeIncludeUnconditional(fragmentPatched,
                         "fogandlight.fsh", "game/shaders/" + fragmentPath);
+                fragmentPatched = ensureShadowInputs(fragmentPatched,
+                        "game/shaders/" + fragmentPath);
                 if (shaderPath.equals("celestialobject.vsh")) {
                     fragmentPatched = patchCelestialFragment(fragmentPatched);
                 }

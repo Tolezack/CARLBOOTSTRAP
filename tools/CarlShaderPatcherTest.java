@@ -44,6 +44,9 @@ public final class CarlShaderPatcherTest {
                 + "  shadowCoordsFar = toShadowMapSpaceMatrixFar * p;\n"
                 + "  shadowCoordsNear = toShadowMapSpaceMatrixNear * p;\n"
                 + "}\n");
+        put(assets, "game/shaderincludes/vertexflagbits.ash",
+                "const int GlowLevelBitMask = 0xFF;\n"
+                + "const int WindModePosition = 25;\n");
         put(assets, "game/shaderincludes/fogandlight.vsh",
                 "#if SHADOWQUALITY > 0\n"
                 + "out float blockBrightness;\n"
@@ -192,6 +195,9 @@ public final class CarlShaderPatcherTest {
                 "#version 330 core\nvoid main () {}\n");
         put(assets, "survival/shaders/standard.vsh",
                 "#version 330 core\n"
+                + "#if SHADOWQUALITY > 0\n"
+                + "#include vertexflagbits.ash\n"
+                + "#endif\n"
                 + "#if SHADOWQUALITY > 1\n"
                 + "#include shadowcoords.vsh\n"
                 + "#endif\n"
@@ -229,12 +235,24 @@ public final class CarlShaderPatcherTest {
             contains(standardVertex, "SURVIVAL STANDARD MUST WIN", "SurvivalCoreSystem standard source priority");
             contains(standardVertex, "#include shadowcoords.vsh", "standard vertex shadow include");
             contains(standardVertex, "#include fogandlight.vsh", "standard vertex fog include");
+            contains(standardVertex, "#include vertexflagbits.ash", "standard vertex flag include");
             if (standardVertex.indexOf("#include shadowcoords.vsh")
                     > standardVertex.indexOf("#if SHADOWQUALITY > 1")) {
                 throw new AssertionError("standard shadow include remained inside the shadow quality condition");
             }
-            notContains(standardVertex, "out vec4 shadowCoordsFar;", "standard root must not duplicate include outputs");
-            notContains(standardVertex, "out vec4 shadowCoordsNear;", "standard root must not duplicate include outputs");
+            if (standardVertex.indexOf("#include vertexflagbits.ash")
+                    > standardVertex.indexOf("#include fogandlight.vsh")) {
+                throw new AssertionError("vertexflagbits.ash must load before fogandlight.vsh");
+            }
+            contains(standardVertex, "#ifndef CARLBOOTSTRAP_SHADOW_OUTPUTS_DEFINED",
+                    "standard root shadow output guard");
+            contains(standardVertex, "out vec4 shadowCoordsNear;", "standard root shadow output");
+            contains(standardVertex, "#ifndef CARLBOOTSTRAP_BRIGHTNESS_OUTPUT_DEFINED",
+                    "standard root brightness output guard");
+            contains(standardVertex, "out float blockBrightness;", "standard root brightness output");
+            if (standardVertex.split("out vec4 shadowCoordsNear;", -1).length - 1 != 1) {
+                throw new AssertionError("standard root must declare shadowCoordsNear exactly once");
+            }
             notContains(standardVertex, "GAME STANDARD MUST LOSE", "SurvivalCoreSystem standard source priority");
             String standardFragment = get(mod, "assets/game/shaders/standard.fsh");
             contains(standardFragment, "#include fogandlight.fsh", "standard fragment fog include");
@@ -242,8 +260,12 @@ public final class CarlShaderPatcherTest {
                     > standardFragment.indexOf("#if SHADOWQUALITY > 1")) {
                 throw new AssertionError("standard fragment include remained conditional");
             }
-            notContains(standardFragment, "in vec4 shadowCoordsFar;", "standard fragment must not duplicate include inputs");
-            notContains(standardFragment, "in vec4 shadowCoordsNear;", "standard fragment must not duplicate include inputs");
+            contains(standardFragment, "#ifndef CARLBOOTSTRAP_SHADOW_INPUTS_DEFINED",
+                    "standard root shadow input guard");
+            contains(standardFragment, "in vec4 shadowCoordsNear;", "standard root shadow input");
+            if (standardFragment.split("in vec4 shadowCoordsNear;", -1).length - 1 != 1) {
+                throw new AssertionError("standard root must declare shadowCoordsNear input exactly once");
+            }
 
             String shadow = get(mod, "assets/game/shaderincludes/shadowcoords.vsh");
             contains(shadow, "#define CARLBOOTSTRAP_SHADOW_OUTPUTS_DEFINED", "shadow include guard");
@@ -282,7 +304,8 @@ public final class CarlShaderPatcherTest {
 
             String cloud = get(mod, "assets/game/shaders/cloudmap.vsh");
             contains(cloud, "#include shadowcoords.vsh", "cloud map shared shadow include");
-            notContains(cloud, "out vec4 shadowCoordsFar;", "cloud map root must not duplicate include outputs");
+            contains(cloud, "#ifndef CARLBOOTSTRAP_SHADOW_OUTPUTS_DEFINED", "cloud map root shadow guard");
+            contains(cloud, "out vec4 shadowCoordsFar;", "cloud map root shadow output");
             contains(cloud, "out float blockBrightness;", "cloud map block brightness");
             contains(cloud, "shadowCoordsFar = vec4(0.0);", "cloud map defaults");
 
@@ -290,7 +313,9 @@ public final class CarlShaderPatcherTest {
             String fogVertexOnly = get(mod, "assets/game/shaders/fogvertexonly.vsh");
             contains(fogVertexOnly, "#include shadowcoords.vsh", "survival fog-only shared shadow include");
             contains(fogVertexOnly, "#include fogandlight.vsh", "survival fog-only fog include");
-            notContains(fogVertexOnly, "out vec4 shadowCoordsNear;", "survival fog-only root must not duplicate include outputs");
+            contains(fogVertexOnly, "#ifndef CARLBOOTSTRAP_SHADOW_OUTPUTS_DEFINED",
+                    "survival fog-only root shadow guard");
+            contains(fogVertexOnly, "out vec4 shadowCoordsNear;", "survival fog-only root shadow output");
             contains(fogVertexOnly, "shadowCoordsNear = vec4(0.0);", "survival fog-only vertex shader default");
             if (new File(mod, "assets/survival/shaders/fogvertexonly.vsh").exists()) {
                 throw new AssertionError("survival fog-only shader was incorrectly written into the survival domain");
@@ -298,7 +323,9 @@ public final class CarlShaderPatcherTest {
 
             String gear = get(mod, "assets/game/shaders/machinegear.vsh");
             contains(gear, "#include shadowcoords.vsh", "survival machinegear shared shadow include");
-            notContains(gear, "out vec4 shadowCoordsFar;", "survival machinegear root must not duplicate include outputs");
+            contains(gear, "#ifndef CARLBOOTSTRAP_SHADOW_OUTPUTS_DEFINED",
+                    "survival machinegear root shadow guard");
+            contains(gear, "out vec4 shadowCoordsFar;", "survival machinegear root shadow output");
             contains(gear, "shadowCoordsNear = vec4(0.0);", "survival machinegear defaults");
             notContains(gear, "#if SHADOWQUALITY > 0\nout vec4 shadowCoordsFar;", "survival machinegear");
             if (new File(mod, "assets/survival/shaders/machinegear.vsh").exists()) {
