@@ -53,7 +53,7 @@ public final class CarlShaderPatcherTest {
                 + "#endif\n"
                 + "out float glowLevel;\n"
                 + "out vec3 blockLight;\n"
-                + "void applyTestLight() { blockBrightness = 0.5; }\n");
+                + "void applyTestLight() { blockBrightness = 0.5; rgbaFog = vec4(0.0); }\n");
         put(assets, "game/shaderincludes/fogandlight.fsh",
                 "#if SHADOWQUALITY > 0\n"
                 + "in float blockBrightness;\n"
@@ -66,7 +66,8 @@ public final class CarlShaderPatcherTest {
                 + "in vec4 shadowCoordsNear;\n"
                 + "uniform sampler2DShadow shadowMapNear;\n"
                 + "#endif\n"
-                + "float testShadow() { return shadowCoordsFar.w + shadowCoordsNear.w + blockBrightness; }\n");
+                + "float testShadow() { return shadowCoordsFar.w + shadowCoordsNear.w + blockBrightness; }\n"
+                + "vec4 applyFogTest() { return rgbaFog; }\n");
 
         put(assets, "game/shaders/sky.vsh",
                 "#version 330 core\n"
@@ -281,6 +282,7 @@ public final class CarlShaderPatcherTest {
 
             String standardFragment = get(assets, "survival/shaders/standard.fsh");
             contains(standardFragment, "#include fogandlight.fsh", "standard fragment fog include");
+            contains(standardFragment, "in vec4 rgbaFog;", "standard root fog color input");
             contains(standardFragment, "in vec4 shadowCoordsFar;", "standard root far input");
             contains(standardFragment, "in vec4 shadowCoordsNear;", "standard root near input");
             contains(standardFragment, "in float blockBrightness;", "standard root block brightness input");
@@ -295,13 +297,18 @@ public final class CarlShaderPatcherTest {
             contains(shadow, "void calcShadowMapCoords", "shared shadow calculations remain intact");
 
             String fogVertex = get(assets, "game/shaderincludes/fogandlight.vsh");
+            contains(fogVertex, "#ifndef CARLBOOTSTRAP_FOG_COLOR_OUTPUT_DEFINED", "shared fog color output fallback guard");
+            contains(fogVertex, "out vec4 rgbaFog;", "shared fog color output fallback");
             contains(fogVertex, "#ifndef CARLBOOTSTRAP_BLOCK_BRIGHTNESS_OUTPUT_DEFINED", "shared fog vertex fallback guard");
             contains(fogVertex, "out float blockBrightness;", "shared fog vertex fallback output");
             contains(fogVertex, "void applyTestLight()", "shared fog vertex body remains intact");
 
             String fogFragment = get(assets, "game/shaderincludes/fogandlight.fsh");
+            contains(fogFragment, "#ifndef CARLBOOTSTRAP_FOG_COLOR_INPUT_DEFINED", "shared fog color input fallback guard");
+            contains(fogFragment, "in vec4 rgbaFog;", "shared fog color input fallback");
             contains(fogFragment, "#ifndef CARLBOOTSTRAP_SHADOW_INPUTS_DEFINED", "shared fog fragment fallback guard");
             contains(fogFragment, "in float blockBrightness;", "shared fog fragment fallback brightness input");
+            contains(fogFragment, "return rgbaFog;", "shared fog fragment body consumes color varying");
             contains(fogFragment, "in vec4 shadowCoordsFar;", "shared fog fragment fallback far input");
             contains(fogFragment, "in vec4 shadowCoordsNear;", "shared fog fragment fallback near input");
             contains(fogFragment, "float testShadow()", "shared fragment shadow body remains intact");
@@ -316,6 +323,9 @@ public final class CarlShaderPatcherTest {
             String sky = get(assets, "game/shaders/sky.vsh");
             contains(sky, "out vec4 shadowCoordsFar;", "sky root interface");
             contains(sky, "out float blockBrightness;", "sky root interface");
+            contains(sky, "#ifndef CARLBOOTSTRAP_FOG_COLOR_OUTPUT_DEFINED", "sky root fog color output guard");
+            contains(sky, "out vec4 rgbaFog;", "sky root fog color output");
+            contains(sky, "rgbaFog = vec4(0.0);", "sky neutral fog default");
             contains(sky, "shadowCoordsFar = vec4(0.0);", "sky neutral defaults");
             contains(sky, "blockBrightness = 0.0;", "sky neutral defaults");
 
@@ -341,6 +351,7 @@ public final class CarlShaderPatcherTest {
 
             String cloud = get(assets, "game/shaders/cloudmap.vsh");
             contains(cloud, "#include shadowcoords.vsh", "cloud map shared shadow include");
+            contains(cloud, "out vec4 rgbaFog;", "cloud map root fog color output");
             contains(cloud, "out vec4 shadowCoordsFar;", "cloud map root shadow output");
             contains(cloud, "out float blockBrightness;", "cloud map root block brightness");
             contains(cloud, "shadowCoordsFar = vec4(0.0);", "cloud map defaults");

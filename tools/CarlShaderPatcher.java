@@ -372,6 +372,7 @@ public final class CarlShaderPatcher {
             }
             patched = ensureShadowOutputs(patched, overlayPath);
             patched = ensureBlockBrightnessOutput(patched, overlayPath);
+            patched = ensureFogColorOutput(patched, overlayPath);
             patched = initializeShadowVaryings(patched, overlayPath);
 
             if (shaderPath.equals("nightsky.vsh")) {
@@ -399,6 +400,8 @@ public final class CarlShaderPatcher {
                         "fogandlight.fsh", "game/shaders/" + fragmentPath);
                 fragmentPatched = ensureShadowInputs(fragmentPatched,
                         "game/shaders/" + fragmentPath);
+                fragmentPatched = ensureFogColorInput(fragmentPatched,
+                        "game/shaders/" + fragmentPath);
                 if (shaderPath.equals("celestialobject.vsh")) {
                     fragmentPatched = patchCelestialFragment(fragmentPatched);
                 }
@@ -423,23 +426,30 @@ public final class CarlShaderPatcher {
     }
 
     private static String patchFogVertex(String source) throws IOException {
-        source = removeDeclarationLines(source, "out float blockBrightness;");
-        return insertAfterVersionOrAtStart(source,
-                guardedDeclarations("// CARLBOOTSTRAP: shared block brightness fallback",
+        source = removeDeclarationLines(source, "out float blockBrightness;", "out vec4 rgbaFog;");
+        String declarations =
+                guardedDeclarations("// CARLBOOTSTRAP: shared fog color output fallback",
+                        "CARLBOOTSTRAP_FOG_COLOR_OUTPUT_DEFINED", "out vec4 rgbaFog;")
+                + guardedDeclarations("// CARLBOOTSTRAP: shared block brightness fallback",
                         "CARLBOOTSTRAP_BLOCK_BRIGHTNESS_OUTPUT_DEFINED",
-                        "out float blockBrightness;"),
-                "fogandlight.vsh guarded block brightness output");
+                        "out float blockBrightness;");
+        return insertAfterVersionOrAtStart(source, declarations,
+                "fogandlight.vsh guarded fog outputs");
     }
 
     private static String patchFogFragment(String source) throws IOException {
         source = removeDeclarationLines(source,
-                "in float blockBrightness;", "in vec4 shadowCoordsFar;", "in vec4 shadowCoordsNear;");
-        return insertAfterVersionOrAtStart(source,
-                guardedDeclarations("// CARLBOOTSTRAP: shared shadow input fallback",
+                "in float blockBrightness;", "in vec4 shadowCoordsFar;",
+                "in vec4 shadowCoordsNear;", "in vec4 rgbaFog;");
+        String declarations =
+                guardedDeclarations("// CARLBOOTSTRAP: shared fog color input fallback",
+                        "CARLBOOTSTRAP_FOG_COLOR_INPUT_DEFINED", "in vec4 rgbaFog;")
+                + guardedDeclarations("// CARLBOOTSTRAP: shared shadow input fallback",
                         "CARLBOOTSTRAP_SHADOW_INPUTS_DEFINED",
                         "in float blockBrightness;", "in vec4 shadowCoordsFar;",
-                        "in vec4 shadowCoordsNear;"),
-                "fogandlight.fsh guarded shadow inputs");
+                        "in vec4 shadowCoordsNear;");
+        return insertAfterVersionOrAtStart(source, declarations,
+                "fogandlight.fsh guarded fog and shadow inputs");
     }
 
     private static String makeIncludeUnconditional(String source, String includeName,
@@ -483,6 +493,24 @@ public final class CarlShaderPatcher {
                 "in float blockBrightness;", "in vec4 shadowCoordsFar;",
                 "in vec4 shadowCoordsNear;");
         return insertAfterVersionOrAtStart(source, declarations, path + " root shadow inputs");
+    }
+
+    private static String ensureFogColorOutput(String source, String path) throws IOException {
+        if (source.contains("// CARLBOOTSTRAP: root fog color output")) return source;
+        source = removeDeclarationLines(source, "out vec4 rgbaFog;");
+        String declarations = guardedDeclarations(
+                "// CARLBOOTSTRAP: root fog color output",
+                "CARLBOOTSTRAP_FOG_COLOR_OUTPUT_DEFINED", "out vec4 rgbaFog;");
+        return insertAfterVersionOrAtStart(source, declarations, path + " root rgbaFog output");
+    }
+
+    private static String ensureFogColorInput(String source, String path) throws IOException {
+        if (source.contains("// CARLBOOTSTRAP: root fog color input")) return source;
+        source = removeDeclarationLines(source, "in vec4 rgbaFog;");
+        String declarations = guardedDeclarations(
+                "// CARLBOOTSTRAP: root fog color input",
+                "CARLBOOTSTRAP_FOG_COLOR_INPUT_DEFINED", "in vec4 rgbaFog;");
+        return insertAfterVersionOrAtStart(source, declarations, path + " root rgbaFog input");
     }
 
     private static String removeDeclarationLines(String source, String... declarations) {
@@ -537,11 +565,12 @@ public final class CarlShaderPatcher {
 
     private static String initializeShadowVaryings(String source, String path) throws IOException {
         if (source.contains("// CARLBOOTSTRAP: neutral shadow varying defaults")) return source;
-        String initialization = "\n    // CARLBOOTSTRAP: neutral shadow varying defaults.\n"
+        String initialization = "\n    // CARLBOOTSTRAP: neutral shadow/fog varying defaults.\n"
                 + "    // Real shadow/light calculations later in main overwrite these values.\n"
                 + "    shadowCoordsFar = vec4(0.0);\n"
                 + "    shadowCoordsNear = vec4(0.0);\n"
-                + "    blockBrightness = 0.0;\n";
+                + "    blockBrightness = 0.0;\n"
+                + "    rgbaFog = vec4(0.0);\n";
         return insertAtMainStart(source, initialization, path);
     }
 

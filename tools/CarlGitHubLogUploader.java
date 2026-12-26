@@ -263,12 +263,59 @@ public final class CarlGitHubLogUploader {
     }
 
     private static String getRemoteContentSha(String token) throws Exception {
-        HttpResult result = request("GET", CONTENT_URL + "?ref=" + BRANCH, token, null);
-        if (result.code == 404) return null;
-        if (result.code != 200) throw httpError(result, "ler o arquivo de diagnóstico atual");
-        String sha = new JSONObject(result.body).optString("sha", "");
-        if (sha.isEmpty()) throw new IOException("GitHub não retornou o SHA do arquivo atual.");
-        return sha;
+        // The Contents endpoint returns the whole Base64-encoded report. The request
+        // helper intentionally caps response bodies, so parsing that response can fail
+        // halfway through its content string for large diagnostic files. Git Trees
+        // returns only metadata and the blob SHA, without downloading the old report.
+        JSONObject ref = readApiObject(
+                API_ROOT + "/git/ref/heads/" + BRANCH, token, "ler a referência da branch");
+        JSONObject refObject = ref.optJSONObject("object");
+        String commitSha = refObject == null ? "" : refObject.optString("sha", "");
+        if (commitSha.isEmpty()) {
+            throw new IOException("GitHub não retornou o commit atual da branch " + BRANCH + ".");
+        }
+
+        JSONObject commit = readApiObject(
+                API_ROOT + "/git/commits/" + commitSha, token, "ler o commit atual");
+        JSONObject commitTree = commit.optJSONObject("tree");
+        String treeSha = commitTree == null ? "" : commitTree.optString("sha", "");
+        if (treeSha.isEmpty()) {
+            throw new IOException("GitHub não retornou a árvore do commit atual.");
+        }
+
+        JSONObject treeObject = readApiObject(
+                API_ROOT + "/git/trees/" + treeSha, token, "localizar o relatório na árvore Git");
+        if (treeObject.optBoolean("truncated", false)) {
+            throw new IOException("A árvore Git foi truncada pela API; não foi possível localizar o log com segurança.");
+        }
+        org.json.JSONArray entries = treeObject.optJSONArray("tree");
+        if (entries == null) {
+            throw new IOException("GitHub não retornou os arquivos da árvore Git.");
+        }
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.optJSONObject(i);
+            if (entry == null || !REPORT_PATH.equals(entry.optString("path", ""))) continue;
+            if (!"blob".equals(entry.optString("type", ""))) {
+                throw new IOException("O caminho do relatório não aponta para um arquivo Git.");
+            }
+            String sha = entry.optString("sha", "");
+            if (sha.isEmpty()) {
+                throw new IOException("GitHub não retornou o SHA do arquivo de diagnóstico.");
+            }
+            return sha;
+        }
+        return null; // First upload: the report does not exist yet.
+    }
+
+    private static JSONObject readApiObject(String address, String token,
+                                            String operation) throws IOException {
+        HttpResult result = request("GET", address, token, null);
+        if (result.code != 200) throw httpError(result, operation);
+        try {
+            return new JSONObject(result.body);
+        } catch (Exception malformed) {
+            throw new IOException("GitHub retornou JSON inválido ao " + operation + ".", malformed);
+        }
     }
 
     private static final class HttpResult {

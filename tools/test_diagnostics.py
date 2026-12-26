@@ -86,6 +86,12 @@ def main():
     assert "emptyIfNull(retryAfter)" in uploader
     assert "result.retryAfter != null" in uploader
     assert "Contents: Read and write e acesso ao repositório CARLBOOTSTRAP" in uploader
+    assert '"/git/ref/heads/" + BRANCH' in uploader
+    assert '"/git/commits/" + commitSha' in uploader
+    assert '"/git/trees/" + treeSha' in uploader
+    assert 'optJSONArray("tree")' in uploader
+    assert 'REPORT_PATH.equals(entry.optString("path", ""))' in uploader
+    assert 'request("GET", CONTENT_URL + "?ref=" + BRANCH' not in uploader
     assert "checkRepositoryAccess" not in uploader
     assert "Nada é enviado automaticamente." not in diagnostics
     print("PASS: crash diagnostics + private GitHub overwrite + encrypted token + upload deduplication")
