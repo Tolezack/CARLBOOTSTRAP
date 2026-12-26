@@ -313,7 +313,7 @@ public final class CarlModConfigEditor {
                         value instanceof Number ? 2 : 0));
             } else if (value instanceof JSONArray) {
                 EditText input = new EditText(activity);
-                input.setText(((JSONArray) value).toString(2));
+                input.setText(value.toString());
                 input.setTextColor(Color.WHITE);
                 input.setTextSize(11);
                 input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
