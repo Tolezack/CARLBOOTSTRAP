@@ -43,7 +43,7 @@ def main():
     assert 'versionName "{version_name}"' in versioning
     compatibility = read("../NOTAS_DE_COMPATIBILIDADE.txt")
     readme = read("../README.md")
-    assert "Não há pacote Bionic" in readme or "não há pacote Bionic" in readme
+    assert "Android usa libc Bionic" in readme
     assert "consulta a Microsoft para o pacote Bionic" not in compatibility
     assert 'CarlRuntimeInstaller.ensureRuntime' in settings
     assert 'CarlRuntimeInstaller.ensureRuntime' in instance_patch
