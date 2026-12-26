@@ -544,12 +544,28 @@ public final class CarlShaderPatcher {
     }
 
     private static String ensureFogColorInput(String source, String path) throws IOException {
+        // Some special passes (notably nightsky.fsh) intentionally expose rgbaFog
+        // as a uniform. Adding a fragment-stage varying with the same name creates
+        // "rgbaFog redeclared" in GLSL and can crash the Android driver in ShaderSource.
+        // Preserve that engine-owned uniform and do not synthesize a second symbol.
+        if (hasRgbaFogUniformDeclaration(source)) {
+            return removeRgbaFogInterfaceDeclarations(source, "in");
+        }
         if (source.contains("// CARLBOOTSTRAP: root fog color input")) return source;
         source = removeRgbaFogInterfaceDeclarations(source, "in");
         String declarations = guardedDeclarations(
                 "// CARLBOOTSTRAP: root fog color input",
                 "CARLBOOTSTRAP_FOG_COLOR_INPUT_DEFINED", "in vec4 rgbaFog;");
         return insertAfterVersionOrAtStart(source, declarations, path + " root rgbaFog input");
+    }
+
+    private static boolean hasRgbaFogUniformDeclaration(String source) {
+        String regex = "(?m)^[\\t ]*(?:layout\\s*\\([^\\r\\n]*\\)\\s*)?"
+                + "(?:(?:highp|mediump|lowp|coherent|volatile|restrict|readonly|writeonly)\\s+)*"
+                + "uniform\\s+(?:(?:highp|mediump|lowp)\\s+)?"
+                + "[A-Za-z_][A-Za-z0-9_]*\\s+rgbaFog\\s*;"
+                + "[\\t ]*(?://[^\\r\\n]*)?(?:\\r?\\n|$)";
+        return Pattern.compile(regex).matcher(source).find();
     }
 
     /**

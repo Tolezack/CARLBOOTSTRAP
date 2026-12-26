@@ -105,7 +105,11 @@ public final class CarlShaderPatcherTest {
                 + "  gl_Position = projectionMatrix * viewMatrix * worldPos;\n"
                 + "}\n");
         put(assets, "game/shaders/nightsky.fsh",
-                "#version 330 core\nin float worldPosY;\n#include fogandlight.fsh\nvoid main() {}\n");
+                "#version 330 core\n"
+                + "uniform vec4 rgbaFog; // Vintage Story night sky uses a uniform here\n"
+                + "in float worldPosY;\n"
+                + "#include fogandlight.fsh\n"
+                + "void main() {}\n");
 
         put(assets, "game/shaders/celestialobject.vsh",
                 "#version 330 core\n"
@@ -358,6 +362,13 @@ public final class CarlShaderPatcherTest {
             contains(night, "worldPosY = worldPos.y;", "night sky");
             contains(night, "out vec4 shadowCoordsNear;", "night sky root shadow interface");
             contains(night, "shadowCoordsNear = vec4(0.0);", "night sky neutral defaults");
+
+            String nightFragment = get(assets, "game/shaders/nightsky.fsh");
+            contains(nightFragment, "uniform vec4 rgbaFog;", "night sky keeps its fog uniform");
+            notContains(nightFragment, "in vec4 rgbaFog;", "night sky must not receive a duplicate fog varying");
+            if (nightFragment.contains("// CARLBOOTSTRAP: root fog color input")) {
+                throw new AssertionError("night sky uniform must not receive the root fog varying marker");
+            }
 
             String celestialVertex = get(assets, "survival/shaders/celestialobject.vsh");
             contains(celestialVertex, "out vec4 fragPosition;", "celestial vertex");
