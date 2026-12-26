@@ -4,6 +4,15 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /** Runs the real Android-side shader transformation against synthetic fixtures. */
 public final class CarlShaderPatcherTest {
@@ -24,6 +33,208 @@ public final class CarlShaderPatcherTest {
 
     private static void notContains(String source, String value, String label) {
         if (source.contains(value)) throw new AssertionError(label + ": unexpected " + value);
+    }
+
+    private static final class ConditionalFrame {
+        final boolean parentActive;
+        boolean branchTaken;
+        ConditionalFrame(boolean parentActive, boolean branchTaken) {
+            this.parentActive = parentActive;
+            this.branchTaken = branchTaken;
+        }
+    }
+
+    /**
+     * Expands shader includes before evaluating GLSL preprocessor guards.
+     * This models the important ordering used by the game's text include loader:
+     * all expanded source is then seen by one shader-stage preprocessor.
+     */
+    private static String expandShaderIncludes(File assetsRoot, String relativeShader)
+            throws Exception {
+        String source = get(assetsRoot, relativeShader);
+        return expandIncludes(assetsRoot, source, new HashSet<Path>(), 0);
+    }
+
+    private static String expandIncludes(File assetsRoot, String source,
+                                         Set<Path> activeIncludes, int depth)
+            throws Exception {
+        if (depth > 48) throw new AssertionError("shader include depth exceeded");
+        Pattern include = Pattern.compile(
+                "(?m)^[\\t ]*#include[\\t ]+([A-Za-z0-9_./-]+)[\\t ]*(?:\\r?\\n|$)");
+        Matcher matcher = include.matcher(source);
+        StringBuffer expanded = new StringBuffer();
+        while (matcher.find()) {
+            File includeFile = resolveShaderInclude(assetsRoot, matcher.group(1));
+            if (includeFile == null) {
+                throw new AssertionError("unresolved shader include: " + matcher.group(1));
+            }
+            Path canonical = includeFile.getCanonicalFile().toPath();
+            if (!activeIncludes.add(canonical)) {
+                throw new AssertionError("cyclic shader include: " + canonical);
+            }
+            String nested = new String(Files.readAllBytes(canonical), StandardCharsets.UTF_8);
+            String replacement = expandIncludes(assetsRoot, nested, activeIncludes, depth + 1);
+            activeIncludes.remove(canonical);
+            matcher.appendReplacement(expanded, Matcher.quoteReplacement(replacement));
+        }
+        matcher.appendTail(expanded);
+        return expanded.toString();
+    }
+
+    private static File resolveShaderInclude(File assetsRoot, String includeName)
+            throws Exception {
+        File direct = new File(assetsRoot, "game/shaderincludes/" + includeName);
+        if (direct.isFile()) return direct;
+        direct = new File(assetsRoot, "game/shaders/" + includeName);
+        if (direct.isFile()) return direct;
+        direct = new File(assetsRoot, includeName);
+        if (direct.isFile()) return direct;
+
+        String basename = new File(includeName).getName();
+        try (Stream<Path> walk = Files.walk(assetsRoot.toPath())) {
+            Path found = walk.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().equals(basename))
+                    .sorted((a, b) -> {
+                        String as = a.toString();
+                        String bs = b.toString();
+                        boolean ag = as.contains(File.separator + "game" + File.separator + "shaderincludes" + File.separator);
+                        boolean bg = bs.contains(File.separator + "game" + File.separator + "shaderincludes" + File.separator);
+                        if (ag != bg) return ag ? -1 : 1;
+                        return as.compareTo(bs);
+                    })
+                    .findFirst().orElse(null);
+            return found == null ? null : found.toFile();
+        }
+    }
+
+    private static String evaluateShaderGuards(String source) {
+        Map<String, String> macros = new HashMap<>();
+        Deque<ConditionalFrame> stack = new ArrayDeque<>();
+        StringBuilder output = new StringBuilder();
+        boolean active = true;
+
+        for (String line : source.split("(?<=\\n)", -1)) {
+            String trimmed = line.trim();
+            Matcher open = Pattern.compile("^#\\s*(if|ifdef|ifndef)\\b(.*)$").matcher(trimmed);
+            Matcher define = Pattern.compile("^#\\s*define\\s+([A-Za-z_][A-Za-z0-9_]*)(?:\\s+(.*))?$").matcher(trimmed);
+            Matcher undef = Pattern.compile("^#\\s*undef\\s+([A-Za-z_][A-Za-z0-9_]*)").matcher(trimmed);
+
+            if (open.matches()) {
+                boolean condition;
+                String kind = open.group(1);
+                String expression = open.group(2).trim();
+                if ("ifdef".equals(kind)) condition = macros.containsKey(expression);
+                else if ("ifndef".equals(kind)) condition = !macros.containsKey(expression);
+                else condition = evaluateShaderCondition(expression, macros);
+                stack.push(new ConditionalFrame(active, condition));
+                active = active && condition;
+                continue;
+            }
+
+            if (trimmed.matches("^#\\s*else\\b.*$")) {
+                if (stack.isEmpty()) throw new AssertionError("orphan #else in expanded shader");
+                ConditionalFrame frame = stack.peek();
+                active = frame.parentActive && !frame.branchTaken;
+                frame.branchTaken = true;
+                continue;
+            }
+
+            Matcher elif = Pattern.compile("^#\\s*elif\\b(.*)$").matcher(trimmed);
+            if (elif.matches()) {
+                if (stack.isEmpty()) throw new AssertionError("orphan #elif in expanded shader");
+                ConditionalFrame frame = stack.peek();
+                boolean condition = !frame.branchTaken
+                        && evaluateShaderCondition(elif.group(1).trim(), macros);
+                active = frame.parentActive && condition;
+                frame.branchTaken = frame.branchTaken || condition;
+                continue;
+            }
+
+            if (trimmed.matches("^#\\s*endif\\b.*$")) {
+                if (stack.isEmpty()) throw new AssertionError("orphan #endif in expanded shader");
+                active = stack.pop().parentActive;
+                continue;
+            }
+
+            if (define.matches()) {
+                if (active) macros.put(define.group(1),
+                        define.group(2) == null || define.group(2).trim().isEmpty()
+                                ? "1" : define.group(2).trim());
+                continue;
+            }
+            if (undef.matches()) {
+                if (active) macros.remove(undef.group(1));
+                continue;
+            }
+            if (active) output.append(line);
+        }
+
+        if (!stack.isEmpty()) throw new AssertionError("unterminated GLSL conditional in expanded shader");
+        return output.toString();
+    }
+
+    private static boolean evaluateShaderCondition(String expression, Map<String, String> macros) {
+        String value = expression.trim();
+        while (value.startsWith("(") && value.endsWith(")")) {
+            value = value.substring(1, value.length() - 1).trim();
+        }
+        String[] orParts = value.split("\\|\\|");
+        if (orParts.length > 1) {
+            for (String part : orParts) if (evaluateShaderCondition(part, macros)) return true;
+            return false;
+        }
+        String[] andParts = value.split("&&");
+        if (andParts.length > 1) {
+            for (String part : andParts) if (!evaluateShaderCondition(part, macros)) return false;
+            return true;
+        }
+        if (value.startsWith("!")) return !evaluateShaderCondition(value.substring(1), macros);
+
+        Matcher defined = Pattern.compile("^defined\\s*\\(?\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\)?$").matcher(value);
+        if (defined.matches()) return macros.containsKey(defined.group(1));
+
+        Matcher comparison = Pattern.compile(
+                "^([A-Za-z_][A-Za-z0-9_]*|-?\\d+)\\s*(==|!=|>=|<=|>|<)\\s*([A-Za-z_][A-Za-z0-9_]*|-?\\d+)$")
+                .matcher(value);
+        if (comparison.matches()) {
+            int left = shaderMacroNumber(comparison.group(1), macros);
+            int right = shaderMacroNumber(comparison.group(3), macros);
+            String op = comparison.group(2);
+            if ("==".equals(op)) return left == right;
+            if ("!=".equals(op)) return left != right;
+            if (">=".equals(op)) return left >= right;
+            if ("<=".equals(op)) return left <= right;
+            if (">".equals(op)) return left > right;
+            return left < right;
+        }
+        return shaderMacroNumber(value, macros) != 0;
+    }
+
+    private static int shaderMacroNumber(String token, Map<String, String> macros) {
+        String value = macros.containsKey(token) ? macros.get(token) : token;
+        try { return Integer.decode(value.trim()); }
+        catch (Exception ignored) { return 0; }
+    }
+
+    private static int countFogDeclarations(String source, String qualifier) {
+        Pattern declaration = Pattern.compile(
+                "(?m)^[\\t ]*(?:layout\\s*\\([^\\r\\n]*\\)\\s*)?"
+                + "(?:(?:flat|smooth|noperspective|centroid|sample|invariant|precise|"
+                + "highp|mediump|lowp|coherent|volatile|restrict|readonly|writeonly)\\s+)*"
+                + Pattern.quote(qualifier) + "\\s+(?:(?:highp|mediump|lowp)\\s+)?"
+                + "[A-Za-z_][A-Za-z0-9_]*\\s+rgbaFog\\s*;[\\t ]*(?://[^\\r\\n]*)?$");
+        Matcher matcher = declaration.matcher(source);
+        int count = 0;
+        while (matcher.find()) count++;
+        return count;
+    }
+
+    private static void assertOneFogDeclaration(String source, String qualifier, String label) {
+        int count = countFogDeclarations(source, qualifier);
+        if (count != 1) {
+            throw new AssertionError(label + ": expected exactly one " + qualifier
+                    + " rgbaFog declaration after include expansion, found " + count);
+        }
     }
 
     private static File fixture(Path root) throws Exception {
@@ -298,14 +509,20 @@ public final class CarlShaderPatcherTest {
                     "particlesquad keeps its vanilla fragment fog include");
             contains(particlesVertex, "rgbaFog = rgbaFogIn;",
                     "particlesquad keeps its original fog output assignment");
-            contains(particlesVertex, "#ifndef CARLBOOTSTRAP_RGBAFOG_OUT_DEFINED",
-                    "particlesquad root output uses the stage-wide guard");
-            contains(particlesFragment, "#ifndef CARLBOOTSTRAP_RGBAFOG_IN_DEFINED",
-                    "particlesquad root input uses the stage-wide guard");
-            contains(particlesVertex, "// CARLBOOTSTRAP: root fog color output",
-                    "particlesquad has an output fallback when its include is absent");
-            contains(particlesFragment, "// CARLBOOTSTRAP: root fog color input",
-                    "particlesquad has an input fallback when its include is absent");
+            notContains(particlesVertex, "out vec4 rgbaFog;",
+                    "particlesquad uses the shared vertex include as the only fog declaration");
+            notContains(particlesFragment, "in vec4 rgbaFog;",
+                    "particlesquad uses the shared fragment include as the only fog declaration");
+            notContains(particlesVertex, "// CARLBOOTSTRAP: root fog color output",
+                    "particlesquad must not receive a redundant vertex fallback");
+            notContains(particlesFragment, "// CARLBOOTSTRAP: root fog color input",
+                    "particlesquad must not receive a redundant fragment fallback");
+            String expandedParticlesVertex = evaluateShaderGuards(
+                    expandShaderIncludes(assets, "game/shaders/particlesquad.vsh"));
+            String expandedParticlesFragment = evaluateShaderGuards(
+                    expandShaderIncludes(assets, "game/shaders/particlesquad.fsh"));
+            assertOneFogDeclaration(expandedParticlesVertex, "out", "particlesquad vertex");
+            assertOneFogDeclaration(expandedParticlesFragment, "in", "particlesquad fragment");
             notContains(particlesVertex, "rgbaFog = vec4(0.0);",
                     "particlesquad keeps original fog output values");
             contains(particlesVertex, "// CARLBOOTSTRAP: ESSL high precision defaults",
@@ -345,8 +562,11 @@ public final class CarlShaderPatcherTest {
 
             String standardFragment = get(assets, "survival/shaders/standard.fsh");
             contains(standardFragment, "#include fogandlight.fsh", "standard fragment fog include");
-            contains(standardFragment, "CARLBOOTSTRAP_RGBAFOG_IN_DEFINED",
-                    "standard fragment receives a guarded fog input fallback");
+            notContains(standardFragment, "// CARLBOOTSTRAP: root fog color input",
+                    "standard fragment uses the shared fog include instead of a root fallback");
+            assertOneFogDeclaration(evaluateShaderGuards(
+                    expandShaderIncludes(assets, "survival/shaders/standard.fsh")),
+                    "in", "standard fragment");
             contains(get(assets, "game/shaderincludes/fogandlight.fsh"),
                     "in vec4 rgbaFog;", "shared fog fragment keeps original color input");
             contains(standardFragment, "in vec4 shadowCoordsFar;", "standard root far input");
@@ -405,12 +625,15 @@ public final class CarlShaderPatcherTest {
                     "nested fragment receives only the ESSL precision guard");
             contains(unpatchedNestedVertex, "#include indirectshadow.vsh", "nested shadow include path");
             contains(unpatchedNestedFragment, "#include indirectfog.fsh", "nested fog include path");
+            assertOneFogDeclaration(evaluateShaderGuards(
+                    expandShaderIncludes(assets, "survival/shaders/unpatchednested.fsh")),
+                    "in", "nested fog fragment");
 
             String sky = get(assets, "game/shaders/sky.vsh");
             contains(sky, "out vec4 shadowCoordsFar;", "sky root interface");
             contains(sky, "out float blockBrightness;", "sky root interface");
-            contains(sky, "CARLBOOTSTRAP_RGBAFOG_OUT_DEFINED",
-                    "sky root receives a guarded fog output fallback");
+            notContains(sky, "// CARLBOOTSTRAP: root fog color output",
+                    "sky uses its shared fog include instead of a root fallback");
             notContains(sky, "rgbaFog = vec4(0.0);",
                     "shadow fallback must not overwrite vanilla fog behavior");
             contains(sky, "shadowCoordsFar = vec4(0.0);", "sky neutral defaults");
@@ -431,8 +654,11 @@ public final class CarlShaderPatcherTest {
             notContains(celestialVertex, "CREATIVE SOURCE SHOULD LOSE", "effective shader source priority");
 
             String celestialFragment = get(assets, "survival/shaders/celestialobject.fsh");
-            contains(celestialFragment, "CARLBOOTSTRAP_RGBAFOG_IN_DEFINED",
-                    "celestial fragment receives a guarded fog input fallback");
+            notContains(celestialFragment, "// CARLBOOTSTRAP: root fog color input",
+                    "celestial fragment uses the shared fog include instead of a root fallback");
+            assertOneFogDeclaration(evaluateShaderGuards(
+                    expandShaderIncludes(assets, "survival/shaders/celestialobject.fsh")),
+                    "in", "celestial object fragment");
             contains(celestialFragment, "in vec4 fragPosition;", "celestial fragment");
             notContains(celestialFragment, "#if SSAOLEVEL > 0\nin vec4 fragPosition;", "celestial fragment");
             contains(celestialFragment, "SURVIVAL FRAGMENT MUST MATCH", "matching effective fragment source");
@@ -441,8 +667,11 @@ public final class CarlShaderPatcherTest {
             String cloud = get(assets, "game/shaders/cloudmap.vsh");
             contains(cloud, "#include shadowcoords.vsh", "cloud map shared shadow include");
             contains(cloud, "#include fogandlight.vsh", "cloud map shared fog include");
-            contains(cloud, "CARLBOOTSTRAP_RGBAFOG_OUT_DEFINED",
-                    "cloud map root receives a guarded fog output fallback");
+            notContains(cloud, "// CARLBOOTSTRAP: root fog color output",
+                    "cloud map uses its shared fog include instead of a root fallback");
+            assertOneFogDeclaration(evaluateShaderGuards(
+                    expandShaderIncludes(assets, "game/shaders/cloudmap.vsh")),
+                    "out", "cloud map vertex");
             contains(cloud, "out vec4 shadowCoordsFar;", "cloud map root shadow output");
             contains(cloud, "out float blockBrightness;", "cloud map root block brightness");
             contains(cloud, "shadowCoordsFar = vec4(0.0);", "cloud map defaults");

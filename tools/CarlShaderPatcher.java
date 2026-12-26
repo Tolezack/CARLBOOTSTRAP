@@ -64,10 +64,6 @@ public final class CarlShaderPatcher {
             File fogVertex = new File(assetsRoot, "game/shaderincludes/fogandlight.vsh");
             File fogFragment = new File(assetsRoot, "game/shaderincludes/fogandlight.fsh");
 
-            // Protect original rgbaFog declarations with a stage-wide preprocessor guard.
-            // Root fallbacks use the same macro, so includes cannot duplicate the varying.
-            int guardedFogFiles = guardFogColorDeclarationsInAllShaderSources(assetsRoot, backupRoot);
-
             writePatchedAsset(assetsRoot, backupRoot, shadowCoords,
                     patchShadowCoords(readRequired(shadowCoords)));
             writePatchedAsset(assetsRoot, backupRoot, fogVertex,
@@ -77,6 +73,11 @@ public final class CarlShaderPatcher {
 
             Set<String> generated = new HashSet<>();
             int shaderCount = patchShaderDomains(assetsRoot, backupRoot, generated);
+
+            // Apply declaration guards only after root declarations have been
+            // normalized. This prevents leaving an empty #define guard behind
+            // when a redundant root declaration is removed in favor of an include.
+            int guardedFogFiles = guardFogColorDeclarationsInAllShaderSources(assetsRoot, backupRoot);
 
             requireGenerated(generated, "game/shaders/sky.vsh");
             requireGenerated(generated, "game/shaders/nightsky.vsh");
@@ -399,7 +400,17 @@ public final class CarlShaderPatcher {
             patched = ensureShadowOutputs(patched, overlayPath);
             patched = ensureBlockBrightnessOutput(patched, overlayPath);
             if (needsFogColorInterface) {
-                patched = ensureFogColorOutput(patched, overlayPath);
+                // When fogandlight.vsh owns this interface, keep a single source of
+                // truth in the shared include. A root declaration plus the include
+                // declaration can become a duplicate if the game's include processor
+                // expands source files before evaluating the GLSL guards.
+                if (importsFogVertex
+                        && hasFogColorDeclaration(readText(
+                                new File(assetsRoot, "game/shaderincludes/fogandlight.vsh")), "out")) {
+                    patched = removeFogColorDeclarationLines(patched, "out");
+                } else if (!hasFogColorDeclaration(patched, "out")) {
+                    patched = ensureFogColorOutput(patched, overlayPath);
+                }
             }
             patched = initializeShadowVaryings(patched, overlayPath);
             patched = ensureEsslDefaultPrecision(patched, overlayPath);
@@ -431,8 +442,17 @@ public final class CarlShaderPatcher {
                 fragmentPatched = ensureShadowInputs(fragmentPatched,
                         "game/shaders/" + fragmentPath);
                 if (needsFogColorInterface) {
-                    fragmentPatched = ensureFogColorInput(fragmentPatched,
-                            "game/shaders/" + fragmentPath);
+                    // fogandlight.fsh is made unconditional above. Prefer its
+                    // declaration and remove any root copy instead of relying on
+                    // preprocessor macro scope across expanded includes.
+                    String sharedFogFragment = readText(
+                            new File(assetsRoot, "game/shaderincludes/fogandlight.fsh"));
+                    if (hasFogColorDeclaration(sharedFogFragment, "in")) {
+                        fragmentPatched = removeFogColorDeclarationLines(fragmentPatched, "in");
+                    } else if (!hasFogColorDeclaration(fragmentPatched, "in")) {
+                        fragmentPatched = ensureFogColorInput(fragmentPatched,
+                                "game/shaders/" + fragmentPath);
+                    }
                 }
                 if (shaderPath.equals("celestialobject.vsh")) {
                     fragmentPatched = patchCelestialFragment(fragmentPatched);
@@ -532,6 +552,42 @@ public final class CarlShaderPatcher {
         }
         matcher.appendTail(result);
         return result.toString();
+    }
+
+    /**
+     * Detects a global rgbaFog interface declaration in one shader stage.
+     * Supports layout qualifiers, interpolation qualifiers and precision qualifiers.
+     */
+    private static boolean hasFogColorDeclaration(String source, String qualifier) {
+        if (source == null || source.isEmpty()) return false;
+        return fogColorDeclarationPattern(qualifier).matcher(source).find();
+    }
+
+    /**
+     * Removes rgbaFog interface declarations from a root shader when the
+     * unconditional shared fog include already owns that stage's declaration.
+     * Only whole global declaration lines are removed; assignments, uniforms,
+     * function parameters and comments are preserved.
+     */
+    private static String removeFogColorDeclarationLines(String source, String qualifier) {
+        Matcher matcher = fogColorDeclarationPattern(qualifier).matcher(source);
+        StringBuffer result = new StringBuffer();
+        while (matcher.find()) {
+            String newline = matcher.group(2) == null ? "" : matcher.group(2);
+            matcher.appendReplacement(result, Matcher.quoteReplacement(newline));
+        }
+        matcher.appendTail(result);
+        return result.toString();
+    }
+
+    private static Pattern fogColorDeclarationPattern(String qualifier) {
+        return Pattern.compile(
+                "(?m)^([\\t ]*(?:layout\\s*\\([^\\r\\n]*\\)\\s*)?"
+                + "(?:(?:flat|smooth|noperspective|centroid|sample|invariant|precise|"
+                + "highp|mediump|lowp|coherent|volatile|restrict|readonly|writeonly)\\s+)*"
+                + Pattern.quote(qualifier) + "\\s+(?:(?:highp|mediump|lowp)\\s+)?"
+                + "[A-Za-z_][A-Za-z0-9_]*\\s+rgbaFog\\s*;"
+                + "[\\t ]*(?://[^\\r\\n]*)?)(\\r?\\n|$)");
     }
 
     private static boolean referencesFogColor(String source) {
