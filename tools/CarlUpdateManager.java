@@ -562,7 +562,7 @@ public final class CarlUpdateManager {
                 } else if ((APK_ASSET_NAME + ".sha256").equals(name)) {
                     if (foundChecksum) throw new IOException("O artefato contém checksum duplicado.");
                     foundChecksum = true;
-                    String checksum = readLimited(zip, 4096).trim();
+                    String checksum = readZipEntryLimited(zip, 4096).trim();
                     Matcher matcher = SHA_PATTERN.matcher(checksum);
                     if (!matcher.find()) throw new IOException("O checksum do APK no artefato é inválido.");
                     expectedDigest = matcher.group(1).toLowerCase(java.util.Locale.ROOT);
@@ -576,7 +576,7 @@ public final class CarlUpdateManager {
         return expectedDigest;
     }
 
-    private static String readLimited(InputStream input, int maxBytes) throws IOException {
+    private static String readZipEntryLimited(InputStream input, int maxBytes) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buffer = new byte[2048];
         int count;
