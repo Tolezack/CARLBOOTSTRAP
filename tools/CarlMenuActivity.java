@@ -269,6 +269,7 @@ public final class CarlMenuActivity extends Activity {
         refreshInstanceLabel();
         showPage(PAGE_HOME);
         if (previousDebugReport) root.post(() -> showDebugReportDialog());
+        root.post(() -> CarlUpdateManager.checkForUpdates(CarlMenuActivity.this));
     }
 
     private Bitmap loadBackgroundBitmap() {
@@ -818,6 +819,7 @@ public final class CarlMenuActivity extends Activity {
         super.onResume();
         activityResumed = true;
         hideSystemBars();
+        CarlUpdateManager.resumePendingInstall(this);
         if (profileAvatarView != null) profileAvatarView.onResume();
         if (profileModelView != null) profileModelView.onResume();
         CarlTransferState.addListener(transferListener);
