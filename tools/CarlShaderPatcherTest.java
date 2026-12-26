@@ -53,6 +53,8 @@ public final class CarlShaderPatcherTest {
                 + "#endif\n");
         put(assets, "survival/shaderincludes/domainfogcolor.ash",
                 "out mediump vec4 rgbaFog;\n");
+        put(assets, "game/shaders/shared/nestedFog.ash",
+                "layout(location = 7) flat out vec4 rgbaFog; // lives outside shaderincludes\n");
         put(assets, "game/shaderincludes/fogandlight.vsh",
                 "#if SHADOWQUALITY > 0\n"
                 + "out float blockBrightness;\n"
@@ -83,6 +85,7 @@ public final class CarlShaderPatcherTest {
                 + "#include shadowcoords.vsh\n"
                 + "#include fogandlight.vsh\n"
                 + "#include indirectfogcolor.ash\n"
+                + "#include shared/nestedFog.ash\n"
                 + "void main() {\n"
                 + "  vec4 cameraPos = vec4(vertexPosition, 1.0);\n"
                 + "  gl_Position = cameraPos;\n"
@@ -257,6 +260,7 @@ public final class CarlShaderPatcherTest {
             String originalSkyVertex = get(assets, "game/shaders/sky.vsh");
             String originalIndirectFog = get(assets, "game/shaderincludes/indirectfogcolor.ash");
             String originalDomainFog = get(assets, "survival/shaderincludes/domainfogcolor.ash");
+            String originalNestedFog = get(assets, "game/shaders/shared/nestedFog.ash");
 
             int patched = CarlShaderPatcher.install(game);
             if (patched < 8) throw new AssertionError("expected core shaders to be patched, got " + patched);
@@ -306,6 +310,8 @@ public final class CarlShaderPatcherTest {
             notContains(indirectFog, "rgbaFog;", "unknown nested include must not redeclare fog color");
             String domainFog = get(assets, "survival/shaderincludes/domainfogcolor.ash");
             notContains(domainFog, "rgbaFog;", "domain-specific include must not redeclare fog color");
+            String nestedFog = get(assets, "game/shaders/shared/nestedFog.ash");
+            notContains(nestedFog, "rgbaFog;", "shader-folder include must not redeclare fog color");
 
             String shadow = get(assets, "game/shaderincludes/shadowcoords.vsh");
             contains(shadow, "#ifndef CARLBOOTSTRAP_SHADOW_OUTPUTS_DEFINED", "shared shadow output fallback guard");
@@ -425,6 +431,9 @@ public final class CarlShaderPatcherTest {
             }
             if (!originalDomainFog.equals(get(assets, "survival/shaderincludes/domainfogcolor.ash"))) {
                 throw new AssertionError("original domain fog include was not restored byte-for-byte");
+            }
+            if (!originalNestedFog.equals(get(assets, "game/shaders/shared/nestedFog.ash"))) {
+                throw new AssertionError("original nested fog include was not restored byte-for-byte");
             }
             System.out.println("CARL Shader Patcher test: PASS");
         } finally {

@@ -67,7 +67,7 @@ public final class CarlShaderPatcher {
             // Other vanilla includes can also declare rgbaFog (including nested .ash
             // includes). Remove those declarations globally before adding one canonical
             // declaration to each root shader.
-            int sanitizedIncludeFiles = stripFogColorDeclarationsFromSharedIncludes(
+            int sanitizedSourceFiles = stripFogColorDeclarationsFromAllShaderSources(
                     assetsRoot, backupRoot);
 
             writePatchedAsset(assetsRoot, backupRoot, shadowCoords,
@@ -89,7 +89,7 @@ public final class CarlShaderPatcher {
             requireGenerated(generated, "game/shaders/standard.vsh");
             requireGenerated(generated, "game/shaders/standard.fsh");
 
-            return shaderCount + 3 + sanitizedIncludeFiles;
+            return shaderCount + 3 + sanitizedSourceFiles;
         } catch (Exception failure) {
             try {
                 restoreOriginalAssets(gameDir);
@@ -354,12 +354,14 @@ public final class CarlShaderPatcher {
                     || fragment.contains("shadowCoordsFar")
                     || fragment.contains("shadowCoordsNear")
                     || fragment.contains("blockBrightness");
+            boolean referencesFogColor = vertex.contains("rgbaFog")
+                    || fragment.contains("rgbaFog");
             boolean cloudMap = shaderPath.equals("cloudmap.vsh");
 
             // Conditional includes may disappear during GLSL preprocessing. The root
             // shaders therefore get their own macro-guarded varying declarations too.
             if (!standardShader && !fragmentNeedsFog && !importsShadowCoords
-                    && !importsFogVertex && !referencesShadow) continue;
+                    && !importsFogVertex && !referencesShadow && !referencesFogColor) continue;
 
             // Root shaders receive guarded declarations for stable stage linking. Shared
             // includes retain the same guarded declarations as a fallback for nested or
@@ -422,27 +424,30 @@ public final class CarlShaderPatcher {
     }
 
     /**
-     * Removes rgbaFog interface declarations from every shared shader include,
-     * not only fogandlight. Nested and domain-specific includes are expanded by
-     * the game after this patcher has inspected the root shader, so they must be
-     * sanitized too. Root vertex/fragment shaders receive the canonical varying.
+     * Removes rgbaFog declarations from every GLSL source asset, regardless of
+     * whether Vintage Story stores an include under shaderincludes/, shaders/,
+     * or another source folder. This catches nested .ash files that the root
+     * shader scan does not resolve itself. Root shaders are normalized again
+     * during patchShaderDomains(), which restores exactly one stage interface.
      */
-    private static int stripFogColorDeclarationsFromSharedIncludes(
+    private static int stripFogColorDeclarationsFromAllShaderSources(
             File assetsRoot, File backupRoot) throws IOException {
         int changed = 0;
-        for (String domain : new String[]{"game", "creative", "survival"}) {
-            File includeRoot = new File(assetsRoot, domain + "/shaderincludes");
-            if (!includeRoot.isDirectory()) continue;
-
-            List<Path> includeFiles = new ArrayList<>();
-            try (Stream<Path> stream = Files.walk(includeRoot.toPath())) {
-                stream.filter(Files::isRegularFile).forEach(includeFiles::add);
-            }
-            for (Path include : includeFiles) {
-                String original = readText(include.toFile());
+        try (Stream<Path> stream = Files.walk(assetsRoot.toPath())) {
+            List<Path> sources = new ArrayList<>();
+            stream.filter(Files::isRegularFile).forEach(path -> {
+                String name = path.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+                if (name.endsWith(".ash") || name.endsWith(".vsh")
+                        || name.endsWith(".fsh") || name.endsWith(".glsl")
+                        || name.endsWith(".vert") || name.endsWith(".frag")) {
+                    sources.add(path);
+                }
+            });
+            for (Path source : sources) {
+                String original = readText(source.toFile());
                 String patched = removeRgbaFogInterfaceDeclarations(original, "in", "out");
                 if (!original.equals(patched)) {
-                    writePatchedAsset(assetsRoot, backupRoot, include.toFile(), patched);
+                    writePatchedAsset(assetsRoot, backupRoot, source.toFile(), patched);
                     changed++;
                 }
             }
