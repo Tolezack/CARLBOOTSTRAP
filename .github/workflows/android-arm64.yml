@@ -285,7 +285,7 @@ jobs:
             const updateNotes = fs.existsSync(notesPath)
               ? fs.readFileSync(notesPath, 'utf8').trim()
               : 'Correções e melhorias do CARLBOOTSTRAP.';
-            fs.writeFileSync(apkPath + '.sha256', apkSha256 + '  ' + path.basename(apkPath) + '\\n');
+            fs.writeFileSync(apkPath + '.sha256', apkSha256 + '  ' + path.basename(apkPath) + '\n');
 
             let release;
             try {
@@ -312,7 +312,7 @@ jobs:
                   `Android versionCode: ${versionCode}`,
                   `APK-SHA256: ${apkSha256}`,
                   `Commit: ${context.sha}`
-                ].join('\\n'),
+                ].join('\n'),
                 draft: false,
                 prerelease: true
               });
