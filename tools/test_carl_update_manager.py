@@ -38,6 +38,7 @@ def main() -> None:
     assert "tokenForUpdateChecks" in uploader
     assert "return readToken(context.getApplicationContext())" in uploader
     assert "TOKEN_CIPHER" in uploader
+    assert "Actions: Read" in read("CarlMenuActivity.java")
     assert "github_pat_" not in updater, "never embed a personal access token in the APK"
 
     assert "CarlUpdateManager.java" in patcher
