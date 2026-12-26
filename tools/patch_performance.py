@@ -55,18 +55,22 @@ def patch(root):
         }
         surfaceView.getHolder().addCallback(new NativeSurfaceListener());''')
 
-    patch_once(menu,
-        '''        addButton(column, "IMPORTAR PASTA MODIFICADA PARA vs/", this::chooseFolder);''',
-        '''        addButton(column, "RESOLUÇÃO INTERNA (FPS / GPU)", this::chooseRenderScale);
+    # The landscape UI v3 has its own responsive pages and resolution controls.
+    # Keep that screen exactly as designed; only apply renderer/CMake changes.
+    menu_source = menu.read_text(encoding='utf-8')
+    if "CARLBOOTSTRAP landscape launcher UI v3" not in menu_source:
+        patch_once(menu,
+            ```        addButton(column, "IMPORTAR PASTA MODIFICADA PARA vs/", this::chooseFolder);```,
+            ```        addButton(column, "RESOLUÇÃO INTERNA (FPS / GPU)", this::chooseRenderScale);
         addText(column, "100% = imagem original. 85% / 75% = menos pixels na GPU, "
                 + "mas pode reduzir a nitidez e alterar o tamanho de alguns elementos. "
                 + "Feche o jogo e abra novamente para aplicar. Se algo falhar, volte para 100%.",
                 13, Color.LTGRAY);
-        addButton(column, "IMPORTAR PASTA MODIFICADA PARA vs/", this::chooseFolder);''')
+        addButton(column, "IMPORTAR PASTA MODIFICADA PARA vs/", this::chooseFolder);```)
 
-    patch_once(menu,
-        '''    private void chooseFolder() {''',
-        '''    private void chooseRenderScale() {
+        patch_once(menu,
+            ```    private void chooseFolder() {```,
+            ```    private void chooseRenderScale() {
         if (busy) return;
         final String[] choices = {"100% (original / seguro)", "85% (equilibrado)", "75% (FPS / experimental)"};
         final float[] scales = {1.0f, 0.85f, 0.75f};
@@ -86,7 +90,10 @@ def patch(root):
                 .show();
     }
 
-    private void chooseFolder() {''')
+    private void chooseFolder() {```)
+    else:
+        print('CARLBOOTSTRAP: landscape UI v3 detected; keeping all menu pages unchanged.')
+
 
     cmake_content=cmake.read_text(encoding='utf-8')
     if 'CARLBOOTSTRAP_NATIVE_O2' in cmake_content:
