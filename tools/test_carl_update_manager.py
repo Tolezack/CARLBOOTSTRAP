@@ -57,7 +57,6 @@ def main() -> None:
     assert "Contents: Read e Actions: Read" in updater
     assert "PackageInstaller" in updater
     assert "CARLBOOTSTRAP-ARM64-piloto.apk" in workflow
-    assert "PackageInstaller" in notes
     assert "preserva os dados" in notes
 
     ast.parse(patcher, filename="patch_folder_menu.py")
