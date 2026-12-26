@@ -48,6 +48,10 @@ jobs:
           javac -encoding UTF-8 -d /tmp/carl-shader-test tools/CarlShaderPatcher.java tools/CarlShaderPatcherTest.java
           java -cp /tmp/carl-shader-test git.artdeell.dnbootstrap.CarlShaderPatcherTest
 
+      - name: "CARLBOOTSTRAP: validate local CachyOS build script"
+        shell: bash
+        run: python3 tools/test_build_local.py
+
       - name: Android SDK
         uses: android-actions/setup-android@v4
         with:
