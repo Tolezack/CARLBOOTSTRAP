@@ -564,7 +564,7 @@ public final class CarlShaderPatcher {
                 + "highp|mediump|lowp|coherent|volatile|restrict|readonly|writeonly)\\s+)*"
                 + "(?:" + qualifierPattern + ")\\s+"
                 + "(?:(?:highp|mediump|lowp)\\s+)?"
-                + "[A-Za-z_][A-Za-z0-9_]*(?:\\s*\\[[^\\]\\r\\n]*\\])?"
+                + "[A-Za-z_][A-Za-z0-9_]*"
                 + "\\s+rgbaFog\\s*;[\\t ]*(?://[^\\r\\n]*)?(?:\\r?\\n|$)";
         return Pattern.compile(regex).matcher(source).replaceAll("");
     }
