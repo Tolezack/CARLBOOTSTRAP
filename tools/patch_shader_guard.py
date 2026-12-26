@@ -25,7 +25,7 @@ def patch(root: Path) -> None:
     once(main, "            CarlTurbo.onGameThread();",
          "            CarlShaderSafe.prepare(this);\n            CarlDiagnostics.prepareOpenGlDebugForRun(this);\n            CarlTurbo.onGameThread();")
     once(main,
-         "        if (carlOverlayToggle != null) carlRefreshOverlayToggle();",
+         "        if (carlOverlayToggle != null) carlOverlayToggle.setVisibility(View.VISIBLE);",
          "        if (carlOverlayToggle != null) carlRefreshOverlayToggle();")
 
     source = menu.read_text("utf-8")
