@@ -23,7 +23,8 @@ def main() -> None:
     for token in (
         "RegisterRenderer", "EnumRenderStage.Opaque", "RegisterMemoryShaderProgram",
         "UploadMesh", "GetRainMapHeightAt", "IsPointOccluded",
-        "CameraMatrixOriginf", "GLDepthMask(false)",
+        "CameraMatrixOriginf", "GLDepthMask(false)", "IClientGameCalendar",
+        "SunPositionNormalized", "DayLightStrength",
     ):
         assert token in source, f"missing renderer feature: {token}"
 
@@ -32,6 +33,9 @@ def main() -> None:
     assert register_pos < compile_pos, "register the in-memory shader before compiling it"
     assert "_hasGeneratedAtLeastOnce" in source, "night-time empty mesh must not rebuild every frame"
     assert "player.Pos.Dimension != 0" in source, "height-map projection must skip non-main dimensions"
+    assert "sunY * distance" in source, "occlusion rays must follow the real sun vector"
+    assert "Math.Sin(phase)" not in source, "do not synthesize sun direction from clock time"
+    assert "verticalSlope" not in source, "do not use the old artificial solar elevation"
 
     assert "carlbootstrap-mods/CarlShadows" in installer
     assert "installCarlShadowsLocally" in installer
