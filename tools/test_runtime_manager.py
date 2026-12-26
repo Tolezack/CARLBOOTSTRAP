@@ -12,6 +12,7 @@ def main():
     support = read("CarlRuntimeSupport.java")
     installer = read("CarlRuntimeInstaller.java")
     settings = read("patch_settings.py")
+    menu = read("CarlMenuActivity.java")
     versioning = read("prepare_upstream.py")
     instance_patch = read("patch_instance_install_fix.py")
     native_patch = read("patch_dotnet10_crash.py")
@@ -45,16 +46,18 @@ def main():
     readme = read("../README.md")
     assert "Android usa libc Bionic" in readme
     assert "consulta a Microsoft para o pacote Bionic" not in compatibility
-    assert 'CarlRuntimeInstaller.ensureRuntime' in settings
-    assert 'CarlRuntimeInstaller.ensureRuntime' in instance_patch
+    assert 'CarlRuntimeInstaller.ensureRuntime' in menu
+    assert 'CarlRuntimeSupport.requiredMajor' in instance_patch
+    assert 'CarlRuntimeSupport.hasRequiredLibraries' in instance_patch
     assert 'importLocalRuntime' in installer
     assert 'Importar runtime .NET 10 ARM64 Android (.tgz) — experimental' in settings_ui
     assert 'MAX_EXTRACTED = 1500L * 1024L * 1024L' in settings_ui
     assert 'private void extractRuntime10(Uri uri)' in settings_ui
     assert 'java.io.File;' in instance_patch
-    assert 'carl_runtime_major(dotnetRoot) < 10' in native_patch
-    assert native_patch.count('static int carl_runtime_major(') == 1
-    assert 'CarlRuntimeSupport.requiredMajor(trueVsDir) >= 10' in skia_patch
+    assert 'strstr(dotnetRoot, "dotnet-runtime10")' in native_patch
+    assert 'hostfxr_initialize_for_dotnet_command_line' in native_patch
+    assert 'hostfxr_run_app' in native_patch and 'hostfxr_close' in native_patch
+    assert 'selectedRuntime.getName().contains("runtime10")' in skia_patch
     assert 'releases.json' in installer and 'linux-bionic-arm64' in installer
     assert 'version.contains("-") || version.contains("+")' in installer
 
