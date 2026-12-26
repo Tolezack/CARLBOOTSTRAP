@@ -6,7 +6,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -64,11 +63,8 @@ public final class CarlShaderPatcher {
             File fogVertex = new File(assetsRoot, "game/shaderincludes/fogandlight.vsh");
             File fogFragment = new File(assetsRoot, "game/shaderincludes/fogandlight.fsh");
 
-            // Other vanilla includes can also declare rgbaFog (including nested .ash
-            // includes). Remove those declarations globally before adding one canonical
-            // declaration to each root shader.
-            int sanitizedSourceFiles = stripFogColorDeclarationsFromAllShaderSources(
-                    assetsRoot, backupRoot);
+            // Preserve the original rgbaFog interface. Rewriting shared includes and
+            // injecting another declaration into root shaders can create duplicate ESSL symbols.
 
             writePatchedAsset(assetsRoot, backupRoot, shadowCoords,
                     patchShadowCoords(readRequired(shadowCoords)));
@@ -89,7 +85,7 @@ public final class CarlShaderPatcher {
             requireGenerated(generated, "game/shaders/standard.vsh");
             requireGenerated(generated, "game/shaders/standard.fsh");
 
-            return shaderCount + 3 + sanitizedSourceFiles;
+            return shaderCount + 3;
         } catch (Exception failure) {
             try {
                 restoreOriginalAssets(gameDir);
@@ -354,16 +350,13 @@ public final class CarlShaderPatcher {
                     || fragment.contains("shadowCoordsFar")
                     || fragment.contains("shadowCoordsNear")
                     || fragment.contains("blockBrightness");
-            boolean referencesFogColor = vertex.contains("rgbaFog")
-                    || fragment.contains("rgbaFog");
             boolean cloudMap = shaderPath.equals("cloudmap.vsh");
 
             // Every effective root shader is given a safe ESSL default precision,
             // including shaders that do not need the stage-interface repair below.
             // Fragment shaders have no implicit default float precision in ESSL.
             boolean interfacePatchNeeded = standardShader || fragmentNeedsFog
-                    || importsShadowCoords || importsFogVertex
-                    || referencesShadow || referencesFogColor;
+                    || importsShadowCoords || importsFogVertex || referencesShadow;
             if (!interfacePatchNeeded) {
                 String vertexWithPrecision = ensureEsslDefaultPrecision(vertex, overlayPath);
                 if (!vertexWithPrecision.equals(vertex)) {
@@ -399,7 +392,6 @@ public final class CarlShaderPatcher {
             }
             patched = ensureShadowOutputs(patched, overlayPath);
             patched = ensureBlockBrightnessOutput(patched, overlayPath);
-            patched = ensureFogColorOutput(patched, overlayPath);
             patched = initializeShadowVaryings(patched, overlayPath);
             patched = ensureEsslDefaultPrecision(patched, overlayPath);
 
@@ -427,8 +419,6 @@ public final class CarlShaderPatcher {
                 fragmentPatched = makeIncludeUnconditional(fragmentPatched,
                         "fogandlight.fsh", "game/shaders/" + fragmentPath);
                 fragmentPatched = ensureShadowInputs(fragmentPatched,
-                        "game/shaders/" + fragmentPath);
-                fragmentPatched = ensureFogColorInput(fragmentPatched,
                         "game/shaders/" + fragmentPath);
                 if (shaderPath.equals("celestialobject.vsh")) {
                     fragmentPatched = patchCelestialFragment(fragmentPatched);
@@ -467,38 +457,6 @@ public final class CarlShaderPatcher {
     }
 
     /**
-     * Removes rgbaFog declarations from every GLSL source asset, regardless of
-     * whether Vintage Story stores an include under shaderincludes/, shaders/,
-     * or another source folder. This catches nested .ash files that the root
-     * shader scan does not resolve itself. Root shaders are normalized again
-     * during patchShaderDomains(), which restores exactly one stage interface.
-     */
-    private static int stripFogColorDeclarationsFromAllShaderSources(
-            File assetsRoot, File backupRoot) throws IOException {
-        int changed = 0;
-        try (Stream<Path> stream = Files.walk(assetsRoot.toPath())) {
-            List<Path> sources = new ArrayList<>();
-            stream.filter(Files::isRegularFile).forEach(path -> {
-                String name = path.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
-                if (name.endsWith(".ash") || name.endsWith(".vsh")
-                        || name.endsWith(".fsh") || name.endsWith(".glsl")
-                        || name.endsWith(".vert") || name.endsWith(".frag")) {
-                    sources.add(path);
-                }
-            });
-            for (Path source : sources) {
-                String original = readText(source.toFile());
-                String patched = removeRgbaFogInterfaceDeclarations(original, "in", "out");
-                if (!original.equals(patched)) {
-                    writePatchedAsset(assetsRoot, backupRoot, source.toFile(), patched);
-                    changed++;
-                }
-            }
-        }
-        return changed;
-    }
-
-    /**
      * Desktop GLSL sources do not need an explicit default precision, but ESSL
      * fragment shaders do. ANGLE's Android path consumes ESSL 3.20, so provide
      * matching highp defaults to both stages. The guard leaves desktop OpenGL
@@ -526,10 +484,9 @@ public final class CarlShaderPatcher {
     }
 
     private static String patchFogVertex(String source) throws IOException {
-        // rgbaFog is declared by each root vertex shader, never by a shared include.
-        // Keeping it out of includes prevents duplicate declarations when the game
-        // expands the same fog include through more than one shader path.
-        source = removeDeclarationLines(source, "out float blockBrightness;", "out vec4 rgbaFog;");
+        // Preserve the original rgbaFog interface where the game defines it.
+        // Only normalize blockBrightness for the shadow compatibility repair.
+        source = removeDeclarationLines(source, "out float blockBrightness;");
         return insertAfterVersionOrAtStart(source,
                 guardedDeclarations("// CARLBOOTSTRAP: shared block brightness fallback",
                         "CARLBOOTSTRAP_BLOCK_BRIGHTNESS_OUTPUT_DEFINED",
@@ -538,11 +495,10 @@ public final class CarlShaderPatcher {
     }
 
     private static String patchFogFragment(String source) throws IOException {
-        // rgbaFog is supplied by the root fragment shader. Shared includes must only
-        // consume it, not declare another interface symbol.
+        // Preserve the vanilla rgbaFog fragment input. Only normalize shadow varyings.
         source = removeDeclarationLines(source,
                 "in float blockBrightness;", "in vec4 shadowCoordsFar;",
-                "in vec4 shadowCoordsNear;", "in vec4 rgbaFog;");
+                "in vec4 shadowCoordsNear;");
         return insertAfterVersionOrAtStart(source,
                 guardedDeclarations("// CARLBOOTSTRAP: shared shadow input fallback",
                         "CARLBOOTSTRAP_SHADOW_INPUTS_DEFINED",
@@ -592,46 +548,6 @@ public final class CarlShaderPatcher {
                 "in float blockBrightness;", "in vec4 shadowCoordsFar;",
                 "in vec4 shadowCoordsNear;");
         return insertAfterVersionOrAtStart(source, declarations, path + " root shadow inputs");
-    }
-
-    private static String ensureFogColorOutput(String source, String path) throws IOException {
-        if (source.contains("// CARLBOOTSTRAP: root fog color output")) return source;
-        source = removeRgbaFogInterfaceDeclarations(source, "out");
-        String declarations = guardedDeclarations(
-                "// CARLBOOTSTRAP: root fog color output",
-                "CARLBOOTSTRAP_FOG_COLOR_OUTPUT_DEFINED", "out vec4 rgbaFog;");
-        return insertAfterVersionOrAtStart(source, declarations, path + " root rgbaFog output");
-    }
-
-    private static String ensureFogColorInput(String source, String path) throws IOException {
-        if (source.contains("// CARLBOOTSTRAP: root fog color input")) return source;
-        source = removeRgbaFogInterfaceDeclarations(source, "in");
-        String declarations = guardedDeclarations(
-                "// CARLBOOTSTRAP: root fog color input",
-                "CARLBOOTSTRAP_FOG_COLOR_INPUT_DEFINED", "in vec4 rgbaFog;");
-        return insertAfterVersionOrAtStart(source, declarations, path + " root rgbaFog input");
-    }
-
-    /**
-     * Removes a standalone rgbaFog interface declaration regardless of layout,
-     * interpolation, precision qualifiers, indentation, or trailing line comment.
-     * This is used only where the root shader will receive a canonical declaration.
-     */
-    private static String removeRgbaFogInterfaceDeclarations(
-            String source, String... qualifiers) {
-        StringBuilder qualifierPattern = new StringBuilder();
-        for (String qualifier : qualifiers) {
-            if (qualifierPattern.length() > 0) qualifierPattern.append('|');
-            qualifierPattern.append(Pattern.quote(qualifier));
-        }
-        String regex = "(?m)^[\\t ]*(?:layout\\s*\\([^\\r\\n]*\\)\\s*)?"
-                + "(?:(?:flat|smooth|noperspective|centroid|sample|invariant|precise|"
-                + "highp|mediump|lowp|coherent|volatile|restrict|readonly|writeonly)\\s+)*"
-                + "(?:" + qualifierPattern + ")\\s+"
-                + "(?:(?:highp|mediump|lowp)\\s+)?"
-                + "[A-Za-z_][A-Za-z0-9_]*"
-                + "\\s+rgbaFog\\s*;[\\t ]*(?://[^\\r\\n]*)?(?:\\r?\\n|$)";
-        return Pattern.compile(regex).matcher(source).replaceAll("");
     }
 
     private static String removeDeclarationLines(String source, String... declarations) {
@@ -687,12 +603,11 @@ public final class CarlShaderPatcher {
 
     private static String initializeShadowVaryings(String source, String path) throws IOException {
         if (source.contains("// CARLBOOTSTRAP: neutral shadow varying defaults")) return source;
-        String initialization = "\n    // CARLBOOTSTRAP: neutral shadow/fog varying defaults.\n"
+        String initialization = "\n    // CARLBOOTSTRAP: neutral shadow varying defaults.\n"
                 + "    // Real shadow/light calculations later in main overwrite these values.\n"
                 + "    shadowCoordsFar = vec4(0.0);\n"
                 + "    shadowCoordsNear = vec4(0.0);\n"
-                + "    blockBrightness = 0.0;\n"
-                + "    rgbaFog = vec4(0.0);\n";
+                + "    blockBrightness = 0.0;\n";
         return insertAtMainStart(source, initialization, path);
     }
 

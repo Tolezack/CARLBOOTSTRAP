@@ -56,14 +56,16 @@ public final class CarlShaderPatcherTest {
         put(assets, "game/shaders/shared/nestedFog.ash",
                 "layout(location = 7) flat out vec4 rgbaFog; // lives outside shaderincludes\n");
         put(assets, "game/shaderincludes/fogandlight.vsh",
-                "#if SHADOWQUALITY > 0\n"
+                "out vec4 rgbaFog;\n"
+                + "#if SHADOWQUALITY > 0\n"
                 + "out float blockBrightness;\n"
                 + "#endif\n"
                 + "out float glowLevel;\n"
                 + "out vec3 blockLight;\n"
                 + "void applyTestLight() { blockBrightness = 0.5; rgbaFog = vec4(0.0); }\n");
         put(assets, "game/shaderincludes/fogandlight.fsh",
-                "#if SHADOWQUALITY > 0\n"
+                "in vec4 rgbaFog;\n"
+                + "#if SHADOWQUALITY > 0\n"
                 + "in float blockBrightness;\n"
                 + "in vec4 shadowCoordsFar;\n"
                 + "uniform sampler2DShadow shadowMapFar;\n"
@@ -81,22 +83,22 @@ public final class CarlShaderPatcherTest {
         // requires an explicit ESSL precision default on Android.
         put(assets, "game/shaders/particlesquad.vsh",
                 "#version 330 core\n"
-                + "void main () { gl_Position = vec4(0.0); }\n");
+                + "uniform vec4 rgbaFogIn;\n"
+                + "#include fogandlight.vsh\n"
+                + "void main () { rgbaFog = rgbaFogIn; gl_Position = vec4(0.0); }\n");
         put(assets, "game/shaders/particlesquad.fsh",
                 "#version 330 core\n"
                 + "precision mediump float;\n"
+                + "#include fogandlight.fsh\n"
                 + "out vec4 color;\n"
-                + "void main () { color = vec4(1.0); }\n");
+                + "void main () { color = applyFogTest(); }\n");
 
         put(assets, "game/shaders/sky.vsh",
                 "#version 330 core\n"
                 + "out vec3 vertexPosition;\n"
-                + "out vec4 rgbaFog;\n"
                 + "out float nightVisionStrengthv;\n"
                 + "#include shadowcoords.vsh\n"
                 + "#include fogandlight.vsh\n"
-                + "#include indirectfogcolor.ash\n"
-                + "#include shared/nestedFog.ash\n"
                 + "void main() {\n"
                 + "  vec4 cameraPos = vec4(vertexPosition, 1.0);\n"
                 + "  gl_Position = cameraPos;\n"
@@ -146,6 +148,7 @@ public final class CarlShaderPatcherTest {
                 "#version 330 core\n"
                 + "out vec2 uv;\n"
                 + "out vec2 ndc;\n"
+                + "#include fogandlight.vsh\n"
                 + "void main(){ gl_Position = vec4(0.0); uv = vec2(0.0); ndc = vec2(0.0); }\n");
         put(assets, "game/shaders/cloudmap.fsh",
                 "#version 330 core\n#include fogandlight.fsh\nvoid main() {}\n");
@@ -153,7 +156,6 @@ public final class CarlShaderPatcherTest {
         put(assets, "survival/shaders/machinegear.vsh",
                 "#version 330 core\n"
                 + "out vec2 uv;\n"
-                + "out vec4 rgbaFog;\n"
                 + "#if SHADOWQUALITY > 0\n"
                 + "out vec4 shadowCoordsFar;\n"
                 + "#endif\n"
@@ -288,6 +290,18 @@ public final class CarlShaderPatcherTest {
 
             String particlesVertex = get(assets, "game/shaders/particlesquad.vsh");
             String particlesFragment = get(assets, "game/shaders/particlesquad.fsh");
+            contains(particlesVertex, "#include fogandlight.vsh",
+                    "particlesquad keeps its vanilla vertex fog include");
+            contains(particlesFragment, "#include fogandlight.fsh",
+                    "particlesquad keeps its vanilla fragment fog include");
+            contains(particlesVertex, "rgbaFog = rgbaFogIn;",
+                    "particlesquad keeps its original fog output assignment");
+            notContains(particlesVertex, "out vec4 rgbaFog;",
+                    "particlesquad root does not get an injected duplicate output");
+            notContains(particlesFragment, "in vec4 rgbaFog;",
+                    "particlesquad root does not get an injected duplicate input");
+            notContains(particlesVertex, "rgbaFog = vec4(0.0);",
+                    "particlesquad keeps original fog output values");
             contains(particlesVertex, "// CARLBOOTSTRAP: ESSL high precision defaults",
                     "unmodified vertex pass ESSL precision");
             contains(particlesVertex, "precision highp float;",
@@ -325,10 +339,10 @@ public final class CarlShaderPatcherTest {
 
             String standardFragment = get(assets, "survival/shaders/standard.fsh");
             contains(standardFragment, "#include fogandlight.fsh", "standard fragment fog include");
-            contains(standardFragment, "in vec4 rgbaFog;", "standard root fog color input");
-            if (standardFragment.split("in vec4 rgbaFog;", -1).length - 1 != 1) {
-                throw new AssertionError("standard root must declare rgbaFog exactly once");
-            }
+            notContains(standardFragment, "in vec4 rgbaFog;",
+                    "standard fragment must not receive a second root fog input");
+            contains(get(assets, "game/shaderincludes/fogandlight.fsh"),
+                    "in vec4 rgbaFog;", "shared fog fragment keeps original color input");
             contains(standardFragment, "in vec4 shadowCoordsFar;", "standard root far input");
             contains(standardFragment, "in vec4 shadowCoordsNear;", "standard root near input");
             contains(standardFragment, "in float blockBrightness;", "standard root block brightness input");
@@ -337,11 +351,14 @@ public final class CarlShaderPatcherTest {
             }
 
             String indirectFog = get(assets, "game/shaderincludes/indirectfogcolor.ash");
-            notContains(indirectFog, "rgbaFog;", "unknown nested include must not redeclare fog color");
+            contains(indirectFog, "layout(location = 5) out highp vec4 rgbaFog;",
+                    "unreferenced nested include stays untouched");
             String domainFog = get(assets, "survival/shaderincludes/domainfogcolor.ash");
-            notContains(domainFog, "rgbaFog;", "domain-specific include must not redeclare fog color");
+            contains(domainFog, "out mediump vec4 rgbaFog;",
+                    "domain-specific include stays untouched");
             String nestedFog = get(assets, "game/shaders/shared/nestedFog.ash");
-            notContains(nestedFog, "rgbaFog;", "shader-folder include must not redeclare fog color");
+            contains(nestedFog, "layout(location = 7) flat out vec4 rgbaFog;",
+                    "shader-folder include stays untouched");
 
             String shadow = get(assets, "game/shaderincludes/shadowcoords.vsh");
             contains(shadow, "#ifndef CARLBOOTSTRAP_SHADOW_OUTPUTS_DEFINED", "shared shadow output fallback guard");
@@ -350,13 +367,23 @@ public final class CarlShaderPatcherTest {
             contains(shadow, "void calcShadowMapCoords", "shared shadow calculations remain intact");
 
             String fogVertex = get(assets, "game/shaderincludes/fogandlight.vsh");
-            notContains(fogVertex, "out vec4 rgbaFog;", "shared fog vertex must not declare root fog color");
+            contains(fogVertex, "out vec4 rgbaFog;", "shared fog vertex preserves vanilla color varying");
+            if (fogVertex.split("out vec4 rgbaFog;", -1).length - 1 != 1) {
+                throw new AssertionError("shared fog vertex must retain one rgbaFog output");
+            }
+            notContains(fogVertex, "CARLBOOTSTRAP_FOG_COLOR_OUTPUT_DEFINED",
+                    "shared fog vertex must not receive a generated fog guard");
             contains(fogVertex, "#ifndef CARLBOOTSTRAP_BLOCK_BRIGHTNESS_OUTPUT_DEFINED", "shared fog vertex fallback guard");
             contains(fogVertex, "out float blockBrightness;", "shared fog vertex fallback output");
             contains(fogVertex, "void applyTestLight()", "shared fog vertex body remains intact");
 
             String fogFragment = get(assets, "game/shaderincludes/fogandlight.fsh");
-            notContains(fogFragment, "in vec4 rgbaFog;", "shared fog fragment must not declare root fog color");
+            contains(fogFragment, "in vec4 rgbaFog;", "shared fog fragment preserves vanilla color varying");
+            if (fogFragment.split("in vec4 rgbaFog;", -1).length - 1 != 1) {
+                throw new AssertionError("shared fog fragment must retain one rgbaFog input");
+            }
+            notContains(fogFragment, "CARLBOOTSTRAP_FOG_COLOR_INPUT_DEFINED",
+                    "shared fog fragment must not receive a generated fog guard");
             contains(fogFragment, "#ifndef CARLBOOTSTRAP_SHADOW_INPUTS_DEFINED", "shared fog fragment fallback guard");
             contains(fogFragment, "in float blockBrightness;", "shared fog fragment fallback brightness input");
             contains(fogFragment, "return rgbaFog;", "shared fog fragment body consumes color varying");
@@ -380,12 +407,12 @@ public final class CarlShaderPatcherTest {
             String sky = get(assets, "game/shaders/sky.vsh");
             contains(sky, "out vec4 shadowCoordsFar;", "sky root interface");
             contains(sky, "out float blockBrightness;", "sky root interface");
-            contains(sky, "#ifndef CARLBOOTSTRAP_FOG_COLOR_OUTPUT_DEFINED", "sky root fog color output guard");
-            contains(sky, "out vec4 rgbaFog;", "sky root fog color output");
-            contains(sky, "rgbaFog = vec4(0.0);", "sky neutral fog default");
-            if (sky.split("out vec4 rgbaFog;", -1).length - 1 != 1) {
-                throw new AssertionError("sky root must declare rgbaFog exactly once");
-            }
+            notContains(sky, "out vec4 rgbaFog;",
+                    "sky root must preserve the shared vanilla fog interface");
+            notContains(sky, "CARLBOOTSTRAP_FOG_COLOR_OUTPUT_DEFINED",
+                    "sky root must not receive a generated fog declaration");
+            notContains(sky, "rgbaFog = vec4(0.0);",
+                    "shadow fallback must not overwrite vanilla fog behavior");
             contains(sky, "shadowCoordsFar = vec4(0.0);", "sky neutral defaults");
             contains(sky, "blockBrightness = 0.0;", "sky neutral defaults");
 
@@ -404,10 +431,8 @@ public final class CarlShaderPatcherTest {
             notContains(celestialVertex, "CREATIVE SOURCE SHOULD LOSE", "effective shader source priority");
 
             String celestialFragment = get(assets, "survival/shaders/celestialobject.fsh");
-            contains(celestialFragment, "in vec4 rgbaFog;", "celestial fragment root fog color input");
-            if (celestialFragment.split("in vec4 rgbaFog;", -1).length - 1 != 1) {
-                throw new AssertionError("celestial fragment must declare rgbaFog exactly once");
-            }
+            notContains(celestialFragment, "in vec4 rgbaFog;",
+                    "celestial fragment must not receive an injected fog input");
             contains(celestialFragment, "in vec4 fragPosition;", "celestial fragment");
             notContains(celestialFragment, "#if SSAOLEVEL > 0\nin vec4 fragPosition;", "celestial fragment");
             contains(celestialFragment, "SURVIVAL FRAGMENT MUST MATCH", "matching effective fragment source");
@@ -415,7 +440,9 @@ public final class CarlShaderPatcherTest {
 
             String cloud = get(assets, "game/shaders/cloudmap.vsh");
             contains(cloud, "#include shadowcoords.vsh", "cloud map shared shadow include");
-            contains(cloud, "out vec4 rgbaFog;", "cloud map root fog color output");
+            contains(cloud, "#include fogandlight.vsh", "cloud map shared fog include");
+            notContains(cloud, "out vec4 rgbaFog;",
+                    "cloud map root must not receive a duplicate fog output");
             contains(cloud, "out vec4 shadowCoordsFar;", "cloud map root shadow output");
             contains(cloud, "out float blockBrightness;", "cloud map root block brightness");
             contains(cloud, "shadowCoordsFar = vec4(0.0);", "cloud map defaults");
