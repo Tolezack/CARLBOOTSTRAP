@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
-"""Runs AFTER patch_keyboard_mouse_overlay.py; customises original dnbootstrap toggle.
-Never changes or replaces the upstream touch layout/editor.
-"""
+"""Make the in-game hide/show toggle movable; the landscape menu already exposes its settings."""
 import argparse
 from pathlib import Path
 
-BASE = Path('app/src/main/java/git/artdeell/dnbootstrap')
+BASE = Path("app/src/main/java/git/artdeell/dnbootstrap")
 
-def once(path, old, new):
-    data = path.read_text('utf-8')
-    n = data.count(old)
-    if n != 1:
-        raise RuntimeError(f'{path}: expected one anchor, found {n}: {old[:80]}')
-    path.write_text(data.replace(old, new, 1), 'utf-8')
 
-def patch(root):
-    path = root / BASE
-    main = path / 'MainActivity.java'
-    settings = path / 'CarlSettingsActivity.java'
-    anchor_a = '    private int carlDp(float value) {'
-    anchor_b = '    private TouchCharInput touchCharInput;'
-    raw = main.read_text('utf-8')
+def patch(root: Path) -> None:
+    java = root / BASE
+    main = java / "MainActivity.java"
+    menu = java / "CarlMenuActivity.java"
+    if not menu.is_file():
+        raise RuntimeError("Original CARLBOOTSTRAP landscape menu is missing.")
+    menu_source = menu.read_text("utf-8")
+    for required in ("CONTROLES VIRTUAIS NA TELA", "TAMANHO DO BOTÃO:",
+                     "TRANSPARÊNCIA DO BOTÃO:", "RESTAURAR POSIÇÃO DO BOTÃO"):
+        if required not in menu_source:
+            raise RuntimeError(f"Landscape menu is missing its existing overlay control: {required}")
+
+    anchor_a = "    private int carlDp(float value) {"
+    anchor_b = "    private TouchCharInput touchCharInput;"
+    raw = main.read_text("utf-8")
     if raw.count(anchor_a) != 1 or raw.count(anchor_b) != 1:
-        raise RuntimeError('Previous keyboard/mouse overlay patch missing')
+        raise RuntimeError("Previous keyboard/mouse overlay patch missing")
     begin = raw.index(anchor_a)
     end = raw.index(anchor_b, begin)
     replacement = r'''    private android.content.SharedPreferences carlOverlayPrefs() {
@@ -71,7 +71,7 @@ def patch(root):
         if (carlOverlayToggle == null || controlLayout == null) return;
         boolean enabled = carlOverlayToggleEnabled();
         if (!enabled && controlLayout.areCarlButtonsHidden()) {
-            controlLayout.setCarlButtonsHidden(false); // don't trap user in no-buttons mode
+            controlLayout.setCarlButtonsHidden(false);
             carlOverlayPrefs().edit().putBoolean("buttons_hidden", false).apply();
         }
         carlOverlayToggle.setVisibility(enabled ? android.view.View.VISIBLE : android.view.View.GONE);
@@ -157,45 +157,11 @@ def patch(root):
     }
 
 '''
-    main.write_text(raw[:begin] + replacement + raw[end:], 'utf-8')
-    once(settings,
-         '        text(col, "TURBO AGRESSIVO", 18, 0xff63dfbf);',
-         '''        text(col, "BOTÃO DE CONTROLES NA TELA", 18, 0xff63dfbf);
-        button(col, overlayPrefs().getBoolean("toggle_enabled", true)
-                ? "Botão OCULTAR/MOSTRAR: VISÍVEL" : "Botão OCULTAR/MOSTRAR: DESATIVADO", () -> {
-            boolean enabled = !overlayPrefs().getBoolean("toggle_enabled", true);
-            overlayPrefs().edit().putBoolean("toggle_enabled", enabled)
-                    .putBoolean("buttons_hidden", false).apply();
-            toast(enabled ? "Botão ativado; reinicie o jogo" : "Botão desativado; controles serão mostrados");
-            recreate();
-        });
-        button(col, "Tamanho do botão: " + overlayPrefs().getInt("toggle_width_dp", 84) + "dp", () -> {
-            int prev = overlayPrefs().getInt("toggle_width_dp", 84);
-            int next = prev < 64 ? 84 : prev < 84 ? 112 : prev < 112 ? 144 : 56;
-            overlayPrefs().edit().putInt("toggle_width_dp", next).apply();
-            recreate();
-        });
-        button(col, "Transparência do botão: " + Math.round(overlayPrefs().getFloat("toggle_opacity", .90f) * 100) + "%", () -> {
-            float prev = overlayPrefs().getFloat("toggle_opacity", .90f);
-            float next = prev > .85f ? .70f : prev > .60f ? .45f : 1f;
-            overlayPrefs().edit().putFloat("toggle_opacity", next).apply();
-            recreate();
-        });
-        button(col, "Restaurar posição do botão", () -> {
-            overlayPrefs().edit().putFloat("toggle_x_frac", .98f)
-                    .putFloat("toggle_y_frac", .02f).apply();
-            toast("Posição restaurada; reinicie o jogo");
-        });
-        text(col, "Arraste o botão durante o jogo para movê-lo. Desativar o botão também restaura "
-                + "todos os controles visuais para evitar bloqueios. Alterações valem após reiniciar o jogo.",
-                13, Color.LTGRAY);
-        text(col, "TURBO AGRESSIVO", 18, 0xff63dfbf);''')
-    once(settings, '    private SharedPreferences pref() {',
-         '''    private SharedPreferences overlayPrefs() { return getSharedPreferences("carl_overlay", MODE_PRIVATE); }
-    private SharedPreferences pref() {''')
-    print('CARLBOOTSTRAP: optional draggable/resizable/transparent overlay toggle')
+    main.write_text(raw[:begin] + replacement + raw[end:], "utf-8")
+    print("CARLBOOTSTRAP: movable overlay toggle installed; original landscape menu owns its settings.")
 
-if __name__ == '__main__':
-    p = argparse.ArgumentParser()
-    p.add_argument('upstream', type=Path)
-    patch(p.parse_args().upstream)
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("upstream", type=Path)
+    patch(parser.parse_args().upstream)
