@@ -267,85 +267,22 @@ jobs:
           echo "Build copiado para: $LATEST_DIR"
           echo "Snapshot versionado: $VERSION_DIR"
 
-      - name: Publish verified APK as a GitHub prerelease
-        uses: actions/github-script@v7
+      - name: Prepare self-update package
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp UPDATE_NOTES.md result/UPDATE_NOTES.md
+          sha256sum result/CARLBOOTSTRAP-ARM64-piloto.apk > result/CARLBOOTSTRAP-ARM64-piloto.apk.sha256
+          test -s result/UPDATE_NOTES.md
+          test -s result/CARLBOOTSTRAP-ARM64-piloto.apk.sha256
+
+      - name: Publish verified self-update artifact
+        uses: actions/upload-artifact@v4
         with:
-          script: |
-            const fs = require('fs');
-            const path = require('path');
-            const crypto = require('crypto');
-            const buildNumber = Number(process.env.GITHUB_RUN_NUMBER);
-            const versionName = `2.0.${buildNumber}`;
-            const versionCode = 1000 + buildNumber;
-            const tag = `carlbootstrap-pilot-${buildNumber}`;
-            const apkPath = 'result/CARLBOOTSTRAP-ARM64-piloto.apk';
-            const apkBytes = fs.readFileSync(apkPath);
-            const apkSha256 = crypto.createHash('sha256').update(apkBytes).digest('hex');
-            const notesPath = 'UPDATE_NOTES.md';
-            const updateNotes = fs.existsSync(notesPath)
-              ? fs.readFileSync(notesPath, 'utf8').trim()
-              : 'Correções e melhorias do CARLBOOTSTRAP.';
-            fs.writeFileSync(apkPath + '.sha256', apkSha256 + '  ' + path.basename(apkPath) + '\n');
-
-            let release;
-            try {
-              const response = await github.rest.repos.getReleaseByTag({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                tag
-              });
-              release = response.data;
-            } catch (error) {
-              if (error.status !== 404) throw error;
-              const response = await github.rest.repos.createRelease({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                tag_name: tag,
-                target_commitish: context.sha,
-                name: `CARLBOOTSTRAP ARM64 - piloto #${process.env.GITHUB_RUN_NUMBER}`,
-                body: [
-                  `CARLBOOTSTRAP ${versionName}`,
-                  '',
-                  updateNotes,
-                  '',
-                  `VersionName: ${versionName}`,
-                  `Android versionCode: ${versionCode}`,
-                  `APK-SHA256: ${apkSha256}`,
-                  `Commit: ${context.sha}`
-                ].join('\n'),
-                draft: false,
-                prerelease: true
-              });
-              release = response.data;
-            }
-
-            const files = [
-              ['result/CARLBOOTSTRAP-ARM64-piloto.apk', 'application/vnd.android.package-archive'],
-              ['result/CARLBOOTSTRAP-ARM64-piloto.apk.sha256', 'text/plain'],
-              ['result/CarlBoost.zip', 'application/zip'],
-              ['result/UPSTREAM_COMMIT.txt', 'text/plain'],
-              ['result/DISCLAIMER.txt', 'text/plain']
-            ];
-
-            for (const [file, contentType] of files) {
-              const name = path.basename(file);
-              if (release.assets.some(asset => asset.name === name)) {
-                core.info(`Já existe no release: ${name}`);
-                continue;
-              }
-              const data = fs.readFileSync(file);
-              const uploaded = await github.rest.repos.uploadReleaseAsset({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                release_id: release.id,
-                name,
-                data,
-                headers: {
-                  'content-type': contentType,
-                  'content-length': data.length
-                }
-              });
-              core.info(`Publicado: ${uploaded.data.browser_download_url}`);
-            }
-
-            core.notice(`Release de teste: ${release.html_url}`);
+          name: CARLBOOTSTRAP-UPDATE-${{ github.run_number }}
+          path: |
+            result/CARLBOOTSTRAP-ARM64-piloto.apk
+            result/CARLBOOTSTRAP-ARM64-piloto.apk.sha256
+            result/UPDATE_NOTES.md
+          if-no-files-found: error
+          retention-days: 90
