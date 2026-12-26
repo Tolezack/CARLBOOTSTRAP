@@ -88,7 +88,12 @@ public final class CarlNativeShadows {
         }
 
         File temporary = new File(parent, file.getName() + ".carlbootstrap-tmp");
-        byte[] bytes = (root.toString(2) + "\n").getBytes(StandardCharsets.UTF_8);
+        final byte[] bytes;
+        try {
+            bytes = (root.toString(2) + "\n").getBytes(StandardCharsets.UTF_8);
+        } catch (Exception exception) {
+            throw new IOException("Não foi possível serializar clientsettings.json.", exception);
+        }
         try (FileOutputStream output = new FileOutputStream(temporary)) {
             output.write(bytes);
             output.getFD().sync();
