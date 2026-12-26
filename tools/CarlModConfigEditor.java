@@ -28,8 +28,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.Enumeration;
 import java.util.List;
+import java.util.Iterator;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
@@ -244,8 +244,8 @@ public final class CarlModConfigEditor {
                                         String prefix, List<EditField> fields, int depth) {
         if (depth > 5 || fields.size() >= MAX_FIELDS) return;
         Set<String> keys = new TreeSet<>();
-        Enumeration<String> names = object.keys();
-        while (names.hasMoreElements()) keys.add(names.nextElement());
+        Iterator<String> names = object.keys();
+        while (names.hasNext()) keys.add(names.next());
 
         for (String key : keys) {
             if (fields.size() >= MAX_FIELDS) return;
@@ -354,7 +354,12 @@ public final class CarlModConfigEditor {
         if (!backup.exists()) Files.copy(file.toPath(), backup.toPath());
 
         File temporary = new File(parent, file.getName() + ".carlbootstrap-tmp");
-        byte[] bytes = (document.toString(2) + "\n").getBytes(StandardCharsets.UTF_8);
+        final byte[] bytes;
+        try {
+            bytes = (document.toString(2) + "\n").getBytes(StandardCharsets.UTF_8);
+        } catch (Exception exception) {
+            throw new IOException("Não foi possível serializar o arquivo de configuração.", exception);
+        }
         try (FileOutputStream output = new FileOutputStream(temporary)) {
             output.write(bytes);
             output.getFD().sync();
