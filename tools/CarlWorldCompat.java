@@ -222,9 +222,12 @@ private static void gather(List<File> out, File dir, int depth) {
             if(methodRva==0)continue;
             String methodName=readString(a,stringsBase,stringsEnd,ix(a,row+8,str));
             // OnServerTick: integrated server; TryCompactLargeObjectHeap:
-            // client-side render/game loop. Both hit the unsupported setter.
+            // client-side render/game loop; ensureLOHCompacted:
+            // main-menu/client render path reported by Android client-crash.log.
+            // All three call the same Android-unsupported GCSettings setter.
             if (!"OnServerTick".equals(methodName)
-                    && !"TryCompactLargeObjectHeap".equals(methodName)) continue;
+                    && !"TryCompactLargeObjectHeap".equals(methodName)
+                    && !"ensureLOHCompacted".equals(methodName)) continue;
             int start=rawOffset(a,secStart,sections,methodRva);
             int head=u1(a,start), body, size;
             if((head&3)==2){body=start+1;size=head>>>2;}
