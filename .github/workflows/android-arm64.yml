@@ -147,15 +147,15 @@ jobs:
           python3 tools/patch_keyboard_mouse_overlay.py upstream
           python3 tools/test_keyboard_mouse_overlay.py
 
+      - name: "CARLBOOTSTRAP: movable/resizable optional on-screen toggle"
+        shell: bash
+        run: python3 tools/patch_overlay_options.py upstream
+
       - name: "CARLBOOTSTRAP: restore original physical gamepad mapping and settings"
         shell: bash
         run: |
           python3 tools/patch_physical_gamepad.py upstream
           python3 tools/test_physical_gamepad.py
-
-      - name: "CARLBOOTSTRAP: movable/resizable optional on-screen toggle"
-        shell: bash
-        run: python3 tools/patch_overlay_options.py upstream
 
       - name: "CARLBOOTSTRAP: safe shader compatibility before .NET game startup"
         shell: bash
