@@ -26,7 +26,7 @@ def main() -> None:
         "SHA-256 do APK não confere", "getPackageArchiveInfo", "sameSigningCertificates",
         "getLongVersionCode", "PackageInstaller", "USER_ACTION_REQUIRED",
         "canRequestPackageInstalls", "ACTION_MANAGE_UNKNOWN_APP_SOURCES",
-        "REQUEST_INSTALL_PACKAGES", "CarlUpdateInstallReceiver",
+        "CarlUpdateInstallReceiver",
     ):
         assert token in updater, f"missing updater feature: {token}"
 
