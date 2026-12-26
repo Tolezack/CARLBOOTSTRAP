@@ -73,6 +73,7 @@ public final class CarlCatalogActivity extends Activity {
     private Button browseTab;
     private Button installedTabButton;
     private volatile boolean downloading;
+    private volatile boolean installingLocalMod;
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + .5f);
@@ -859,6 +860,265 @@ public final class CarlCatalogActivity extends Activity {
         return false;
     }
 
+
+    /**
+     * Adds the built-in CARL Shadows action to the existing Installed tab.
+     * The mod is copied from APK assets into the active instance's Mods folder.
+     */
+    private void addCarlShadowsLocalOption(LinearLayout list) {
+        File target = new File(modsFolder(), "CarlShadows");
+        boolean exists = target.exists();
+        boolean managed = isManagedCarlShadows(target);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10), dp(8), dp(8), dp(8));
+        row.setBackgroundColor(0xb51a2718);
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
+        rowParams.bottomMargin = dp(7);
+        list.addView(row, 0, rowParams);
+
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        text(labels, "CARL SHADOWS • MOD LOCAL", 10, 0xffd9e7c2);
+        text(labels, managed ? "Instalado nesta instância"
+                : exists ? "Pasta existente não gerenciada; preservada"
+                : "Pronto para criar na pasta Mods", 9, 0xffb8c4ac);
+        row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+
+        Button create = button(exists && !managed ? "PROTEGIDO"
+                : managed ? "ATUALIZAR" : "CRIAR", false);
+        create.setEnabled(!exists || managed);
+        create.setOnClickListener(v -> confirmInstallCarlShadows());
+        row.addView(create, new LinearLayout.LayoutParams(dp(94), dp(34)));
+
+        if (managed) {
+            Button remove = button("REMOVER", false);
+            remove.setOnClickListener(v -> confirmRemoveCarlShadows());
+            LinearLayout.LayoutParams removeParams = new LinearLayout.LayoutParams(dp(84), dp(34));
+            removeParams.leftMargin = dp(5);
+            row.addView(remove, removeParams);
+        }
+    }
+
+    private boolean isManagedCarlShadows(File target) {
+        try {
+            File root = modsFolder().getCanonicalFile();
+            File canonical = target.getCanonicalFile();
+            if (!canonical.getParentFile().equals(root) || !canonical.isDirectory()) return false;
+
+            File marker = new File(canonical, ".carlbootstrap-managed");
+            File info = new File(canonical, "modinfo.json");
+            if (!marker.isFile() || !info.isFile()) return false;
+
+            String json = new String(Files.readAllBytes(info.toPath()),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            return json.toLowerCase(Locale.ROOT).contains("\"modid\"")
+                    && json.toLowerCase(Locale.ROOT).contains("carlshadows");
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void confirmInstallCarlShadows() {
+        File target = new File(modsFolder(), "CarlShadows");
+        boolean managed = isManagedCarlShadows(target);
+        if (target.exists() && !managed) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Pasta preservada")
+                    .setMessage("Já existe uma pasta CarlShadows que não foi criada pelo CARLBOOTSTRAP. "
+                            + "Ela não será sobrescrita. Renomeie ou remova essa pasta manualmente "
+                            + "antes de instalar esta versão.")
+                    .setPositiveButton("OK", null)
+                    .show();
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle(managed ? "Atualizar CARL Shadows" : "Criar CARL Shadows")
+                .setMessage((managed
+                        ? "Atualizar os arquivos do CARL Shadows"
+                        : "Criar o mod CARL Shadows diretamente na pasta Mods")
+                        + " da instância ativa?\n\n"
+                        + "Nenhum ZIP será baixado. O mod só será carregado na próxima inicialização do jogo.")
+                .setNegativeButton("CANCELAR", null)
+                .setPositiveButton(managed ? "ATUALIZAR" : "CRIAR MOD",
+                        (dialog, which) -> installCarlShadowsLocally())
+                .show();
+    }
+
+    private void installCarlShadowsLocally() {
+        if (downloading || installingLocalMod) {
+            setStatus("Já existe uma instalação de mod em andamento.");
+            return;
+        }
+
+        installingLocalMod = true;
+        postTransferProgress("Criando CARL Shadows na instância ativa...", 0L, -1L);
+        new Thread(() -> {
+            File folder = modsFolder();
+            File stage = null;
+            File backup = null;
+            String error = null;
+            try {
+                if (!folder.isDirectory() && !folder.mkdirs()) {
+                    throw new IOException("Não foi possível criar a pasta Mods da instância.");
+                }
+
+                File canonicalRoot = folder.getCanonicalFile();
+                File target = new File(canonicalRoot, "CarlShadows");
+                if (!target.getCanonicalFile().getParentFile().equals(canonicalRoot)) {
+                    throw new IOException("O destino do mod está fora da pasta Mods.");
+                }
+                if (target.exists() && !isManagedCarlShadows(target)) {
+                    throw new IOException("A pasta CarlShadows existente não pertence ao CARLBOOTSTRAP; ela foi preservada.");
+                }
+
+                stage = File.createTempFile(".carlshadows-stage-", "", canonicalRoot);
+                if (!stage.delete() || !stage.mkdir()) {
+                    throw new IOException("Não foi possível preparar a pasta temporária do mod.");
+                }
+
+                copyShadowAssetsRecursively("carlbootstrap-mods/CarlShadows", stage, 0);
+
+                File info = new File(stage, "modinfo.json");
+                File source = new File(stage, "src/CarlShadowsModSystem.cs");
+                if (!info.isFile() || !source.isFile()) {
+                    throw new IOException("Os arquivos internos do CARL Shadows estão incompletos no APK.");
+                }
+
+                String json = new String(Files.readAllBytes(info.toPath()),
+                        java.nio.charset.StandardCharsets.UTF_8);
+                if (!json.toLowerCase(Locale.ROOT).contains("\"modid\"")
+                        || !json.toLowerCase(Locale.ROOT).contains("carlshadows")
+                        || !json.toLowerCase(Locale.ROOT).contains("\"type\"")
+                        || !json.toLowerCase(Locale.ROOT).contains("code")) {
+                    throw new IOException("O modinfo.json do CARL Shadows não passou pela validação.");
+                }
+
+                File marker = new File(stage, ".carlbootstrap-managed");
+                try (FileOutputStream out = new FileOutputStream(marker)) {
+                    out.write("CARLBOOTSTRAP managed mod - do not edit this marker\n"
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    out.getFD().sync();
+                }
+
+                if (target.exists()) {
+                    backup = File.createTempFile(".carlshadows-backup-", "", canonicalRoot);
+                    if (!backup.delete() || !target.renameTo(backup)) {
+                        throw new IOException("Não foi possível guardar a versão anterior do mod.");
+                    }
+                }
+
+                if (!stage.renameTo(target)) {
+                    if (backup != null && backup.exists()) backup.renameTo(target);
+                    throw new IOException("Não foi possível mover o mod para a pasta Mods.");
+                }
+                stage = null;
+
+                if (backup != null && backup.exists()) {
+                    deleteModTree(backup);
+                    backup = null;
+                }
+            } catch (Exception exception) {
+                error = exception.getMessage() == null
+                        ? exception.getClass().getSimpleName() : exception.getMessage();
+            } finally {
+                if (stage != null && stage.exists()) {
+                    try { deleteModTree(stage); } catch (Exception ignored) {}
+                }
+                if (backup != null && backup.exists()) {
+                    File target = new File(folder, "CarlShadows");
+                    if (!target.exists()) backup.renameTo(target);
+                }
+                installingLocalMod = false;
+            }
+
+            final String result = error;
+            runOnUiThread(() -> {
+                if (result == null) {
+                    finishTransfer("CARL Shadows criado na pasta Mods da instância ativa.");
+                    Toast.makeText(this, "CARL Shadows instalado localmente.", Toast.LENGTH_LONG).show();
+                    showModsTab(true);
+                } else {
+                    finishTransfer("Falha ao criar CARL Shadows: " + result);
+                    new AlertDialog.Builder(this).setTitle("Falha ao criar o mod")
+                            .setMessage(result).setPositiveButton("OK", null).show();
+                }
+            });
+        }, "CarlShadowsLocalInstall").start();
+    }
+
+    private void copyShadowAssetsRecursively(String assetPath, File destination, int depth)
+            throws IOException {
+        if (depth > 12) throw new IOException("Estrutura de arquivos do mod muito profunda.");
+        String[] children = getAssets().list(assetPath);
+        if (children != null && children.length > 0) {
+            if (!destination.isDirectory() && !destination.mkdirs()) {
+                throw new IOException("Não foi possível criar " + destination.getName());
+            }
+            for (String child : children) {
+                copyShadowAssetsRecursively(assetPath + "/" + child,
+                        new File(destination, child), depth + 1);
+            }
+            return;
+        }
+
+        File parent = destination.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
+            throw new IOException("Não foi possível criar a pasta " + parent.getName());
+        }
+        try (InputStream input = getAssets().open(assetPath);
+             FileOutputStream output = new FileOutputStream(destination)) {
+            byte[] buffer = new byte[16 * 1024];
+            int read;
+            while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+            output.getFD().sync();
+        }
+    }
+
+    private void confirmRemoveCarlShadows() {
+        File target = new File(modsFolder(), "CarlShadows");
+        if (!isManagedCarlShadows(target)) {
+            setStatus("A pasta CARL Shadows não é gerenciada pelo CARLBOOTSTRAP.");
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Remover CARL Shadows")
+                .setMessage("Apagar somente a pasta CARL Shadows criada pelo CARLBOOTSTRAP? "
+                        + "Os demais mods e os saves serão mantidos.")
+                .setNegativeButton("CANCELAR", null)
+                .setPositiveButton("REMOVER", (dialog, which) -> {
+                    try {
+                        File root = modsFolder().getCanonicalFile();
+                        File canonical = target.getCanonicalFile();
+                        if (!canonical.getParentFile().equals(root)
+                                || !isManagedCarlShadows(canonical)) {
+                            throw new IOException("A pasta deixou de ser um mod gerenciado.");
+                        }
+                        deleteModTree(canonical);
+                        setStatus("CARL Shadows removido. Outros mods e saves não foram alterados.");
+                        showModsTab(true);
+                    } catch (IOException exception) {
+                        setStatus("Falha ao remover CARL Shadows: " + exception.getMessage());
+                    }
+                }).show();
+    }
+
+    private void deleteModTree(File file) throws IOException {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) deleteModTree(child);
+            }
+        }
+        if (file.exists() && !file.delete()) {
+            throw new IOException("Não foi possível remover " + file.getName());
+        }
+    }
+
     private void showInstalledMods() {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -869,6 +1129,7 @@ public final class CarlCatalogActivity extends Activity {
         contentHost.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
 
         File folder = modsFolder();
+        addCarlShadowsLocalOption(list);
         File[] mods = folder.listFiles(file -> file.isFile()
                 && file.getName().toLowerCase(Locale.ROOT).endsWith(".zip"));
         if (mods == null || mods.length == 0) {
