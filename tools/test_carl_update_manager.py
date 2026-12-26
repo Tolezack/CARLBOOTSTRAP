@@ -32,6 +32,7 @@ def main() -> None:
 
     assert "CarlUpdateManager.checkForUpdates(CarlMenuActivity.this)" in menu
     assert "CarlUpdateManager.resumePendingInstall(this)" in menu
+    assert "CarlUpdateManager.onInstallStatus(context, intent)" in receiver
     assert "tokenForUpdateChecks" in uploader
     assert "return readToken(context.getApplicationContext())" in uploader
     assert "TOKEN_CIPHER" in uploader
