@@ -73,6 +73,12 @@ def main():
     assert "Authorization" in uploader and "Bearer " in uploader
     assert "Base64.NO_WRAP" in uploader
     assert "Contents: Read and write" in menu
+    assert "Only select repositories > CARLBOOTSTRAP" in menu
+    assert "GitHub recusou" in uploader
+    assert "X-Accepted-GitHub-Permissions" in uploader
+    assert "X-RateLimit-Remaining" in uploader
+    assert "githubApiMessage" in uploader
+    assert "checkRepositoryAccess" not in uploader
     assert "Nada é enviado automaticamente." not in diagnostics
     print("PASS: crash diagnostics + private GitHub overwrite + encrypted token + upload deduplication")
 

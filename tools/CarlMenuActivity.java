@@ -1244,7 +1244,7 @@ public final class CarlMenuActivity extends Activity {
         panel.setPadding(dp(12), dp(8), dp(12), dp(4));
 
         TextView explanation = new TextView(this);
-        explanation.setText("Crie um Fine-grained personal access token no GitHub. Selecione somente Tolezack/CARLBOOTSTRAP e conceda Contents: Read and write. O token é criptografado pelo Android Keystore; não fica gravado no código, no APK ou nos logs. Ele só é usado para atualizar o arquivo de diagnóstico desse repositório privado.");
+        explanation.setText("Crie um Fine-grained personal access token no GitHub. Resource owner: Tolezack. Em Repository access, selecione Only select repositories > CARLBOOTSTRAP. Em Repository permissions, escolha Contents: Read and write (Metadata: read é incluído automaticamente pelo GitHub). Confira se o token não expirou. O token é criptografado pelo Android Keystore; não fica gravado no código, no APK ou nos logs. Ele só é usado para ler/substituir vintage-story-debug-log.txt nesse repositório privado. Se o GitHub recusar, o launcher agora mostra a mensagem real da API e a permissão exigida.");
         explanation.setTextColor(TEXT_MUTED);
         explanation.setTextSize(12);
         panel.addView(explanation, new LinearLayout.LayoutParams(-1, -2));

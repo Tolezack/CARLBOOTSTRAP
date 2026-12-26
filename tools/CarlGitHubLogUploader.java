@@ -244,7 +244,6 @@ public final class CarlGitHubLogUploader {
     }
 
     private static void uploadReport(String token, byte[] report) throws Exception {
-        checkRepositoryAccess(token);
         String encodedReport = Base64.encodeToString(report, Base64.NO_WRAP);
         for (int attempt = 0; attempt < 2; attempt++) {
             String currentSha = getRemoteContentSha(token);
@@ -258,21 +257,15 @@ public final class CarlGitHubLogUploader {
                     payload.toString().getBytes(StandardCharsets.UTF_8));
             if (result.code == 200 || result.code == 201) return;
             if ((result.code == 409 || result.code == 422) && attempt == 0) continue;
-            throw httpError(result.code, "substituir o arquivo de diagnóstico");
+            throw httpError(result, "substituir o arquivo de diagnóstico");
         }
         throw new IOException("O GitHub recusou a atualização concorrente do log. Tente novamente.");
-    }
-
-    private static void checkRepositoryAccess(String token) throws Exception {
-        HttpResult result = request("GET", API_ROOT, token, null);
-        if (result.code == 200) return;
-        throw httpError(result.code, "acessar o repositório privado CARLBOOTSTRAP");
     }
 
     private static String getRemoteContentSha(String token) throws Exception {
         HttpResult result = request("GET", CONTENT_URL + "?ref=" + BRANCH, token, null);
         if (result.code == 404) return null;
-        if (result.code != 200) throw httpError(result.code, "ler o arquivo de diagnóstico atual");
+        if (result.code != 200) throw httpError(result, "ler o arquivo de diagnóstico atual");
         String sha = new JSONObject(result.body).optString("sha", "");
         if (sha.isEmpty()) throw new IOException("GitHub não retornou o SHA do arquivo atual.");
         return sha;
@@ -281,9 +274,18 @@ public final class CarlGitHubLogUploader {
     private static final class HttpResult {
         final int code;
         final String body;
-        HttpResult(int code, String body) {
+        final String acceptedPermissions;
+        final String rateLimitRemaining;
+        final String rateLimitReset;
+        final String retryAfter;
+        HttpResult(int code, String body, String acceptedPermissions,
+                   String rateLimitRemaining, String rateLimitReset, String retryAfter) {
             this.code = code;
             this.body = body;
+            this.acceptedPermissions = acceptedPermissions;
+            this.rateLimitRemaining = rateLimitRemaining;
+            this.rateLimitReset = rateLimitReset;
+            this.retryAfter = retryAfter;
         }
     }
 
@@ -326,25 +328,74 @@ public final class CarlGitHubLogUploader {
                     text = new String(output.toByteArray(), StandardCharsets.UTF_8);
                 }
             }
-            return new HttpResult(code, text);
+            return new HttpResult(code, text,
+                    connection.getHeaderField("X-Accepted-GitHub-Permissions"),
+                    connection.getHeaderField("X-RateLimit-Remaining"),
+                    connection.getHeaderField("X-RateLimit-Reset"),
+                    connection.getHeaderField("Retry-After"));
         } finally {
             if (connection != null) connection.disconnect();
         }
     }
 
-    private static IOException httpError(int code, String operation) {
+    private static IOException httpError(HttpResult result, String operation) {
+        int code = result.code;
+        String apiMessage = githubApiMessage(result.body);
+        StringBuilder detail = new StringBuilder();
+
+        if (code == 403 || code == 429) {
+            if ("0".equals(result.rateLimitRemaining)) {
+                detail.append(" O limite principal da API foi atingido");
+                if (result.rateLimitReset != null && !result.rateLimitReset.isEmpty()) {
+                    detail.append("; tente novamente após o horário indicado pelo GitHub (epoch ")
+                            .append(result.rateLimitReset).append(")");
+                }
+                detail.append(".");
+            } else if (!result.retryAfter.isEmpty()) {
+                detail.append(" O GitHub pediu para aguardar ")
+                        .append(result.retryAfter).append(" segundos antes de tentar novamente.");
+            }
+
+            if (result.acceptedPermissions != null && !result.acceptedPermissions.isEmpty()) {
+                detail.append(" Permissões exigidas pelo endpoint: ")
+                        .append(result.acceptedPermissions).append(".");
+            }
+            if (!apiMessage.isEmpty()) {
+                detail.append(" Resposta do GitHub: ").append(apiMessage);
+            } else if (code == 403 && detail.length() == 0) {
+                detail.append(" Confira o acesso do token ao repositório e tente novamente.");
+            }
+            return new IOException("GitHub recusou " + operation + " (HTTP " + code + ")." + detail);
+        }
+
         switch (code) {
             case 401:
-                return new IOException("Token GitHub inválido ou expirado (HTTP 401). Gere outro Fine-grained token.");
-            case 403:
-                return new IOException("GitHub bloqueou o acesso (HTTP 403). Confira Contents: Read and write e a validade do token.");
+                return new IOException("Token GitHub inválido ou expirado (HTTP 401). Gere outro Fine-grained token."
+                        + (apiMessage.isEmpty() ? "" : " Resposta do GitHub: " + apiMessage));
             case 404:
-                return new IOException("O token não enxerga o repositório privado CARLBOOTSTRAP (HTTP 404). Selecione esse repositório no token.");
+                return new IOException("O token não encontrou o arquivo/repositório privado CARLBOOTSTRAP (HTTP 404)."
+                        + (apiMessage.isEmpty() ? "" : " Resposta do GitHub: " + apiMessage));
             case 409:
             case 422:
-                return new IOException("Conflito ao " + operation + " (HTTP " + code + "). Tente novamente.");
+                return new IOException("Conflito ao " + operation + " (HTTP " + code + "). Tente novamente."
+                        + (apiMessage.isEmpty() ? "" : " Resposta do GitHub: " + apiMessage));
             default:
-                return new IOException("Falha ao " + operation + " (HTTP " + code + ").");
+                return new IOException("Falha ao " + operation + " (HTTP " + code + ")."
+                        + (apiMessage.isEmpty() ? "" : " Resposta do GitHub: " + apiMessage));
+        }
+    }
+
+    /** Extracts only GitHub's short JSON error message; never logs the response body or credentials. */
+    private static String githubApiMessage(String body) {
+        if (body == null || body.isEmpty()) return "";
+        try {
+            String message = new JSONObject(body).optString("message", "");
+            if (message == null) return "";
+            message = message.replaceAll("[\\r\\n\\t]+", " ")
+                    .replaceAll("\\p{Cntrl}", " ").trim();
+            return message.length() > 180 ? message.substring(0, 180) : message;
+        } catch (Exception ignored) {
+            return "";
         }
     }
 
