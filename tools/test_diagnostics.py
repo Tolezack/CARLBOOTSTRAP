@@ -50,6 +50,7 @@ def main():
     assert "CarlDiagnostics.prepareOpenGlDebugForRun(this)" in read("patch_shader_guard.py")
     assert "CarlDiagnostics.java" in folder
 
+    assert "import java.nio.file.Files;" in diagnostics
     assert "appendShaderSources(report, gameDir)" in diagnostics
     assert "FONTES DOS SHADERS INSTALADOS" in diagnostics
     assert "MAX_SHADER_SOURCE_BYTES" in diagnostics
