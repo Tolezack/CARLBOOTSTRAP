@@ -81,7 +81,11 @@ jobs:
 
       - name: Validate standalone CARL Shadows folder mod and local installer
         shell: bash
-        run: python3 tools/test_carl_shadows_mod.py
+        run: |
+          set -euo pipefail
+          python3 tools/test_carl_shadows_mod.py
+          python3 tools/test_native_shadows.py
+          python3 tools/test_mod_config_editor.py
 
       - name: Validate authenticated CARLBOOTSTRAP self-updater
         shell: bash
