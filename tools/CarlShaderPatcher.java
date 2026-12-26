@@ -64,6 +64,12 @@ public final class CarlShaderPatcher {
             File fogVertex = new File(assetsRoot, "game/shaderincludes/fogandlight.vsh");
             File fogFragment = new File(assetsRoot, "game/shaderincludes/fogandlight.fsh");
 
+            // Other vanilla includes can also declare rgbaFog (including nested .ash
+            // includes). Remove those declarations globally before adding one canonical
+            // declaration to each root shader.
+            int sanitizedIncludeFiles = stripFogColorDeclarationsFromSharedIncludes(
+                    assetsRoot, backupRoot);
+
             writePatchedAsset(assetsRoot, backupRoot, shadowCoords,
                     patchShadowCoords(readRequired(shadowCoords)));
             writePatchedAsset(assetsRoot, backupRoot, fogVertex,
@@ -83,7 +89,7 @@ public final class CarlShaderPatcher {
             requireGenerated(generated, "game/shaders/standard.vsh");
             requireGenerated(generated, "game/shaders/standard.fsh");
 
-            return shaderCount + 3;
+            return shaderCount + 3 + sanitizedIncludeFiles;
         } catch (Exception failure) {
             try {
                 restoreOriginalAssets(gameDir);
@@ -415,6 +421,35 @@ public final class CarlShaderPatcher {
         return count;
     }
 
+    /**
+     * Removes rgbaFog interface declarations from every shared shader include,
+     * not only fogandlight. Nested and domain-specific includes are expanded by
+     * the game after this patcher has inspected the root shader, so they must be
+     * sanitized too. Root vertex/fragment shaders receive the canonical varying.
+     */
+    private static int stripFogColorDeclarationsFromSharedIncludes(
+            File assetsRoot, File backupRoot) throws IOException {
+        int changed = 0;
+        for (String domain : new String[]{"game", "creative", "survival"}) {
+            File includeRoot = new File(assetsRoot, domain + "/shaderincludes");
+            if (!includeRoot.isDirectory()) continue;
+
+            List<Path> includeFiles = new ArrayList<>();
+            try (Stream<Path> stream = Files.walk(includeRoot.toPath())) {
+                stream.filter(Files::isRegularFile).forEach(includeFiles::add);
+            }
+            for (Path include : includeFiles) {
+                String original = readText(include.toFile());
+                String patched = removeRgbaFogInterfaceDeclarations(original, "in", "out");
+                if (!original.equals(patched)) {
+                    writePatchedAsset(assetsRoot, backupRoot, include.toFile(), patched);
+                    changed++;
+                }
+            }
+        }
+        return changed;
+    }
+
     private static String patchShadowCoords(String source) throws IOException {
         source = removeDeclarationLines(source,
                 "out vec4 shadowCoordsFar;", "out vec4 shadowCoordsNear;");
@@ -496,7 +531,7 @@ public final class CarlShaderPatcher {
 
     private static String ensureFogColorOutput(String source, String path) throws IOException {
         if (source.contains("// CARLBOOTSTRAP: root fog color output")) return source;
-        source = removeDeclarationLines(source, "out vec4 rgbaFog;");
+        source = removeRgbaFogInterfaceDeclarations(source, "out");
         String declarations = guardedDeclarations(
                 "// CARLBOOTSTRAP: root fog color output",
                 "CARLBOOTSTRAP_FOG_COLOR_OUTPUT_DEFINED", "out vec4 rgbaFog;");
@@ -505,11 +540,33 @@ public final class CarlShaderPatcher {
 
     private static String ensureFogColorInput(String source, String path) throws IOException {
         if (source.contains("// CARLBOOTSTRAP: root fog color input")) return source;
-        source = removeDeclarationLines(source, "in vec4 rgbaFog;");
+        source = removeRgbaFogInterfaceDeclarations(source, "in");
         String declarations = guardedDeclarations(
                 "// CARLBOOTSTRAP: root fog color input",
                 "CARLBOOTSTRAP_FOG_COLOR_INPUT_DEFINED", "in vec4 rgbaFog;");
         return insertAfterVersionOrAtStart(source, declarations, path + " root rgbaFog input");
+    }
+
+    /**
+     * Removes a standalone rgbaFog interface declaration regardless of layout,
+     * interpolation, precision qualifiers, indentation, or trailing line comment.
+     * This is used only where the root shader will receive a canonical declaration.
+     */
+    private static String removeRgbaFogInterfaceDeclarations(
+            String source, String... qualifiers) {
+        StringBuilder qualifierPattern = new StringBuilder();
+        for (String qualifier : qualifiers) {
+            if (qualifierPattern.length() > 0) qualifierPattern.append('|');
+            qualifierPattern.append(Pattern.quote(qualifier));
+        }
+        String regex = "(?m)^[\\t ]*(?:layout\\s*\\([^\\r\\n]*\\)\\s*)?"
+                + "(?:(?:flat|smooth|noperspective|centroid|sample|invariant|precise|"
+                + "highp|mediump|lowp|coherent|volatile|restrict|readonly|writeonly)\\s+)*"
+                + "(?:" + qualifierPattern + ")\\s+"
+                + "(?:(?:highp|mediump|lowp)\\s+)?"
+                + "[A-Za-z_][A-Za-z0-9_]*(?:\\s*\\[[^\\]\\r\\n]*\\])?"
+                + "\\s+rgbaFog\\s*;[\\t ]*(?://[^\\r\\n]*)?(?:\\r?\\n|$)";
+        return Pattern.compile(regex).matcher(source).replaceAll("");
     }
 
     private static String removeDeclarationLines(String source, String... declarations) {
