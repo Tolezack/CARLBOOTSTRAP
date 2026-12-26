@@ -55,7 +55,7 @@ def main() -> None:
     assert "actions/upload-artifact@v4" in workflow
     assert "APK-SHA256:" in updater
     assert "Contents: Read e Actions: Read" in updater
-    assert "PackageInstaller" in notes
+    assert "PackageInstaller" in updater
     assert "CARLBOOTSTRAP-ARM64-piloto.apk" in workflow
     assert "PackageInstaller" in notes
     assert "preserva os dados" in notes
