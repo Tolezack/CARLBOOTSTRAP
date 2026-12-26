@@ -104,6 +104,7 @@ void main()
         private float _lastSunZ = float.NaN;
         private bool _disposed;
         private bool _loggedFirstMesh;
+        private bool _loggedSunVector;
         private bool _hasGeneratedAtLeastOnce;
 
         public double RenderOrder => 0.48;
@@ -295,6 +296,14 @@ void main()
             _lastSunY = sunY;
             _lastSunZ = sunZ;
             _hasGeneratedAtLeastOnce = true;
+
+            if (!_loggedSunVector)
+            {
+                _api.Logger.Notification(
+                    "[CARL Shadows] Using game sun vector ({0:F3}, {1:F3}, {2:F3}), daylight {3:F2}.",
+                    sunX, sunY, sunZ, daylight);
+                _loggedSunVector = true;
+            }
         }
 
         private MeshData BuildTerrainMesh(
