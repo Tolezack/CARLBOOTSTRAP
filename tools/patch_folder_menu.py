@@ -90,9 +90,11 @@ def patch(root: Path) -> None:
     github_uploader_template = templates / "CarlGitHubLogUploader.java"
     json5_template = templates / "CarlJson5.java"
     background_template = templates.parent / "Reference" / "10.jpg"
+    shadow_mod_source = templates.parent / "mods" / "CarlShadows"
     for item in (menu_template, catalog_template, transfer_template, profile_template,
                  model_template, diagnostics_template, github_uploader_template,
-                 json5_template, background_template):
+                 json5_template, background_template, shadow_mod_source / "modinfo.json",
+                 shadow_mod_source / "src" / "CarlShadowsModSystem.cs"):
         if not item.is_file():
             raise RuntimeError(f"Required CARLBOOTSTRAP asset/source missing: {item}")
 
@@ -108,7 +110,15 @@ def patch(root: Path) -> None:
     assets.mkdir(parents=True, exist_ok=True)
     shutil.copy2(background_template, assets / "carlbootstrap-background.jpg")
 
+    # Bundle the source folder as ordinary APK assets. The in-app Mods screen
+    # copies these files into the active instance; no ZIP download/import is used.
+    shadow_asset_destination = assets / "carlbootstrap-mods" / "CarlShadows"
+    if shadow_asset_destination.exists():
+        shutil.rmtree(shadow_asset_destination)
+    shutil.copytree(shadow_mod_source, shadow_asset_destination)
+
     print("CARLBOOTSTRAP: landscape launcher + external versions and official Mod DB screens installed")
+    print("CARLBOOTSTRAP: CARL Shadows source packaged for one-tap local folder installation")
     print("CARLBOOTSTRAP: Reference/10.jpg copied as app asset carlbootstrap-background.jpg")
     print("CARLBOOTSTRAP: Mods ZIPs install into the active instance's user Mods folder")
     print("CARLBOOTSTRAP: existing game files and saves are NOT deleted by this patch")
