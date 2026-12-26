@@ -283,13 +283,13 @@ public final class CarlShaderPatcherTest {
 
             String fogVertex = get(assets, "game/shaderincludes/fogandlight.vsh");
             notContains(fogVertex, "out float blockBrightness;", "shared fog vertex include must not redeclare root output");
-            contains(fogVertex, "vec4 applyLight(", "shared fog vertex lighting remains intact");
+            contains(fogVertex, "void applyTestLight()", "shared fog vertex body remains intact");
 
             String fogFragment = get(assets, "game/shaderincludes/fogandlight.fsh");
             notContains(fogFragment, "in float blockBrightness;", "shared fog fragment include must not redeclare root input");
             notContains(fogFragment, "in vec4 shadowCoordsFar;", "shared fog fragment include must not redeclare root inputs");
             notContains(fogFragment, "in vec4 shadowCoordsNear;", "shared fog fragment include must not redeclare root inputs");
-            contains(fogFragment, "getBrightnessFromShadowMap", "shared fragment shadow calculations remain intact");
+            contains(fogFragment, "float testShadow()", "shared fragment shadow body remains intact");
 
             String sky = get(assets, "game/shaders/sky.vsh");
             contains(sky, "out vec4 shadowCoordsFar;", "sky root interface");
