@@ -77,7 +77,7 @@ def patch(root):
 # in the testable, debug-signed APK. This does not rebuild Vintage Story C#.
 # Target-specific -O2 overrides the NDK Debug -O0; keep debug symbols/logs.
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    target_compile_options($\{CMAKE_PROJECT_NAME} PRIVATE -O2)
+    target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE -O2)
     if(TARGET glfw)
         target_compile_options(glfw PRIVATE -O2)
     endif()
