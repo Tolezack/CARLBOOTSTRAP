@@ -412,7 +412,7 @@ public final class CarlShaderPatcher {
         return count;
     }
 
-    private static String patchShadowCoords(String source) {
+    private static String patchShadowCoords(String source) throws IOException {
         source = removeDeclarationLines(source,
                 "out vec4 shadowCoordsFar;", "out vec4 shadowCoordsNear;");
         return insertAfterVersionOrAtStart(source,
@@ -422,7 +422,7 @@ public final class CarlShaderPatcher {
                 "shadowcoords.vsh guarded shadow outputs");
     }
 
-    private static String patchFogVertex(String source) {
+    private static String patchFogVertex(String source) throws IOException {
         source = removeDeclarationLines(source, "out float blockBrightness;");
         return insertAfterVersionOrAtStart(source,
                 guardedDeclarations("// CARLBOOTSTRAP: shared block brightness fallback",
@@ -431,7 +431,7 @@ public final class CarlShaderPatcher {
                 "fogandlight.vsh guarded block brightness output");
     }
 
-    private static String patchFogFragment(String source) {
+    private static String patchFogFragment(String source) throws IOException {
         source = removeDeclarationLines(source,
                 "in float blockBrightness;", "in vec4 shadowCoordsFar;", "in vec4 shadowCoordsNear;");
         return insertAfterVersionOrAtStart(source,
