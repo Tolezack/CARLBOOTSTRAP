@@ -55,6 +55,14 @@ def main() -> None:
     assert "modinfo.json" in catalog
     assert "showInstalledMods" in catalog
     assert "confirmRemove" in catalog
+    assert "addCarlShadowsLocalOption" in catalog
+    assert "confirmInstallCarlShadows" in catalog
+    assert "installCarlShadowsLocally" in catalog
+    assert "copyShadowAssetsRecursively" in catalog
+    assert 'new File(modsFolder(), "CarlShadows")' in catalog
+    assert 'carlbootstrap-mods/CarlShadows' in catalog
+    assert ".carlbootstrap-managed" in catalog
+    assert "deleteModTree" in catalog
     assert "CarlInstances.dataHome(this)" in catalog
     assert "setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)" in catalog
     assert "MIXED_CONTENT_NEVER_ALLOW" in catalog
@@ -72,6 +80,9 @@ def main() -> None:
     assert "CarlCatalogActivity.java" in folder_patch
     assert "CarlTransferState.java" in folder_patch
     assert "CarlPlayerProfile.java" in folder_patch
+    assert 'templates.parent / "mods" / "CarlShadows"' in folder_patch
+    assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in folder_patch
+    assert "shutil.copytree(shadow_mod_source, shadow_asset_destination)" in folder_patch
     assert "carlbootstrap-background.jpg" in folder_patch
     assert "android.permission.INTERNET" in folder_patch
     assert 'for activity_name in ("AssetsCheckActivity", "MainActivity")' in folder_patch
