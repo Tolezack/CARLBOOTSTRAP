@@ -912,7 +912,7 @@ public final class CarlCatalogActivity extends Activity {
             byte[] bytes;
             if (source.isDirectory()) {
                 File info = new File(source, "modinfo.json");
-                if (!info.isFile() || info.length() <= 1024L * 1024L) return "";
+                if (!info.isFile() || info.length() <= 0 || info.length() > 1024L * 1024L) return "";
                 try (InputStream input = new FileInputStream(info)) {
                     bytes = readLimited(input, 1024 * 1024);
                 }
