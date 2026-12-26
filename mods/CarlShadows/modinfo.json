@@ -2,9 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Independent voxel-light shadow prototype for terrain. Does not enable Vintage Story's native shadow maps.",
-  "authors": ["CARLBOOTSTRAP"],
-  "version": "0.1.0",
+  "description": "Independent voxel-light terrain shadows driven by Vintage Story's actual sun direction. Does not enable native shadow maps.",
+  "authors": [
+    "CARLBOOTSTRAP"
+  ],
+  "version": "0.2.0",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
