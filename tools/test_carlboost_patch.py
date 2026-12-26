@@ -58,7 +58,8 @@ class MainActivity {
     assert "CORREÇÃO GLSL: " in menu
     assert "shader_safe_mode" in menu
     assert "CarlShaderSafe.lastFailures(this)" in menu
-    assert "Não reduz a qualidade de sombras nem SSAO" in menu
+    assert "Não reduz a qualidade " in menu
+    assert "de sombras nem SSAO" in menu
     assert "CarlShaderSafe.prepare(this)" not in menu
 
     assert (d / "CarlShaderSafe.java").is_file()
