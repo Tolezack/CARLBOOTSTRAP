@@ -233,8 +233,18 @@ public final class CarlShaderPatcher {
             if (!standardShader && !fragmentNeedsFog && !importsShadowCoords
                     && !importsFogVertex && !referencesShadow) continue;
 
-            String patched = ensureShadowOutputs(vertex, overlayPath);
-            patched = ensureBlockBrightnessOutput(patched, overlayPath);
+            // Put the shared shadow include in the global preamble. Never declare
+            // its varyings again in the root when the include already provides them.
+            String patched = removeDeclarationLines(vertex,
+                    "out vec4 shadowCoordsFar;", "out vec4 shadowCoordsNear;");
+            patched = makeIncludeUnconditional(patched, "shadowcoords.vsh", overlayPath);
+
+            if (importsFogVertex) {
+                patched = removeDeclarationLines(patched, "out float blockBrightness;");
+                patched = makeIncludeUnconditional(patched, "fogandlight.vsh", overlayPath);
+            } else {
+                patched = ensureBlockBrightnessOutput(patched, overlayPath);
+            }
             patched = initializeShadowVaryings(patched, overlayPath);
 
             if (shaderPath.equals("nightsky.vsh")) {
@@ -256,7 +266,10 @@ public final class CarlShaderPatcher {
                 throw new IOException("standard.fsh não encontrado no conjunto efetivo de assets");
             }
             if (fragmentSource != null && (standardShader || fragmentNeedsFog || referencesShadow)) {
-                String fragmentPatched = ensureShadowInputs(fragment, "game/shaders/" + fragmentPath);
+                String fragmentPatched = removeDeclarationLines(fragment,
+                        "in float blockBrightness;", "in vec4 shadowCoordsFar;", "in vec4 shadowCoordsNear;");
+                fragmentPatched = makeIncludeUnconditional(fragmentPatched,
+                        "fogandlight.fsh", "game/shaders/" + fragmentPath);
                 if (shaderPath.equals("celestialobject.vsh")) {
                     fragmentPatched = patchCelestialFragment(fragmentPatched);
                 }
@@ -306,6 +319,16 @@ public final class CarlShaderPatcher {
                 + "in vec4 shadowCoordsNear;\n"
                 + "#endif\n";
         return insertAfterVersionOrAtStart(source, declarations, "fogandlight.fsh shadow inputs");
+    }
+
+    private static String makeIncludeUnconditional(String source, String includeName,
+                                                   String path) throws IOException {
+        Pattern include = Pattern.compile("(?m)^[\\t ]*#include[\\t ]+"
+                + Pattern.quote(includeName) + "[\\t ]*(?:\\r?\\n|$)");
+        source = include.matcher(source).replaceAll("");
+        String directive = "#include " + includeName + "\n";
+        return insertAfterVersionOrAtStart(source, directive,
+                path + " unconditional " + includeName + " include");
     }
 
     private static String ensureShadowOutputs(String source, String path) throws IOException {
@@ -367,7 +390,9 @@ public final class CarlShaderPatcher {
                 String trimmed = line.trim();
                 if (trimmed.isEmpty() || trimmed.startsWith("//")
                         || trimmed.startsWith("/*") || trimmed.startsWith("*")
-                        || trimmed.startsWith("#extension")) {
+                        || trimmed.startsWith("#extension") || trimmed.startsWith("#define")
+                        || trimmed.startsWith("#undef") || trimmed.startsWith("#pragma")
+                        || trimmed.startsWith("#line")) {
                     cursor += line.length();
                 } else {
                     break;
