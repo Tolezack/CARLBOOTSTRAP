@@ -23,7 +23,7 @@ def patch(root: Path) -> None:
         shutil.copyfile(tools_dir / name, package / name)
 
     once(main, "            CarlTurbo.onGameThread();",
-         "            CarlShaderSafe.prepare(this);\n            CarlTurbo.onGameThread();")
+         "            CarlShaderSafe.prepare(this);\n            CarlDiagnostics.prepareOpenGlDebugForRun(this);\n            CarlTurbo.onGameThread();")
     once(main,
          "        if (carlOverlayToggle != null) carlRefreshOverlayToggle();",
          "        if (carlOverlayToggle != null) carlRefreshOverlayToggle();")
