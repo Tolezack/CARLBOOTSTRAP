@@ -193,14 +193,20 @@ public final class CarlShaderPatcherTest {
             contains(cloud, "out float blockBrightness;", "cloud map");
             contains(cloud, "shadowCoordsFar = vec4(0.0);", "cloud map defaults");
 
-            String fogVertexOnly = get(mod, "assets/game/shaders/fogvertexonly.vsh");
+            String fogVertexOnly = get(mod, "assets/survival/shaders/fogvertexonly.vsh");
             contains(fogVertexOnly, "out vec4 shadowCoordsNear;", "fog-only vertex shader declaration");
             contains(fogVertexOnly, "shadowCoordsNear = vec4(0.0);", "fog-only vertex shader default");
+            if (new File(mod, "assets/game/shaders/fogvertexonly.vsh").exists()) {
+                throw new AssertionError("survival fog-only shader was incorrectly written into game domain");
+            }
 
-            String gear = get(mod, "assets/game/shaders/machinegear.vsh");
+            String gear = get(mod, "assets/survival/shaders/machinegear.vsh");
             contains(gear, "out vec4 shadowCoordsFar;", "machinegear");
             contains(gear, "shadowCoordsNear = vec4(0.0);", "machinegear defaults");
             notContains(gear, "#if SHADOWQUALITY > 0\nout vec4 shadowCoordsFar;", "machinegear");
+            if (new File(mod, "assets/game/shaders/machinegear.vsh").exists()) {
+                throw new AssertionError("survival machinegear shader was incorrectly written into game domain");
+            }
 
             String modInfo = get(mod, "modinfo.json");
             contains(modInfo, "\"type\": \"content\"", "modinfo");
