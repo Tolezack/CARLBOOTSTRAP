@@ -1205,11 +1205,14 @@ public final class CarlCatalogActivity extends Activity {
                 || file.isDirectory() && !file.getName().equalsIgnoreCase("CarlShadows")
                 && new File(file, "modinfo.json").isFile());
         if (mods == null || mods.length == 0) {
-            TextView empty = text(list, folder.isDirectory()
-                    ? "Nenhum mod instalado nesta instância."
-                    : "A pasta Mods ainda não existe. Instale um mod pelo banco oficial.",
-                    12, Color.WHITE);
-            empty.setPadding(dp(12), dp(15), dp(12), dp(15));
+            boolean hasCarlShadows = new File(folder, "CarlShadows/modinfo.json").isFile();
+            if (!hasCarlShadows) {
+                TextView empty = text(list, folder.isDirectory()
+                        ? "Nenhum mod instalado nesta instância."
+                        : "A pasta Mods ainda não existe. Instale um mod pelo banco oficial.",
+                        12, Color.WHITE);
+                empty.setPadding(dp(12), dp(15), dp(12), dp(15));
+            }
             return;
         }
         Arrays.sort(mods, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
