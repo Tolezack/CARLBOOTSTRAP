@@ -283,6 +283,9 @@ public final class CarlShaderPatcherTest {
             String standardFragment = get(assets, "survival/shaders/standard.fsh");
             contains(standardFragment, "#include fogandlight.fsh", "standard fragment fog include");
             contains(standardFragment, "in vec4 rgbaFog;", "standard root fog color input");
+            if (standardFragment.split("in vec4 rgbaFog;", -1).length - 1 != 1) {
+                throw new AssertionError("standard root must declare rgbaFog exactly once");
+            }
             contains(standardFragment, "in vec4 shadowCoordsFar;", "standard root far input");
             contains(standardFragment, "in vec4 shadowCoordsNear;", "standard root near input");
             contains(standardFragment, "in float blockBrightness;", "standard root block brightness input");
@@ -297,15 +300,13 @@ public final class CarlShaderPatcherTest {
             contains(shadow, "void calcShadowMapCoords", "shared shadow calculations remain intact");
 
             String fogVertex = get(assets, "game/shaderincludes/fogandlight.vsh");
-            contains(fogVertex, "#ifndef CARLBOOTSTRAP_FOG_COLOR_OUTPUT_DEFINED", "shared fog color output fallback guard");
-            contains(fogVertex, "out vec4 rgbaFog;", "shared fog color output fallback");
+            notContains(fogVertex, "out vec4 rgbaFog;", "shared fog vertex must not declare root fog color");
             contains(fogVertex, "#ifndef CARLBOOTSTRAP_BLOCK_BRIGHTNESS_OUTPUT_DEFINED", "shared fog vertex fallback guard");
             contains(fogVertex, "out float blockBrightness;", "shared fog vertex fallback output");
             contains(fogVertex, "void applyTestLight()", "shared fog vertex body remains intact");
 
             String fogFragment = get(assets, "game/shaderincludes/fogandlight.fsh");
-            contains(fogFragment, "#ifndef CARLBOOTSTRAP_FOG_COLOR_INPUT_DEFINED", "shared fog color input fallback guard");
-            contains(fogFragment, "in vec4 rgbaFog;", "shared fog color input fallback");
+            notContains(fogFragment, "in vec4 rgbaFog;", "shared fog fragment must not declare root fog color");
             contains(fogFragment, "#ifndef CARLBOOTSTRAP_SHADOW_INPUTS_DEFINED", "shared fog fragment fallback guard");
             contains(fogFragment, "in float blockBrightness;", "shared fog fragment fallback brightness input");
             contains(fogFragment, "return rgbaFog;", "shared fog fragment body consumes color varying");
@@ -326,6 +327,9 @@ public final class CarlShaderPatcherTest {
             contains(sky, "#ifndef CARLBOOTSTRAP_FOG_COLOR_OUTPUT_DEFINED", "sky root fog color output guard");
             contains(sky, "out vec4 rgbaFog;", "sky root fog color output");
             contains(sky, "rgbaFog = vec4(0.0);", "sky neutral fog default");
+            if (sky.split("out vec4 rgbaFog;", -1).length - 1 != 1) {
+                throw new AssertionError("sky root must declare rgbaFog exactly once");
+            }
             contains(sky, "shadowCoordsFar = vec4(0.0);", "sky neutral defaults");
             contains(sky, "blockBrightness = 0.0;", "sky neutral defaults");
 
@@ -344,6 +348,10 @@ public final class CarlShaderPatcherTest {
             notContains(celestialVertex, "CREATIVE SOURCE SHOULD LOSE", "effective shader source priority");
 
             String celestialFragment = get(assets, "survival/shaders/celestialobject.fsh");
+            contains(celestialFragment, "in vec4 rgbaFog;", "celestial fragment root fog color input");
+            if (celestialFragment.split("in vec4 rgbaFog;", -1).length - 1 != 1) {
+                throw new AssertionError("celestial fragment must declare rgbaFog exactly once");
+            }
             contains(celestialFragment, "in vec4 fragPosition;", "celestial fragment");
             notContains(celestialFragment, "#if SSAOLEVEL > 0\nin vec4 fragPosition;", "celestial fragment");
             contains(celestialFragment, "SURVIVAL FRAGMENT MUST MATCH", "matching effective fragment source");

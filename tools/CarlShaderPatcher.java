@@ -426,30 +426,29 @@ public final class CarlShaderPatcher {
     }
 
     private static String patchFogVertex(String source) throws IOException {
+        // rgbaFog is declared by each root vertex shader, never by a shared include.
+        // Keeping it out of includes prevents duplicate declarations when the game
+        // expands the same fog include through more than one shader path.
         source = removeDeclarationLines(source, "out float blockBrightness;", "out vec4 rgbaFog;");
-        String declarations =
-                guardedDeclarations("// CARLBOOTSTRAP: shared fog color output fallback",
-                        "CARLBOOTSTRAP_FOG_COLOR_OUTPUT_DEFINED", "out vec4 rgbaFog;")
-                + guardedDeclarations("// CARLBOOTSTRAP: shared block brightness fallback",
+        return insertAfterVersionOrAtStart(source,
+                guardedDeclarations("// CARLBOOTSTRAP: shared block brightness fallback",
                         "CARLBOOTSTRAP_BLOCK_BRIGHTNESS_OUTPUT_DEFINED",
-                        "out float blockBrightness;");
-        return insertAfterVersionOrAtStart(source, declarations,
-                "fogandlight.vsh guarded fog outputs");
+                        "out float blockBrightness;"),
+                "fogandlight.vsh guarded block brightness output");
     }
 
     private static String patchFogFragment(String source) throws IOException {
+        // rgbaFog is supplied by the root fragment shader. Shared includes must only
+        // consume it, not declare another interface symbol.
         source = removeDeclarationLines(source,
                 "in float blockBrightness;", "in vec4 shadowCoordsFar;",
                 "in vec4 shadowCoordsNear;", "in vec4 rgbaFog;");
-        String declarations =
-                guardedDeclarations("// CARLBOOTSTRAP: shared fog color input fallback",
-                        "CARLBOOTSTRAP_FOG_COLOR_INPUT_DEFINED", "in vec4 rgbaFog;")
-                + guardedDeclarations("// CARLBOOTSTRAP: shared shadow input fallback",
+        return insertAfterVersionOrAtStart(source,
+                guardedDeclarations("// CARLBOOTSTRAP: shared shadow input fallback",
                         "CARLBOOTSTRAP_SHADOW_INPUTS_DEFINED",
                         "in float blockBrightness;", "in vec4 shadowCoordsFar;",
-                        "in vec4 shadowCoordsNear;");
-        return insertAfterVersionOrAtStart(source, declarations,
-                "fogandlight.fsh guarded fog and shadow inputs");
+                        "in vec4 shadowCoordsNear;"),
+                "fogandlight.fsh guarded shadow inputs");
     }
 
     private static String makeIncludeUnconditional(String source, String includeName,
