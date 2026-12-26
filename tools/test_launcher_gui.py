@@ -78,6 +78,9 @@ def main():
     assert "CAPTURAR SHADERS REAIS" in ui
     assert "CarlShaderSafe.armNextShaderCapture(this)" in ui
     assert "shaderCaptureStatus(this)" in ui
+    assert "CarlShaderSafe.hasPendingShaderCapture(this)" in ui
+    assert "uploadPendingShaderCapture(this" in ui
+    assert "shader-captures/<id>/" in ui
     assert "client-debug.log" in diagnostics
     assert 'new File(logs, "client-debug.log")' in diagnostics
     for token in ("celestialobject", "aurora", "shadowcoords", "framebuffer", "shadowmap"):

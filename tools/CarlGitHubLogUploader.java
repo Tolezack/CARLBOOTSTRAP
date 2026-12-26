@@ -82,23 +82,24 @@ public final class CarlGitHubLogUploader {
 
     public static String status(Context context) {
         SharedPreferences prefs = preferences(context);
+        String captureState = CarlShaderSafe.shaderCaptureStatus(context);
+        String lastCaptureStatus = prefs.getString("last_shader_capture_status", "");
+        String captureSummary = captureState.startsWith("Nenhuma captura")
+                ? "" : " • " + captureState;
+        if (!lastCaptureStatus.isEmpty()) captureSummary += " • envio da captura: " + lastCaptureStatus;
+
         if (!isConfigured(context)) {
-            return "GitHub privado: não conectado. Configure um Fine-grained token limitado ao CARLBOOTSTRAP.";
+            return "GitHub privado: não conectado. Configure um Fine-grained token limitado ao CARLBOOTSTRAP."
+                    + captureSummary;
         }
         long uploadedAt = prefs.getLong(LAST_TIME, 0L);
         String previous = prefs.getString(LAST_STATUS, "");
-        SharedPreferences capture = context.getSharedPreferences(CAPTURE_PREFS, Context.MODE_PRIVATE);
-        String pendingCapture = capture.getString(CAPTURE_PENDING_ID, "");
-        String lastCapture = prefs.getString("last_shader_capture_id", "");
-        String captureState = !capture.getString(CAPTURE_PENDING_DIR, "").isEmpty()
-                ? " • captura de shaders pendente: " + pendingCapture
-                : (!lastCapture.isEmpty() ? " • última captura: " + lastCapture : "");
         if (uploadedAt > 0L) {
             return "GitHub privado conectado • último envio: " + new Date(uploadedAt)
-                    + (previous.isEmpty() ? "" : " • " + previous) + captureState;
+                    + (previous.isEmpty() ? "" : " • " + previous) + captureSummary;
         }
         return "GitHub privado conectado. O próximo relatório será enviado automaticamente."
-                + captureState;
+                + captureSummary;
     }
 
     public static void saveToken(Context context, String token) throws Exception {
@@ -132,7 +133,15 @@ public final class CarlGitHubLogUploader {
 
     /** Called when the launcher resumes after collecting the previous game session. */
     public static void autoUploadIfPending(Context context) {
-        if (!isConfigured(context)) return;
+        if (!isConfigured(context)) {
+            if (CarlShaderSafe.hasPendingShaderCapture(context)) {
+                preferences(context).edit()
+                        .putString("last_shader_capture_status",
+                                "Captura pronta no aparelho; conecte o token do GitHub e envie a captura.")
+                        .commit();
+            }
+            return;
+        }
         if (CarlDiagnostics.enabled(context)) uploadLatest(context, true, null);
         uploadPendingShaderCapture(context, null);
     }
@@ -194,9 +203,12 @@ public final class CarlGitHubLogUploader {
         }
 
         JSONArray entries = new JSONArray();
-        int[] totals = new int[]{0, 0};
+        int[] totals = new int[]{0, 0, 0}; // total bytes, file count, actual shader source count.
         addCaptureFiles(captureDirectory, captureDirectory, entries, totals);
-        if (entries.length() == 0) throw new IOException("A captura não contém arquivos para enviar.");
+        if (totals[2] == 0) {
+            throw new IOException("A pasta de captura existe, mas não contém arquivos GLSL/ESSL do LTW. "
+                    + "Não vou enviar apenas os arquivos de identificação; a captura nativa não gravou os shaders.");
+        }
 
         JSONObject ref = readApiObject(
                 API_ROOT + "/git/ref/heads/" + BRANCH, token, "ler a branch para enviar shaders");
@@ -261,8 +273,9 @@ public final class CarlGitHubLogUploader {
 
         capture.edit().remove(CAPTURE_PENDING_DIR).putString("last_uploaded_capture_id", captureId).commit();
         preferences(context).edit().putString("last_shader_capture_id", captureId).commit();
-        return "Captura enviada para shader-captures/" + captureId + "/ (" + entries.length()
-                + " arquivos, " + (totals[0] / 1024) + " KiB).";
+        return "Captura enviada para shader-captures/" + captureId + "/ ("
+                + totals[2] + " fontes GLSL/ESSL, " + totals[1] + " arquivos, "
+                + (totals[0] / 1024) + " KiB).";
     }
 
     private static void addCaptureFiles(File root, File directory, JSONArray entries,
@@ -325,6 +338,7 @@ public final class CarlGitHubLogUploader {
             entries.put(entry);
             totals[0] += bytes.length;
             totals[1]++;
+            if (name.endsWith(".input.glsl") || name.endsWith(".driver-essl.glsl")) totals[2]++;
         }
     }
 

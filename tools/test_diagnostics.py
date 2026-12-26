@@ -61,6 +61,11 @@ def main():
     # and only overwrites one path in the private repository.
     assert "autoUploadIfPending" in menu
     assert "uploadPendingShaderCapture" in uploader
+    assert "hasPendingShaderCapture" in menu
+    assert "Enviando também a captura de shaders pendente" in menu
+    assert "uploadPendingShaderCapture(this" in menu
+    assert "não contém arquivos GLSL/ESSL do LTW" in uploader
+    assert "last_shader_capture_status" in uploader
     assert "CAPTURE_PENDING_DIR" in uploader
     assert 'API_ROOT + "/git/trees"' in uploader
     assert "https://api.github.com/graphql" in uploader

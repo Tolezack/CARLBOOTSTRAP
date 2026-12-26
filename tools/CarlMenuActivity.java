@@ -482,9 +482,8 @@ public final class CarlMenuActivity extends Activity {
             showPage(PAGE_SETTINGS);
         });
         addText(debug, CarlShaderSafe.shaderCaptureStatus(this), 10, TEXT_MUTED);
-        addButton(debug, "ENVIAR CAPTURA DE SHADERS PENDENTE AO GITHUB", () ->
-                CarlGitHubLogUploader.uploadPendingShaderCapture(this,
-                        (success, result) -> message(result)));
+        addButton(debug, "ENVIAR CAPTURA DE SHADERS PENDENTE AO GITHUB",
+                this::uploadPendingShaderCapture);
         addButton(debug, "IMPORTAR client-main.log / .txt", this::chooseDebugLogFile);
         addButton(debug, "GITHUB PRIVADO: " + (CarlGitHubLogUploader.isConfigured(this)
                 ? "CONECTADO / CONFIGURAR" : "CONFIGURAR ENVIO AUTOMÁTICO"),
@@ -1258,7 +1257,7 @@ public final class CarlMenuActivity extends Activity {
         panel.setPadding(dp(12), dp(8), dp(12), dp(4));
 
         TextView explanation = new TextView(this);
-        explanation.setText("Crie um Fine-grained personal access token no GitHub. Resource owner: Tolezack. Em Repository access, selecione Only select repositories > CARLBOOTSTRAP. Em Repository permissions, escolha Contents: Read and write (Metadata: read é incluído automaticamente pelo GitHub). Confira se o token não expirou. O token é criptografado pelo Android Keystore; não fica gravado no código, no APK ou nos logs. Ele só é usado para ler/substituir vintage-story-debug-log.txt nesse repositório privado. Se o GitHub recusar, o launcher agora mostra a mensagem real da API e a permissão exigida.");
+        explanation.setText("Crie um Fine-grained personal access token no GitHub. Resource owner: Tolezack. Em Repository access, selecione Only select repositories > CARLBOOTSTRAP. Em Repository permissions, escolha Contents: Read and write (Metadata: read é incluído automaticamente pelo GitHub). Confira se o token não expirou. O token é criptografado pelo Android Keystore; não fica gravado no código, no APK ou nos logs. Ele é usado para atualizar o relatório e criar shader-captures/<id>/ no repositório privado. Se o GitHub recusar, o launcher mostra a mensagem real da API e a permissão exigida.");
         explanation.setTextColor(TEXT_MUTED);
         explanation.setTextSize(12);
         panel.addView(explanation, new LinearLayout.LayoutParams(-1, -2));
@@ -1280,9 +1279,16 @@ public final class CarlMenuActivity extends Activity {
                 .setPositiveButton("SALVAR TOKEN", (d, which) -> {
                     try {
                         CarlGitHubLogUploader.saveToken(this, tokenInput.getText().toString());
-                        message("Token criptografado no Android. Iniciando envio do último relatório.");
-                        CarlGitHubLogUploader.uploadLatest(this, true,
-                                (success, result) -> message(result));
+                        if (CarlShaderSafe.hasPendingShaderCapture(this)) {
+                            message("Token criptografado no Android. Enviando também a captura de shaders pendente.");
+                            CarlGitHubLogUploader.uploadPendingShaderCapture(this,
+                                    (success, result) -> message(result));
+                            CarlGitHubLogUploader.uploadLatest(this, true, null);
+                        } else {
+                            message("Token criptografado no Android. Iniciando envio do último relatório.");
+                            CarlGitHubLogUploader.uploadLatest(this, true,
+                                    (success, result) -> message(result));
+                        }
                         showPage(PAGE_SETTINGS);
                     } catch (Exception error) {
                         message("Não foi possível salvar o token: " + error.getMessage());
@@ -1309,6 +1315,22 @@ public final class CarlMenuActivity extends Activity {
                 })
                 .create();
         dialog.show();
+    }
+
+    private void uploadPendingShaderCapture() {
+        if (!CarlGitHubLogUploader.isConfigured(this)) {
+            showGitHubTokenDialog();
+            return;
+        }
+        ProgressDialog progress = new ProgressDialog(this);
+        progress.setMessage("Enviando fontes GLSL/ESSL e logs do driver para o GitHub...");
+        progress.setCancelable(false);
+        progress.show();
+        CarlGitHubLogUploader.uploadPendingShaderCapture(this, (success, result) -> {
+            if (progress.isShowing()) progress.dismiss();
+            message(result);
+            showPage(PAGE_SETTINGS);
+        });
     }
 
     private void uploadLatestLogToGitHub() {

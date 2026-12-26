@@ -175,6 +175,8 @@ GLESOVERRIDE(glGetShaderiv)
     assert "CarlShaderPatcher.remove(gameDir)" in safe
     assert "GLSL_COMPAT bypassed for this run" in safe
     assert "uploadPendingShaderCapture" in uploader
+    assert "não contém arquivos GLSL/ESSL do LTW" in uploader
+    assert "totals[2]" in uploader
     assert "API_ROOT + \"/git/trees\"" in uploader
     assert "https://api.github.com/graphql" in uploader
     assert "shader-captures/" in uploader

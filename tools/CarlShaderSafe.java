@@ -51,11 +51,51 @@ public final class CarlShaderSafe {
 
     public static String shaderCaptureStatus(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(CAPTURE_PREFS, Context.MODE_PRIVATE);
-        if (prefs.getBoolean(CAPTURE_ONCE, false)) return "Captura de shaders armada para a próxima sessão.";
+        if (prefs.getBoolean(CAPTURE_ONCE, false)) {
+            return "Captura armada: abra o jogo e deixe a tela ou mundo carregar; depois volte ao launcher.";
+        }
+
+        String directoryPath = prefs.getString(PENDING_DIR, "");
         String pending = prefs.getString(PENDING_ID, "");
-        if (!prefs.getString(PENDING_DIR, "").isEmpty()) return "Captura pendente: " + pending;
+        if (!directoryPath.isEmpty()) {
+            File directory = new File(directoryPath);
+            int[] counts = new int[6]; // GLSL inputs, ESSL outputs, compile logs, link logs, files, bytes.
+            if (directory.isDirectory()) countCaptureFiles(directory, counts, 0);
+            String summary = counts[0] + " GLSL • " + counts[1] + " ESSL • "
+                    + counts[2] + " compilação • " + counts[3] + " linkagem • "
+                    + counts[5] + " bytes";
+            if (counts[0] + counts[1] == 0) {
+                return "Captura pendente: " + pending
+                        + " • pasta criada, mas o LTW ainda não gravou fontes GLSL/ESSL. " + summary;
+            }
+            return "Captura pendente: " + pending + " • " + summary;
+        }
+
+        String uploaded = prefs.getString("last_uploaded_capture_id", "");
+        if (!uploaded.isEmpty()) return "Última captura enviada: " + uploaded + ".";
         String error = prefs.getString("last_error", "");
-        return error.isEmpty() ? "Nenhuma captura de shaders pendente." : "Último erro da captura: " + error;
+        return error.isEmpty() ? "Nenhuma captura de shaders pendente."
+                : "Último erro ao preparar captura: " + error;
+    }
+
+    private static void countCaptureFiles(File directory, int[] counts, int depth) {
+        if (depth > 8) return;
+        File[] children = directory.listFiles();
+        if (children == null) return;
+        for (File child : children) {
+            if (child.isDirectory()) {
+                countCaptureFiles(child, counts, depth + 1);
+                continue;
+            }
+            if (!child.isFile()) continue;
+            String name = child.getName().toLowerCase(Locale.ROOT);
+            if (name.endsWith(".input.glsl")) counts[0]++;
+            else if (name.endsWith(".driver-essl.glsl")) counts[1]++;
+            else if (name.endsWith(".compile.txt")) counts[2]++;
+            else if (name.endsWith(".link.txt")) counts[3]++;
+            counts[4]++;
+            counts[5] += (int) Math.min(Integer.MAX_VALUE - counts[5], child.length());
+        }
     }
 
     public static void prepare(Context ctx) {
