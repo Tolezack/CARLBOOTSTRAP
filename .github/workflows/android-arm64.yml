@@ -124,7 +124,9 @@ jobs:
 
       - name: "CARLBOOTSTRAP: fix unsupported world GC compact call on Android .NET10"
         shell: bash
-        run: python3 tools/patch_android_gc_world.py upstream
+        run: |
+          python3 tools/patch_android_gc_world.py upstream
+          python3 tools/test_world_compat.py
 
       - name: "CARLBOOTSTRAP: verify performance patch source"
         shell: bash
