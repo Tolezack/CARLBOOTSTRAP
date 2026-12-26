@@ -26,6 +26,9 @@ def main():
     assert "loadBackgroundBitmap()" in ui
     assert "carlbootstrap-background.jpg" in ui
     assert "CarlCatalogActivity.class" in ui
+    assert "SOMBRAS DINÂMICAS:" in ui
+    assert "chooseNativeShadowQuality" in ui
+    assert "CarlNativeShadows.label(this)" in ui
     assert "GradientDrawable.Orientation.TOP_BOTTOM, 0, 0x667b925f" in ui
     assert "showPage(PAGE_HOME)" in ui
     assert "buildHomePage()" in ui and "buildInstallPage()" in ui
