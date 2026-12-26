@@ -366,8 +366,14 @@ public final class CarlShaderPatcherTest {
 
             String unpatchedNestedVertex = get(assets, "survival/shaders/unpatchednested.vsh");
             String unpatchedNestedFragment = get(assets, "survival/shaders/unpatchednested.fsh");
-            notContains(unpatchedNestedVertex, "CARLBOOTSTRAP", "nested unpatched vertex remains vanilla");
-            notContains(unpatchedNestedFragment, "CARLBOOTSTRAP", "nested unpatched fragment remains vanilla");
+            notContains(unpatchedNestedVertex, "CARLBOOTSTRAP: root shadow varying declarations",
+                    "nested vertex keeps original shadow interface");
+            notContains(unpatchedNestedFragment, "CARLBOOTSTRAP: root shadow varying inputs",
+                    "nested fragment keeps original shadow interface");
+            contains(unpatchedNestedVertex, "CARLBOOTSTRAP: ESSL high precision defaults",
+                    "nested vertex receives only the ESSL precision guard");
+            contains(unpatchedNestedFragment, "CARLBOOTSTRAP: ESSL high precision defaults",
+                    "nested fragment receives only the ESSL precision guard");
             contains(unpatchedNestedVertex, "#include indirectshadow.vsh", "nested shadow include path");
             contains(unpatchedNestedFragment, "#include indirectfog.fsh", "nested fog include path");
 
