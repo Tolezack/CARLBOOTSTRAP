@@ -57,20 +57,33 @@ public final class CarlModConfigEditor {
 
         String normalizedId = normalize(modId);
         List<File> matches = new ArrayList<>();
-        collectConfigs(root, root, normalizedId, 0, matches);
+        collectConfigs(root, root, normalizedId, 0, new int[]{0}, matches);
         Collections.sort(matches, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
         return matches;
     }
 
     private static void collectConfigs(File root, File current, String normalizedId,
-                                       int depth, List<File> matches) {
-        if (matches.size() >= 32 || depth > 4) return;
+                                       int depth, int[] visited, List<File> matches) {
+        if (matches.size() >= 32 || depth > 4 || visited[0] >= MAX_CONFIG_FILES) return;
+        final File canonicalRoot;
+        final File canonicalCurrent;
+        try {
+            canonicalRoot = root.getCanonicalFile();
+            canonicalCurrent = current.getCanonicalFile();
+            if (!canonicalCurrent.equals(canonicalRoot)
+                    && !canonicalCurrent.getPath().startsWith(canonicalRoot.getPath() + File.separator)) {
+                return;
+            }
+        } catch (IOException ignored) {
+            return;
+        }
         File[] children = current.listFiles();
         if (children == null) return;
         for (File child : children) {
-            if (matches.size() >= 32) return;
+            if (matches.size() >= 32 || visited[0] >= MAX_CONFIG_FILES) return;
+            visited[0]++;
             if (child.isDirectory()) {
-                collectConfigs(root, child, normalizedId, depth + 1, matches);
+                collectConfigs(root, child, normalizedId, depth + 1, visited, matches);
                 continue;
             }
             if (!child.isFile() || child.length() <= 0 || child.length() > MAX_CONFIG_BYTES) continue;
