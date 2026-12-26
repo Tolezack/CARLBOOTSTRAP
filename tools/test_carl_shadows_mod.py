@@ -27,6 +27,12 @@ def main() -> None:
     ):
         assert token in source, f"missing renderer feature: {token}"
 
+    register_pos = source.index('RegisterMemoryShaderProgram("carlshadows", _program)')
+    compile_pos = source.index("_program.Compile()")
+    assert register_pos < compile_pos, "register the in-memory shader before compiling it"
+    assert "_hasGeneratedAtLeastOnce" in source, "night-time empty mesh must not rebuild every frame"
+    assert "player.Pos.Dimension != 0" in source, "height-map projection must skip non-main dimensions"
+
     assert "carlbootstrap-mods/CarlShadows" in installer
     assert "installCarlShadowsLocally" in installer
     assert 'templates.parent / "mods" / "CarlShadows"' in patcher
