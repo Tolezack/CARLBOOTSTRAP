@@ -32,6 +32,17 @@ def main() -> None:
 
     assert "/actions/artifacts" not in updater
     assert "ZipInputStream" not in updater
+
+    # PackageInstaller must have no openWrite stream when commit() is called.
+    install_start = updater.index("private static void beginInstall")
+    helper_start = updater.index("private static void copyApkIntoSession")
+    install_body = updater[install_start:helper_start]
+    helper_body = updater[helper_start:updater.index("static void onInstallStatus", helper_start)]
+    assert "copyApkIntoSession(session, apk);" in install_body
+    assert install_body.index("copyApkIntoSession(session, apk);") < install_body.index("session.commit(")
+    assert "session.openWrite(" in helper_body and "session.fsync(output);" in helper_body
+    assert "try (FileInputStream input" in helper_body and "OutputStream output" in helper_body
+    assert "installer.abandonSession(sessionId)" in install_body
     assert "CarlUpdateManager.checkForUpdates(CarlMenuActivity.this)" in menu
     assert "CarlUpdateManager.resumePendingInstall(this)" in menu
     assert "CarlUpdateManager.onInstallStatus(context, intent)" in receiver
