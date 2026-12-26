@@ -1,0 +1,1533 @@
+apitrace: loaded into /usr/bin/apitrace
+apitrace: unloaded from /usr/bin/apitrace
+apitrace: loaded into /usr/bin/bash
+apitrace: loaded into /usr/bin/realpath
+apitrace: unloaded from /usr/bin/realpath
+apitrace: loaded into /usr/bin/dirname
+apitrace: unloaded from /usr/bin/dirname
+apitrace: loaded into /home/tolezack/.local/share/vintagestory/Vintagestory
+26.12.2026 12:09:50 [Client Notification] Client logger started.
+26.12.2026 12:09:50 [Client Notification] Game Version: v1.22.8 (Stable)
+26.12.2026 12:09:50 [Client Notification] Process path: ~/.local/share/vintagestory/Vintagestory
+26.12.2026 12:09:50 [Client Notification] Operating System: Linux (CachyOS) [Kernel 7.3.5.2]
+26.12.2026 12:09:50 [Client Notification] CPU Cores: 12
+26.12.2026 12:09:50 [Client Notification] CPU: AMD Ryzen 5 5600GT with Radeon Graphics
+26.12.2026 12:09:50 [Client Notification] Available RAM: 15368 MB
+26.12.2026 12:09:50 [Client Debug] Creating game window with window mode Fullscreen
+apitrace: redirecting dlopen("libGLX.so.0", 0x1) from /home/tolezack/.local/share/vintagestory/Lib/libglfw.so.3
+apitrace: tracing to /home/tolezack/VintageStory-PC-Diagnostic/2026-12-26_12-09-49/vintagestory-opengl.trace
+libGL: Warning in /usr/share/drirc.d/00-msm-defaults.conf line -1, column -1: unknown device attribute: device_name.
+libGL: Can't open configuration file /etc/drirc: No such file or directory.
+libGL: Can't open configuration file /home/tolezack/.drirc: No such file or directory.
+using driver amdgpu for 148
+libGL: Warning in /usr/share/drirc.d/00-msm-defaults.conf line -1, column -1: unknown device attribute: device_name.
+libGL: Can't open configuration file /etc/drirc: No such file or directory.
+libGL: Can't open configuration file /home/tolezack/.drirc: No such file or directory.
+using driver amdgpu for 148
+pci id for fd 148: 1002:1638, driver radeonsi
+libGL: Warning in /usr/share/drirc.d/00-msm-defaults.conf line -1, column -1: unknown device attribute: device_name.
+libGL: Can't open configuration file /etc/drirc: No such file or directory.
+libGL: Can't open configuration file /home/tolezack/.drirc: No such file or directory.
+libGL: Warning in /usr/share/drirc.d/00-msm-defaults.conf line -1, column -1: unknown device attribute: device_name.
+libGL: Can't open configuration file /etc/drirc: No such file or directory.
+libGL: Can't open configuration file /home/tolezack/.drirc: No such file or directory.
+libGL: Warning in /usr/share/drirc.d/00-msm-defaults.conf line -1, column -1: unknown device attribute: device_name.
+libGL: Can't open configuration file /etc/drirc: No such file or directory.
+libGL: Can't open configuration file /home/tolezack/.drirc: No such file or directory.
+/usr/share/libdrm/amdgpu.ids version: 1.0.0
+Using DRI3 for screen 0
+apitrace: attempting to read configuration file: /home/tolezack/.config/apitrace/gltrace.conf
+apitrace: warning: unknown function "glAccumxOES"
+apitrace: warning: unknown function "glAlphaFuncxOES"
+apitrace: warning: unknown function "glBitmapxOES"
+apitrace: warning: unknown function "glBlendColorxOES"
+apitrace: warning: unknown function "glClearAccumxOES"
+apitrace: warning: unknown function "glClearColorxOES"
+apitrace: warning: unknown function "glClearDepthxOES"
+apitrace: warning: unknown function "glClipPlanefIMG"
+apitrace: warning: unknown function "glClipPlanexIMG"
+apitrace: warning: unknown function "glClipPlanexOES"
+apitrace: warning: unknown function "glColor3xOES"
+apitrace: warning: unknown function "glColor3xvOES"
+apitrace: warning: unknown function "glColor4xOES"
+apitrace: warning: unknown function "glColor4xvOES"
+apitrace: warning: unknown function "glConvolutionParameterxOES"
+apitrace: warning: unknown function "glConvolutionParameterxvOES"
+apitrace: warning: unknown function "glDepthRangexOES"
+apitrace: warning: unknown function "glDisableDriverControlQCOM"
+apitrace: warning: unknown function "glDrawTexxOES"
+apitrace: warning: unknown function "glDrawTexxvOES"
+apitrace: warning: unknown function "glEGLImageTargetRenderbufferStorageOES"
+apitrace: warning: unknown function "glEGLImageTargetTexture2DOES"
+apitrace: warning: unknown function "glEnableDriverControlQCOM"
+apitrace: warning: unknown function "glEndTilingQCOM"
+apitrace: warning: unknown function "glEvalCoord1xOES"
+apitrace: warning: unknown function "glEvalCoord1xvOES"
+apitrace: warning: unknown function "glEvalCoord2xOES"
+apitrace: warning: unknown function "glEvalCoord2xvOES"
+apitrace: warning: unknown function "glExtGetBufferPointervQCOM"
+apitrace: warning: unknown function "glExtGetBuffersQCOM"
+apitrace: warning: unknown function "glExtGetFramebuffersQCOM"
+apitrace: warning: unknown function "glExtGetProgramBinarySourceQCOM"
+apitrace: warning: unknown function "glExtGetProgramsQCOM"
+apitrace: warning: unknown function "glExtGetRenderbuffersQCOM"
+apitrace: warning: unknown function "glExtGetShadersQCOM"
+apitrace: warning: unknown function "glExtGetTexLevelParameterivQCOM"
+apitrace: warning: unknown function "glExtGetTexSubImageQCOM"
+apitrace: warning: unknown function "glExtGetTexturesQCOM"
+apitrace: warning: unknown function "glExtIsProgramBinaryQCOM"
+apitrace: warning: unknown function "glExtTexObjectStateOverrideiQCOM"
+apitrace: warning: unknown function "glFeedbackBufferxOES"
+apitrace: warning: unknown function "glFogxOES"
+apitrace: warning: unknown function "glFogxvOES"
+apitrace: warning: unknown function "glFrustumxOES"
+apitrace: warning: unknown function "glGetClipPlanexOES"
+apitrace: warning: unknown function "glGetConvolutionParameterxvOES"
+apitrace: warning: unknown function "glGetDriverControlsQCOM"
+apitrace: warning: unknown function "glGetDriverControlStringQCOM"
+apitrace: warning: unknown function "glGetFixedvOES"
+apitrace: warning: unknown function "glGetHistogramParameterxvOES"
+apitrace: warning: unknown function "glGetLightxOES"
+apitrace: warning: unknown function "glGetLightxvOES"
+apitrace: warning: unknown function "glGetMapxvOES"
+apitrace: warning: unknown function "glGetMaterialxOES"
+apitrace: warning: unknown function "glGetMaterialxvOES"
+apitrace: warning: unknown function "glGetPixelMapxv"
+apitrace: warning: unknown function "glGetTexEnvxvOES"
+apitrace: warning: unknown function "glGetTexLevelParameterxvOES"
+apitrace: warning: unknown function "glGetTexParameterxvOES"
+apitrace: warning: unknown function "glIndexxOES"
+apitrace: warning: unknown function "glIndexxvOES"
+apitrace: warning: unknown function "glLightModelxOES"
+apitrace: warning: unknown function "glLightModelxvOES"
+apitrace: warning: unknown function "glLightxOES"
+apitrace: warning: unknown function "glLightxvOES"
+apitrace: warning: unknown function "glLineWidthxOES"
+apitrace: warning: unknown function "glLoadMatrixxOES"
+apitrace: warning: unknown function "glLoadTransposeMatrixxOES"
+apitrace: warning: unknown function "glMap1xOES"
+apitrace: warning: unknown function "glMap2xOES"
+apitrace: warning: unknown function "glMapGrid1xOES"
+apitrace: warning: unknown function "glMapGrid2xOES"
+apitrace: warning: unknown function "glMaterialxOES"
+apitrace: warning: unknown function "glMaterialxvOES"
+apitrace: warning: unknown function "glMultiTexCoord1bOES"
+apitrace: warning: unknown function "glMultiTexCoord1bvOES"
+apitrace: warning: unknown function "glMultiTexCoord1xOES"
+apitrace: warning: unknown function "glMultiTexCoord1xvOES"
+apitrace: warning: unknown function "glMultiTexCoord2bOES"
+apitrace: warning: unknown function "glMultiTexCoord2bvOES"
+apitrace: warning: unknown function "glMultiTexCoord2xOES"
+apitrace: warning: unknown function "glMultiTexCoord2xvOES"
+apitrace: warning: unknown function "glMultiTexCoord3bOES"
+apitrace: warning: unknown function "glMultiTexCoord3bvOES"
+apitrace: warning: unknown function "glMultiTexCoord3xOES"
+apitrace: warning: unknown function "glMultiTexCoord3xvOES"
+apitrace: warning: unknown function "glMultiTexCoord4bOES"
+apitrace: warning: unknown function "glMultiTexCoord4bvOES"
+apitrace: warning: unknown function "glMultiTexCoord4xOES"
+apitrace: warning: unknown function "glMultiTexCoord4xvOES"
+apitrace: warning: unknown function "glMultMatrixxOES"
+apitrace: warning: unknown function "glMultTransposeMatrixxOES"
+apitrace: warning: unknown function "glNormal3xOES"
+apitrace: warning: unknown function "glNormal3xvOES"
+apitrace: warning: unknown function "glOrthoxOES"
+apitrace: warning: unknown function "glPassThroughxOES"
+apitrace: warning: unknown function "glPixelMapx"
+apitrace: warning: unknown function "glPixelStorex"
+apitrace: warning: unknown function "glPixelTransferxOES"
+apitrace: warning: unknown function "glPixelZoomxOES"
+apitrace: warning: unknown function "glPointParameterxOES"
+apitrace: warning: unknown function "glPointParameterxvOES"
+apitrace: warning: unknown function "glPointSizexOES"
+apitrace: warning: unknown function "glPolygonOffsetxOES"
+apitrace: warning: unknown function "glPrioritizeTexturesxOES"
+apitrace: warning: unknown function "glRasterPos2xOES"
+apitrace: warning: unknown function "glRasterPos2xvOES"
+apitrace: warning: unknown function "glRasterPos3xOES"
+apitrace: warning: unknown function "glRasterPos3xvOES"
+apitrace: warning: unknown function "glRasterPos4xOES"
+apitrace: warning: unknown function "glRasterPos4xvOES"
+apitrace: warning: unknown function "glRectxOES"
+apitrace: warning: unknown function "glRectxvOES"
+apitrace: warning: unknown function "glRotatexOES"
+apitrace: warning: unknown function "glSampleCoveragexOES"
+apitrace: warning: unknown function "glScalexOES"
+apitrace: warning: unknown function "glStartTilingQCOM"
+apitrace: warning: unknown function "glTexCoord1bOES"
+apitrace: warning: unknown function "glTexCoord1bvOES"
+apitrace: warning: unknown function "glTexCoord1xOES"
+apitrace: warning: unknown function "glTexCoord1xvOES"
+apitrace: warning: unknown function "glTexCoord2bOES"
+apitrace: warning: unknown function "glTexCoord2bvOES"
+apitrace: warning: unknown function "glTexCoord2xOES"
+apitrace: warning: unknown function "glTexCoord2xvOES"
+apitrace: warning: unknown function "glTexCoord3bOES"
+apitrace: warning: unknown function "glTexCoord3bvOES"
+apitrace: warning: unknown function "glTexCoord3xOES"
+apitrace: warning: unknown function "glTexCoord3xvOES"
+apitrace: warning: unknown function "glTexCoord4bOES"
+apitrace: warning: unknown function "glTexCoord4bvOES"
+apitrace: warning: unknown function "glTexCoord4xOES"
+apitrace: warning: unknown function "glTexCoord4xvOES"
+apitrace: warning: unknown function "glTexEnvxOES"
+apitrace: warning: unknown function "glTexEnvxvOES"
+apitrace: warning: unknown function "glTexParameterxOES"
+apitrace: warning: unknown function "glTexParameterxvOES"
+apitrace: warning: unknown function "glTranslatexOES"
+apitrace: warning: unknown function "glVertex2bOES"
+apitrace: warning: unknown function "glVertex2bvOES"
+apitrace: warning: unknown function "glVertex2xOES"
+apitrace: warning: unknown function "glVertex2xvOES"
+apitrace: warning: unknown function "glVertex3bOES"
+apitrace: warning: unknown function "glVertex3bvOES"
+apitrace: warning: unknown function "glVertex3xOES"
+apitrace: warning: unknown function "glVertex3xvOES"
+apitrace: warning: unknown function "glVertex4bOES"
+apitrace: warning: unknown function "glVertex4bvOES"
+apitrace: warning: unknown function "glVertex4xOES"
+apitrace: warning: unknown function "glVertex4xvOES"
+apitrace: warning: unknown function "glAcquireKeyedMutexWin32EXT"
+apitrace: warning: unknown function "glAlphaFuncQCOM"
+apitrace: warning: unknown function "glApplyFramebufferAttachmentCMAAINTEL"
+apitrace: warning: unknown function "glBindShadingRateImageNV"
+apitrace: warning: unknown function "glBlendEquationiOES"
+apitrace: warning: unknown function "glBlendEquationSeparateiOES"
+apitrace: warning: unknown function "glBlendFunciOES"
+apitrace: warning: unknown function "glBlendFuncSeparateiOES"
+apitrace: warning: unknown function "glBlitFramebufferLayerEXT"
+apitrace: warning: unknown function "glBlitFramebufferLayersEXT"
+apitrace: warning: unknown function "glBufferAttachMemoryNV"
+apitrace: warning: unknown function "glBufferPageCommitmentMemNV"
+apitrace: warning: unknown function "glBufferStorageExternalEXT"
+apitrace: warning: unknown function "glBufferStorageMemEXT"
+apitrace: warning: unknown function "glColorMaskiOES"
+apitrace: warning: unknown function "glConservativeRasterParameteriNV"
+apitrace: warning: unknown function "glCopyBufferSubDataNV"
+apitrace: warning: unknown function "glCopyImageSubDataOES"
+apitrace: warning: unknown function "glCreateMemoryObjectsEXT"
+apitrace: warning: unknown function "glCreateSemaphoresNV"
+apitrace: warning: unknown function "glDeleteMemoryObjectsEXT"
+apitrace: warning: unknown function "glDeleteSemaphoresEXT"
+apitrace: warning: unknown function "glDepthRangeArrayfvNV"
+apitrace: warning: unknown function "glDepthRangeIndexedfNV"
+apitrace: warning: unknown function "glDisableDriverControlQCOM"
+apitrace: warning: unknown function "glDisableiNV"
+apitrace: warning: unknown function "glDisableiOES"
+apitrace: warning: unknown function "glDrawArraysInstancedNV"
+apitrace: warning: unknown function "glDrawElementsBaseVertexOES"
+apitrace: warning: unknown function "glDrawElementsInstancedBaseVertexOES"
+apitrace: warning: unknown function "glDrawElementsInstancedNV"
+apitrace: warning: unknown function "glDrawMeshTasksIndirectNV"
+apitrace: warning: unknown function "glDrawMeshTasksNV"
+apitrace: warning: unknown function "glDrawRangeElementsBaseVertexOES"
+apitrace: warning: unknown function "glDrawTransformFeedbackEXT"
+apitrace: warning: unknown function "glDrawTransformFeedbackInstancedEXT"
+apitrace: warning: unknown function "glDrawVkImageNV"
+apitrace: warning: unknown function "glEGLImageTargetRenderbufferStorageOES"
+apitrace: warning: unknown function "glEGLImageTargetTexture2DOES"
+apitrace: warning: unknown function "glEnableDriverControlQCOM"
+apitrace: warning: unknown function "glEnableiNV"
+apitrace: warning: unknown function "glEnableiOES"
+apitrace: warning: unknown function "glEndTilingQCOM"
+apitrace: warning: unknown function "glExtGetBufferPointervQCOM"
+apitrace: warning: unknown function "glExtGetBuffersQCOM"
+apitrace: warning: unknown function "glExtGetFramebuffersQCOM"
+apitrace: warning: unknown function "glExtGetProgramBinarySourceQCOM"
+apitrace: warning: unknown function "glExtGetProgramsQCOM"
+apitrace: warning: unknown function "glExtGetRenderbuffersQCOM"
+apitrace: warning: unknown function "glExtGetShadersQCOM"
+apitrace: warning: unknown function "glExtGetTexLevelParameterivQCOM"
+apitrace: warning: unknown function "glExtGetTexSubImageQCOM"
+apitrace: warning: unknown function "glExtGetTexturesQCOM"
+apitrace: warning: unknown function "glExtIsProgramBinaryQCOM"
+apitrace: warning: unknown function "glExtrapolateTex2DQCOM"
+apitrace: warning: unknown function "glExtTexObjectStateOverrideiQCOM"
+apitrace: warning: unknown function "glFragmentCoverageColorNV"
+apitrace: warning: unknown function "glFramebufferFetchBarrierEXT"
+apitrace: warning: unknown function "glFramebufferFetchBarrierQCOM"
+apitrace: warning: unknown function "glFramebufferFoveationConfigQCOM"
+apitrace: warning: unknown function "glFramebufferFoveationParametersQCOM"
+apitrace: warning: unknown function "glFramebufferParameteriMESA"
+apitrace: warning: unknown function "glFramebufferSampleLocationsfvNV"
+apitrace: warning: unknown function "glFramebufferShadingRateEXT"
+apitrace: warning: unknown function "glFramebufferTexture2DDownsampleIMG"
+apitrace: warning: unknown function "glFramebufferTextureLayerDownsampleIMG"
+apitrace: warning: unknown function "glFramebufferTextureMultisampleMultiviewOVR"
+apitrace: warning: unknown function "glFramebufferTextureOES"
+apitrace: warning: unknown function "glGenSemaphoresEXT"
+apitrace: warning: unknown function "glGetDriverControlsQCOM"
+apitrace: warning: unknown function "glGetDriverControlStringQCOM"
+apitrace: warning: unknown function "glGetFloati_vNV"
+apitrace: warning: unknown function "glGetFragmentShadingRatesEXT"
+apitrace: warning: unknown function "glGetFramebufferParameterivMESA"
+apitrace: warning: unknown function "glGetInteger64vEXT"
+apitrace: warning: unknown function "glGetInternalformatSampleivNV"
+apitrace: warning: unknown function "glGetMemoryObjectDetachedResourcesuivNV"
+apitrace: warning: unknown function "glGetMemoryObjectParameterivEXT"
+apitrace: warning: unknown function "glGetSamplerParameterIivOES"
+apitrace: warning: unknown function "glGetSamplerParameterIuivOES"
+apitrace: warning: unknown function "glGetSemaphoreParameterivNV"
+apitrace: warning: unknown function "glGetSemaphoreParameterui64vEXT"
+apitrace: warning: unknown function "glGetShadingRateImagePaletteNV"
+apitrace: warning: unknown function "glGetShadingRateSampleLocationivNV"
+apitrace: warning: unknown function "glGetTexParameterIivOES"
+apitrace: warning: unknown function "glGetTexParameterIuivOES"
+apitrace: warning: unknown function "glGetTextureHandleIMG"
+apitrace: warning: unknown function "glGetTextureSamplerHandleIMG"
+apitrace: warning: unknown function "glGetUnsignedBytei_vEXT"
+apitrace: warning: unknown function "glGetUnsignedBytevEXT"
+apitrace: warning: unknown function "glGetVkProcAddrNV"
+apitrace: warning: unknown function "glImportMemoryFdEXT"
+apitrace: warning: unknown function "glImportMemoryWin32HandleEXT"
+apitrace: warning: unknown function "glImportMemoryWin32NameEXT"
+apitrace: warning: unknown function "glImportSemaphoreFdEXT"
+apitrace: warning: unknown function "glImportSemaphoreWin32HandleEXT"
+apitrace: warning: unknown function "glImportSemaphoreWin32NameEXT"
+apitrace: warning: unknown function "glIsEnablediNV"
+apitrace: warning: unknown function "glIsEnablediOES"
+apitrace: warning: unknown function "glIsMemoryObjectEXT"
+apitrace: warning: unknown function "glIsSemaphoreEXT"
+apitrace: warning: unknown function "glMaxActiveShaderCoresARM"
+apitrace: warning: unknown function "glMaxShaderCompilerThreadsKHR"
+apitrace: warning: unknown function "glMemoryObjectParameterivEXT"
+apitrace: warning: unknown function "glMinSampleShadingOES"
+apitrace: warning: unknown function "glMultiDrawMeshTasksIndirectCountNV"
+apitrace: warning: unknown function "glMultiDrawMeshTasksIndirectNV"
+apitrace: warning: unknown function "glNamedBufferAttachMemoryNV"
+apitrace: warning: unknown function "glNamedBufferPageCommitmentMemNV"
+apitrace: warning: unknown function "glNamedBufferStorageExternalEXT"
+apitrace: warning: unknown function "glNamedBufferStorageMemEXT"
+apitrace: warning: unknown function "glNamedFramebufferSampleLocationsfvNV"
+apitrace: warning: unknown function "glNamedRenderbufferStorageMultisampleAdvancedAMD"
+apitrace: warning: unknown function "glPatchParameteriOES"
+apitrace: warning: unknown function "glPolygonModeNV"
+apitrace: warning: unknown function "glPrimitiveBoundingBoxOES"
+apitrace: warning: unknown function "glProgramUniformHandleui64IMG"
+apitrace: warning: unknown function "glProgramUniformHandleui64vIMG"
+apitrace: warning: unknown function "glReleaseKeyedMutexWin32EXT"
+apitrace: warning: unknown function "glRenderbufferStorageMultisampleAdvancedAMD"
+apitrace: warning: unknown function "glRenderbufferStorageMultisampleNV"
+apitrace: warning: unknown function "glResetMemoryObjectParameterNV"
+apitrace: warning: unknown function "glResolveDepthValuesNV"
+apitrace: warning: unknown function "glSamplerParameterIivOES"
+apitrace: warning: unknown function "glSamplerParameterIuivOES"
+apitrace: warning: unknown function "glScissorArrayvNV"
+apitrace: warning: unknown function "glScissorExclusiveArrayvNV"
+apitrace: warning: unknown function "glScissorExclusiveNV"
+apitrace: warning: unknown function "glScissorIndexedNV"
+apitrace: warning: unknown function "glScissorIndexedvNV"
+apitrace: warning: unknown function "glSemaphoreParameterivNV"
+apitrace: warning: unknown function "glSemaphoreParameterui64vEXT"
+apitrace: warning: unknown function "glShadingRateCombinerOpsEXT"
+apitrace: warning: unknown function "glShadingRateEXT"
+apitrace: warning: unknown function "glShadingRateImageBarrierNV"
+apitrace: warning: unknown function "glShadingRateImagePaletteNV"
+apitrace: warning: unknown function "glShadingRateQCOM"
+apitrace: warning: unknown function "glShadingRateSampleOrderCustomNV"
+apitrace: warning: unknown function "glShadingRateSampleOrderNV"
+apitrace: warning: unknown function "glSignalSemaphoreEXT"
+apitrace: warning: unknown function "glSignalVkFenceNV"
+apitrace: warning: unknown function "glSignalVkSemaphoreNV"
+apitrace: warning: unknown function "glStartTilingQCOM"
+apitrace: warning: unknown function "glSubpixelPrecisionBiasNV"
+apitrace: warning: unknown function "glTexAttachMemoryNV"
+apitrace: warning: unknown function "glTexBufferOES"
+apitrace: warning: unknown function "glTexBufferRangeOES"
+apitrace: warning: unknown function "glTexEstimateMotionQCOM"
+apitrace: warning: unknown function "glTexEstimateMotionRegionsQCOM"
+apitrace: warning: unknown function "glTexPageCommitmentMemNV"
+apitrace: warning: unknown function "glTexParameterIivOES"
+apitrace: warning: unknown function "glTexParameterIuivOES"
+apitrace: warning: unknown function "glTexStorage3DMultisampleOES"
+apitrace: warning: unknown function "glTexStorageMem1DEXT"
+apitrace: warning: unknown function "glTexStorageMem2DEXT"
+apitrace: warning: unknown function "glTexStorageMem2DMultisampleEXT"
+apitrace: warning: unknown function "glTexStorageMem3DEXT"
+apitrace: warning: unknown function "glTexStorageMem3DMultisampleEXT"
+apitrace: warning: unknown function "glTextureAttachMemoryNV"
+apitrace: warning: unknown function "glTextureFoveationParametersQCOM"
+apitrace: warning: unknown function "glTexturePageCommitmentMemNV"
+apitrace: warning: unknown function "glTextureStorageMem1DEXT"
+apitrace: warning: unknown function "glTextureStorageMem2DEXT"
+apitrace: warning: unknown function "glTextureStorageMem2DMultisampleEXT"
+apitrace: warning: unknown function "glTextureStorageMem3DEXT"
+apitrace: warning: unknown function "glTextureStorageMem3DMultisampleEXT"
+apitrace: warning: unknown function "glTextureViewOES"
+apitrace: warning: unknown function "glUniformHandleui64IMG"
+apitrace: warning: unknown function "glUniformHandleui64vIMG"
+apitrace: warning: unknown function "glUniformMatrix2x3fvNV"
+apitrace: warning: unknown function "glUniformMatrix2x4fvNV"
+apitrace: warning: unknown function "glUniformMatrix3x2fvNV"
+apitrace: warning: unknown function "glUniformMatrix3x4fvNV"
+apitrace: warning: unknown function "glUniformMatrix4x2fvNV"
+apitrace: warning: unknown function "glUniformMatrix4x3fvNV"
+apitrace: warning: unknown function "glVertexAttribDivisorNV"
+apitrace: warning: unknown function "glViewportArrayvNV"
+apitrace: warning: unknown function "glViewportIndexedfNV"
+apitrace: warning: unknown function "glViewportIndexedfvNV"
+apitrace: warning: unknown function "glViewportPositionWScaleNV"
+apitrace: warning: unknown function "glViewportSwizzleNV"
+apitrace: warning: unknown function "glWaitSemaphoreEXT"
+apitrace: warning: unknown function "glWaitVkSemaphoreNV"
+apitrace: warning: unknown function "glWindowRectanglesEXT"
+apitrace: warning: unknown function "glAcquireKeyedMutexWin32EXT"
+apitrace: warning: unknown function "glAlphaFuncQCOM"
+apitrace: warning: unknown function "glApplyFramebufferAttachmentCMAAINTEL"
+apitrace: warning: unknown function "glBindShadingRateImageNV"
+apitrace: warning: unknown function "glBlendEquationiOES"
+apitrace: warning: unknown function "glBlendEquationSeparateiOES"
+apitrace: warning: unknown function "glBlendFunciOES"
+apitrace: warning: unknown function "glBlendFuncSeparateiOES"
+apitrace: warning: unknown function "glBlitFramebufferLayerEXT"
+apitrace: warning: unknown function "glBlitFramebufferLayersEXT"
+apitrace: warning: unknown function "glBufferAttachMemoryNV"
+apitrace: warning: unknown function "glBufferPageCommitmentMemNV"
+apitrace: warning: unknown function "glBufferStorageExternalEXT"
+apitrace: warning: unknown function "glBufferStorageMemEXT"
+apitrace: warning: unknown function "glColorMaskiOES"
+apitrace: warning: unknown function "glConservativeRasterParameteriNV"
+apitrace: warning: unknown function "glCopyBufferSubDataNV"
+apitrace: warning: unknown function "glCopyImageSubDataOES"
+apitrace: warning: unknown function "glCreateMemoryObjectsEXT"
+apitrace: warning: unknown function "glCreateSemaphoresNV"
+apitrace: warning: unknown function "glDeleteMemoryObjectsEXT"
+apitrace: warning: unknown function "glDeleteSemaphoresEXT"
+apitrace: warning: unknown function "glDepthRangeArrayfvNV"
+apitrace: warning: unknown function "glDepthRangeIndexedfNV"
+apitrace: warning: unknown function "glDisableDriverControlQCOM"
+apitrace: warning: unknown function "glDisableiNV"
+apitrace: warning: unknown function "glDisableiOES"
+apitrace: warning: unknown function "glDrawArraysInstancedNV"
+apitrace: warning: unknown function "glDrawElementsBaseVertexOES"
+apitrace: warning: unknown function "glDrawElementsInstancedBaseVertexOES"
+apitrace: warning: unknown function "glDrawElementsInstancedNV"
+apitrace: warning: unknown function "glDrawMeshTasksIndirectNV"
+apitrace: warning: unknown function "glDrawMeshTasksNV"
+apitrace: warning: unknown function "glDrawRangeElementsBaseVertexOES"
+apitrace: warning: unknown function "glDrawTransformFeedbackEXT"
+apitrace: warning: unknown function "glDrawTransformFeedbackInstancedEXT"
+apitrace: warning: unknown function "glDrawVkImageNV"
+apitrace: warning: unknown function "glEGLImageTargetRenderbufferStorageOES"
+apitrace: warning: unknown function "glEGLImageTargetTexture2DOES"
+apitrace: warning: unknown function "glEnableDriverControlQCOM"
+apitrace: warning: unknown function "glEnableiNV"
+apitrace: warning: unknown function "glEnableiOES"
+apitrace: warning: unknown function "glEndTilingQCOM"
+apitrace: warning: unknown function "glExtGetBufferPointervQCOM"
+apitrace: warning: unknown function "glExtGetBuffersQCOM"
+apitrace: warning: unknown function "glExtGetFramebuffersQCOM"
+apitrace: warning: unknown function "glExtGetProgramBinarySourceQCOM"
+apitrace: warning: unknown function "glExtGetProgramsQCOM"
+apitrace: warning: unknown function "glExtGetRenderbuffersQCOM"
+apitrace: warning: unknown function "glExtGetShadersQCOM"
+apitrace: warning: unknown function "glExtGetTexLevelParameterivQCOM"
+apitrace: warning: unknown function "glExtGetTexSubImageQCOM"
+apitrace: warning: unknown function "glExtGetTexturesQCOM"
+apitrace: warning: unknown function "glExtIsProgramBinaryQCOM"
+apitrace: warning: unknown function "glExtrapolateTex2DQCOM"
+apitrace: warning: unknown function "glExtTexObjectStateOverrideiQCOM"
+apitrace: warning: unknown function "glFragmentCoverageColorNV"
+apitrace: warning: unknown function "glFramebufferFetchBarrierEXT"
+apitrace: warning: unknown function "glFramebufferFetchBarrierQCOM"
+apitrace: warning: unknown function "glFramebufferFoveationConfigQCOM"
+apitrace: warning: unknown function "glFramebufferFoveationParametersQCOM"
+apitrace: warning: unknown function "glFramebufferParameteriMESA"
+apitrace: warning: unknown function "glFramebufferSampleLocationsfvNV"
+apitrace: warning: unknown function "glFramebufferShadingRateEXT"
+apitrace: warning: unknown function "glFramebufferTexture2DDownsampleIMG"
+apitrace: warning: unknown function "glFramebufferTextureLayerDownsampleIMG"
+apitrace: warning: unknown function "glFramebufferTextureMultisampleMultiviewOVR"
+apitrace: warning: unknown function "glFramebufferTextureOES"
+apitrace: warning: unknown function "glGenSemaphoresEXT"
+apitrace: warning: unknown function "glGetDriverControlsQCOM"
+apitrace: warning: unknown function "glGetDriverControlStringQCOM"
+apitrace: warning: unknown function "glGetFloati_vNV"
+apitrace: warning: unknown function "glGetFragmentShadingRatesEXT"
+apitrace: warning: unknown function "glGetFramebufferParameterivMESA"
+apitrace: warning: unknown function "glGetInteger64vEXT"
+apitrace: warning: unknown function "glGetInternalformatSampleivNV"
+apitrace: warning: unknown function "glGetMemoryObjectDetachedResourcesuivNV"
+apitrace: warning: unknown function "glGetMemoryObjectParameterivEXT"
+apitrace: warning: unknown function "glGetSamplerParameterIivOES"
+apitrace: warning: unknown function "glGetSamplerParameterIuivOES"
+apitrace: warning: unknown function "glGetSemaphoreParameterivNV"
+apitrace: warning: unknown function "glGetSemaphoreParameterui64vEXT"
+apitrace: warning: unknown function "glGetShadingRateImagePaletteNV"
+apitrace: warning: unknown function "glGetShadingRateSampleLocationivNV"
+apitrace: warning: unknown function "glGetTexParameterIivOES"
+apitrace: warning: unknown function "glGetTexParameterIuivOES"
+apitrace: warning: unknown function "glGetTextureHandleIMG"
+apitrace: warning: unknown function "glGetTextureSamplerHandleIMG"
+apitrace: warning: unknown function "glGetUnsignedBytei_vEXT"
+apitrace: warning: unknown function "glGetUnsignedBytevEXT"
+apitrace: warning: unknown function "glGetVkProcAddrNV"
+apitrace: warning: unknown function "glImportMemoryFdEXT"
+apitrace: warning: unknown function "glImportMemoryWin32HandleEXT"
+apitrace: warning: unknown function "glImportMemoryWin32NameEXT"
+apitrace: warning: unknown function "glImportSemaphoreFdEXT"
+apitrace: warning: unknown function "glImportSemaphoreWin32HandleEXT"
+apitrace: warning: unknown function "glImportSemaphoreWin32NameEXT"
+apitrace: warning: unknown function "glIsEnablediNV"
+apitrace: warning: unknown function "glIsEnablediOES"
+apitrace: warning: unknown function "glIsMemoryObjectEXT"
+apitrace: warning: unknown function "glIsSemaphoreEXT"
+apitrace: warning: unknown function "glMaxActiveShaderCoresARM"
+apitrace: warning: unknown function "glMaxShaderCompilerThreadsKHR"
+apitrace: warning: unknown function "glMemoryObjectParameterivEXT"
+apitrace: warning: unknown function "glMinSampleShadingOES"
+apitrace: warning: unknown function "glMultiDrawMeshTasksIndirectCountNV"
+apitrace: warning: unknown function "glMultiDrawMeshTasksIndirectNV"
+apitrace: warning: unknown function "glNamedBufferAttachMemoryNV"
+apitrace: warning: unknown function "glNamedBufferPageCommitmentMemNV"
+apitrace: warning: unknown function "glNamedBufferStorageExternalEXT"
+apitrace: warning: unknown function "glNamedBufferStorageMemEXT"
+apitrace: warning: unknown function "glNamedFramebufferSampleLocationsfvNV"
+apitrace: warning: unknown function "glNamedRenderbufferStorageMultisampleAdvancedAMD"
+apitrace: warning: unknown function "glPatchParameteriOES"
+apitrace: warning: unknown function "glPolygonModeNV"
+apitrace: warning: unknown function "glPrimitiveBoundingBoxOES"
+apitrace: warning: unknown function "glProgramUniformHandleui64IMG"
+apitrace: warning: unknown function "glProgramUniformHandleui64vIMG"
+apitrace: warning: unknown function "glReleaseKeyedMutexWin32EXT"
+apitrace: warning: unknown function "glRenderbufferStorageMultisampleAdvancedAMD"
+apitrace: warning: unknown function "glRenderbufferStorageMultisampleNV"
+apitrace: warning: unknown function "glResetMemoryObjectParameterNV"
+apitrace: warning: unknown function "glResolveDepthValuesNV"
+apitrace: warning: unknown function "glSamplerParameterIivOES"
+apitrace: warning: unknown function "glSamplerParameterIuivOES"
+apitrace: warning: unknown function "glScissorArrayvNV"
+apitrace: warning: unknown function "glScissorExclusiveArrayvNV"
+apitrace: warning: unknown function "glScissorExclusiveNV"
+apitrace: warning: unknown function "glScissorIndexedNV"
+apitrace: warning: unknown function "glScissorIndexedvNV"
+apitrace: warning: unknown function "glSemaphoreParameterivNV"
+apitrace: warning: unknown function "glSemaphoreParameterui64vEXT"
+apitrace: warning: unknown function "glShadingRateCombinerOpsEXT"
+apitrace: warning: unknown function "glShadingRateEXT"
+apitrace: warning: unknown function "glShadingRateImageBarrierNV"
+apitrace: warning: unknown function "glShadingRateImagePaletteNV"
+apitrace: warning: unknown function "glShadingRateQCOM"
+apitrace: warning: unknown function "glShadingRateSampleOrderCustomNV"
+apitrace: warning: unknown function "glShadingRateSampleOrderNV"
+apitrace: warning: unknown function "glSignalSemaphoreEXT"
+apitrace: warning: unknown function "glSignalVkFenceNV"
+apitrace: warning: unknown function "glSignalVkSemaphoreNV"
+apitrace: warning: unknown function "glStartTilingQCOM"
+apitrace: warning: unknown function "glSubpixelPrecisionBiasNV"
+apitrace: warning: unknown function "glTexAttachMemoryNV"
+apitrace: warning: unknown function "glTexBufferOES"
+apitrace: warning: unknown function "glTexBufferRangeOES"
+apitrace: warning: unknown function "glTexEstimateMotionQCOM"
+apitrace: warning: unknown function "glTexEstimateMotionRegionsQCOM"
+apitrace: warning: unknown function "glTexPageCommitmentMemNV"
+apitrace: warning: unknown function "glTexParameterIivOES"
+apitrace: warning: unknown function "glTexParameterIuivOES"
+apitrace: warning: unknown function "glTexStorage3DMultisampleOES"
+apitrace: warning: unknown function "glTexStorageMem1DEXT"
+apitrace: warning: unknown function "glTexStorageMem2DEXT"
+apitrace: warning: unknown function "glTexStorageMem2DMultisampleEXT"
+apitrace: warning: unknown function "glTexStorageMem3DEXT"
+apitrace: warning: unknown function "glTexStorageMem3DMultisampleEXT"
+apitrace: warning: unknown function "glTextureAttachMemoryNV"
+apitrace: warning: unknown function "glTextureFoveationParametersQCOM"
+apitrace: warning: unknown function "glTexturePageCommitmentMemNV"
+apitrace: warning: unknown function "glTextureStorageMem1DEXT"
+apitrace: warning: unknown function "glTextureStorageMem2DEXT"
+apitrace: warning: unknown function "glTextureStorageMem2DMultisampleEXT"
+apitrace: warning: unknown function "glTextureStorageMem3DEXT"
+apitrace: warning: unknown function "glTextureStorageMem3DMultisampleEXT"
+apitrace: warning: unknown function "glTextureViewOES"
+apitrace: warning: unknown function "glUniformHandleui64IMG"
+apitrace: warning: unknown function "glUniformHandleui64vIMG"
+apitrace: warning: unknown function "glUniformMatrix2x3fvNV"
+apitrace: warning: unknown function "glUniformMatrix2x4fvNV"
+apitrace: warning: unknown function "glUniformMatrix3x2fvNV"
+apitrace: warning: unknown function "glUniformMatrix3x4fvNV"
+apitrace: warning: unknown function "glUniformMatrix4x2fvNV"
+apitrace: warning: unknown function "glUniformMatrix4x3fvNV"
+apitrace: warning: unknown function "glVertexAttribDivisorNV"
+apitrace: warning: unknown function "glViewportArrayvNV"
+apitrace: warning: unknown function "glViewportIndexedfNV"
+apitrace: warning: unknown function "glViewportIndexedfvNV"
+apitrace: warning: unknown function "glViewportPositionWScaleNV"
+apitrace: warning: unknown function "glViewportSwizzleNV"
+apitrace: warning: unknown function "glWaitSemaphoreEXT"
+apitrace: warning: unknown function "glWaitVkSemaphoreNV"
+apitrace: warning: unknown function "glWindowRectanglesEXT"
+apitrace: warning: unknown function "glAccumxOES"
+apitrace: warning: unknown function "glAcquireKeyedMutexWin32EXT"
+apitrace: warning: unknown function "glAlphaFuncxOES"
+apitrace: warning: unknown function "glAlphaToCoverageDitherControlNV"
+apitrace: warning: unknown function "glApplyFramebufferAttachmentCMAAINTEL"
+apitrace: warning: unknown function "glAsyncCopyBufferSubDataNVX"
+apitrace: warning: unknown function "glAsyncCopyImageSubDataNVX"
+apitrace: warning: unknown function "glBindShadingRateImageNV"
+apitrace: warning: unknown function "glBitmapxOES"
+apitrace: warning: unknown function "glBlendColorxOES"
+apitrace: warning: unknown function "glBlitFramebufferLayerEXT"
+apitrace: warning: unknown function "glBlitFramebufferLayersEXT"
+apitrace: warning: unknown function "glBufferAttachMemoryNV"
+apitrace: warning: unknown function "glBufferPageCommitmentMemNV"
+apitrace: warning: unknown function "glBufferStorageExternalEXT"
+apitrace: warning: unknown function "glBufferStorageMemEXT"
+apitrace: warning: unknown function "glCallCommandListNV"
+apitrace: warning: unknown function "glClearAccumxOES"
+apitrace: warning: unknown function "glClearColorxOES"
+apitrace: warning: unknown function "glClearDepthxOES"
+apitrace: warning: unknown function "glClientWaitSemaphoreui64NVX"
+apitrace: warning: unknown function "glClipPlanexOES"
+apitrace: warning: unknown function "glColor3xOES"
+apitrace: warning: unknown function "glColor3xvOES"
+apitrace: warning: unknown function "glColor4xOES"
+apitrace: warning: unknown function "glColor4xvOES"
+apitrace: warning: unknown function "glCommandListSegmentsNV"
+apitrace: warning: unknown function "glCompileCommandListNV"
+apitrace: warning: unknown function "glConservativeRasterParameterfNV"
+apitrace: warning: unknown function "glConservativeRasterParameteriNV"
+apitrace: warning: unknown function "glConvolutionParameterxOES"
+apitrace: warning: unknown function "glConvolutionParameterxvOES"
+apitrace: warning: unknown function "glCreateCommandListsNV"
+apitrace: warning: unknown function "glCreateMemoryObjectsEXT"
+apitrace: warning: unknown function "glCreateProgressFenceNVX"
+apitrace: warning: unknown function "glCreateSemaphoresNV"
+apitrace: warning: unknown function "glCreateStatesNV"
+apitrace: warning: unknown function "glDeleteCommandListsNV"
+apitrace: warning: unknown function "glDeleteMemoryObjectsEXT"
+apitrace: warning: unknown function "glDeleteQueryResourceTagNV"
+apitrace: warning: unknown function "glDeleteSemaphoresEXT"
+apitrace: warning: unknown function "glDeleteStatesNV"
+apitrace: warning: unknown function "glDepthRangeArraydvNV"
+apitrace: warning: unknown function "glDepthRangeIndexeddNV"
+apitrace: warning: unknown function "glDepthRangexOES"
+apitrace: warning: unknown function "glDrawCommandsAddressNV"
+apitrace: warning: unknown function "glDrawCommandsNV"
+apitrace: warning: unknown function "glDrawCommandsStatesAddressNV"
+apitrace: warning: unknown function "glDrawCommandsStatesNV"
+apitrace: warning: unknown function "glDrawMeshTasksIndirectNV"
+apitrace: warning: unknown function "glDrawMeshTasksNV"
+apitrace: warning: unknown function "glDrawVkImageNV"
+apitrace: warning: unknown function "glEvalCoord1xOES"
+apitrace: warning: unknown function "glEvalCoord1xvOES"
+apitrace: warning: unknown function "glEvalCoord2xOES"
+apitrace: warning: unknown function "glEvalCoord2xvOES"
+apitrace: warning: unknown function "glFeedbackBufferxOES"
+apitrace: warning: unknown function "glFlushStaticDataIBM"
+apitrace: warning: unknown function "glFogxOES"
+apitrace: warning: unknown function "glFogxvOES"
+apitrace: warning: unknown function "glFragmentCoverageColorNV"
+apitrace: warning: unknown function "glFramebufferFetchBarrierEXT"
+apitrace: warning: unknown function "glFramebufferParameteriMESA"
+apitrace: warning: unknown function "glFramebufferSampleLocationsfvNV"
+apitrace: warning: unknown function "glFramebufferSamplePositionsfvAMD"
+apitrace: warning: unknown function "glFrustumxOES"
+apitrace: warning: unknown function "glGenQueryResourceTagNV"
+apitrace: warning: unknown function "glGenSemaphoresEXT"
+apitrace: warning: unknown function "glGetClipPlanexOES"
+apitrace: warning: unknown function "glGetCommandHeaderNV"
+apitrace: warning: unknown function "glGetConvolutionParameterxvOES"
+apitrace: warning: unknown function "glGetFixedvOES"
+apitrace: warning: unknown function "glGetFramebufferParameterfvAMD"
+apitrace: warning: unknown function "glGetFramebufferParameterivMESA"
+apitrace: warning: unknown function "glGetHistogramParameterxvOES"
+apitrace: warning: unknown function "glGetInternalformatSampleivNV"
+apitrace: warning: unknown function "glGetLightxOES"
+apitrace: warning: unknown function "glGetLightxvOES"
+apitrace: warning: unknown function "glGetMapxvOES"
+apitrace: warning: unknown function "glGetMaterialxOES"
+apitrace: warning: unknown function "glGetMaterialxvOES"
+apitrace: warning: unknown function "glGetMemoryObjectDetachedResourcesuivNV"
+apitrace: warning: unknown function "glGetMemoryObjectParameterivEXT"
+apitrace: warning: unknown function "glGetNamedFramebufferParameterfvAMD"
+apitrace: warning: unknown function "glGetPixelMapxv"
+apitrace: warning: unknown function "glGetSemaphoreParameterivNV"
+apitrace: warning: unknown function "glGetSemaphoreParameterui64vEXT"
+apitrace: warning: unknown function "glGetShadingRateImagePaletteNV"
+apitrace: warning: unknown function "glGetShadingRateSampleLocationivNV"
+apitrace: warning: unknown function "glGetStageIndexNV"
+apitrace: warning: unknown function "glGetTexEnvxvOES"
+apitrace: warning: unknown function "glGetTexLevelParameterxvOES"
+apitrace: warning: unknown function "glGetTexParameterxvOES"
+apitrace: warning: unknown function "glGetUnsignedBytei_vEXT"
+apitrace: warning: unknown function "glGetUnsignedBytevEXT"
+apitrace: warning: unknown function "glGetVkProcAddrNV"
+apitrace: warning: unknown function "glImportMemoryFdEXT"
+apitrace: warning: unknown function "glImportMemoryWin32HandleEXT"
+apitrace: warning: unknown function "glImportMemoryWin32NameEXT"
+apitrace: warning: unknown function "glImportSemaphoreFdEXT"
+apitrace: warning: unknown function "glImportSemaphoreWin32HandleEXT"
+apitrace: warning: unknown function "glImportSemaphoreWin32NameEXT"
+apitrace: warning: unknown function "glIndexxOES"
+apitrace: warning: unknown function "glIndexxvOES"
+apitrace: warning: unknown function "glIsCommandListNV"
+apitrace: warning: unknown function "glIsMemoryObjectEXT"
+apitrace: warning: unknown function "glIsSemaphoreEXT"
+apitrace: warning: unknown function "glIsStateNV"
+apitrace: warning: unknown function "glLGPUCopyImageSubDataNVX"
+apitrace: warning: unknown function "glLGPUInterlockNVX"
+apitrace: warning: unknown function "glLGPUNamedBufferSubDataNVX"
+apitrace: warning: unknown function "glLightModelxOES"
+apitrace: warning: unknown function "glLightModelxvOES"
+apitrace: warning: unknown function "glLightxOES"
+apitrace: warning: unknown function "glLightxvOES"
+apitrace: warning: unknown function "glLineWidthxOES"
+apitrace: warning: unknown function "glListDrawCommandsStatesClientNV"
+apitrace: warning: unknown function "glLoadMatrixxOES"
+apitrace: warning: unknown function "glLoadTransposeMatrixxOES"
+apitrace: warning: unknown function "glMap1xOES"
+apitrace: warning: unknown function "glMap2xOES"
+apitrace: warning: unknown function "glMapGrid1xOES"
+apitrace: warning: unknown function "glMapGrid2xOES"
+apitrace: warning: unknown function "glMaterialxOES"
+apitrace: warning: unknown function "glMaterialxvOES"
+apitrace: warning: unknown function "glMaxShaderCompilerThreadsKHR"
+apitrace: warning: unknown function "glMemoryObjectParameterivEXT"
+apitrace: warning: unknown function "glMulticastBarrierNV"
+apitrace: warning: unknown function "glMulticastBlitFramebufferNV"
+apitrace: warning: unknown function "glMulticastBufferSubDataNV"
+apitrace: warning: unknown function "glMulticastCopyBufferSubDataNV"
+apitrace: warning: unknown function "glMulticastCopyImageSubDataNV"
+apitrace: warning: unknown function "glMulticastFramebufferSampleLocationsfvNV"
+apitrace: warning: unknown function "glMulticastGetQueryObjecti64vNV"
+apitrace: warning: unknown function "glMulticastGetQueryObjectivNV"
+apitrace: warning: unknown function "glMulticastGetQueryObjectui64vNV"
+apitrace: warning: unknown function "glMulticastGetQueryObjectuivNV"
+apitrace: warning: unknown function "glMulticastScissorArrayvNVX"
+apitrace: warning: unknown function "glMulticastViewportArrayvNVX"
+apitrace: warning: unknown function "glMulticastViewportPositionWScaleNVX"
+apitrace: warning: unknown function "glMulticastWaitSyncNV"
+apitrace: warning: unknown function "glMultiDrawArraysIndirectBindlessCountNV"
+apitrace: warning: unknown function "glMultiDrawElementsIndirectBindlessCountNV"
+apitrace: warning: unknown function "glMultiDrawMeshTasksIndirectCountNV"
+apitrace: warning: unknown function "glMultiDrawMeshTasksIndirectNV"
+apitrace: warning: unknown function "glMultiTexCoord1bOES"
+apitrace: warning: unknown function "glMultiTexCoord1bvOES"
+apitrace: warning: unknown function "glMultiTexCoord1xOES"
+apitrace: warning: unknown function "glMultiTexCoord1xvOES"
+apitrace: warning: unknown function "glMultiTexCoord2bOES"
+apitrace: warning: unknown function "glMultiTexCoord2bvOES"
+apitrace: warning: unknown function "glMultiTexCoord2xOES"
+apitrace: warning: unknown function "glMultiTexCoord2xvOES"
+apitrace: warning: unknown function "glMultiTexCoord3bOES"
+apitrace: warning: unknown function "glMultiTexCoord3bvOES"
+apitrace: warning: unknown function "glMultiTexCoord3xOES"
+apitrace: warning: unknown function "glMultiTexCoord3xvOES"
+apitrace: warning: unknown function "glMultiTexCoord4bOES"
+apitrace: warning: unknown function "glMultiTexCoord4bvOES"
+apitrace: warning: unknown function "glMultiTexCoord4xOES"
+apitrace: warning: unknown function "glMultiTexCoord4xvOES"
+apitrace: warning: unknown function "glMultMatrixxOES"
+apitrace: warning: unknown function "glMultTransposeMatrixxOES"
+apitrace: warning: unknown function "glNamedBufferAttachMemoryNV"
+apitrace: warning: unknown function "glNamedBufferPageCommitmentMemNV"
+apitrace: warning: unknown function "glNamedBufferStorageExternalEXT"
+apitrace: warning: unknown function "glNamedBufferStorageMemEXT"
+apitrace: warning: unknown function "glNamedFramebufferSampleLocationsfvNV"
+apitrace: warning: unknown function "glNamedFramebufferSamplePositionsfvAMD"
+apitrace: warning: unknown function "glNamedRenderbufferStorageMultisampleAdvancedAMD"
+apitrace: warning: unknown function "glNormal3xOES"
+apitrace: warning: unknown function "glNormal3xvOES"
+apitrace: warning: unknown function "glOrthoxOES"
+apitrace: warning: unknown function "glPassThroughxOES"
+apitrace: warning: unknown function "glPixelMapx"
+apitrace: warning: unknown function "glPixelStorex"
+apitrace: warning: unknown function "glPixelTransferxOES"
+apitrace: warning: unknown function "glPixelZoomxOES"
+apitrace: warning: unknown function "glPointParameterxOES"
+apitrace: warning: unknown function "glPointParameterxvOES"
+apitrace: warning: unknown function "glPointSizexOES"
+apitrace: warning: unknown function "glPolygonOffsetClamp"
+apitrace: warning: unknown function "glPolygonOffsetxOES"
+apitrace: warning: unknown function "glPrioritizeTexturesxOES"
+apitrace: warning: unknown function "glQueryResourceNV"
+apitrace: warning: unknown function "glQueryResourceTagNV"
+apitrace: warning: unknown function "glRasterPos2xOES"
+apitrace: warning: unknown function "glRasterPos2xvOES"
+apitrace: warning: unknown function "glRasterPos3xOES"
+apitrace: warning: unknown function "glRasterPos3xvOES"
+apitrace: warning: unknown function "glRasterPos4xOES"
+apitrace: warning: unknown function "glRasterPos4xvOES"
+apitrace: warning: unknown function "glRectxOES"
+apitrace: warning: unknown function "glRectxvOES"
+apitrace: warning: unknown function "glReleaseKeyedMutexWin32EXT"
+apitrace: warning: unknown function "glRenderbufferStorageMultisampleAdvancedAMD"
+apitrace: warning: unknown function "glRenderGpuMaskNV"
+apitrace: warning: unknown function "glResetMemoryObjectParameterNV"
+apitrace: warning: unknown function "glResolveDepthValuesNV"
+apitrace: warning: unknown function "glRotatexOES"
+apitrace: warning: unknown function "glSampleCoveragexOES"
+apitrace: warning: unknown function "glScalexOES"
+apitrace: warning: unknown function "glScissorExclusiveArrayvNV"
+apitrace: warning: unknown function "glScissorExclusiveNV"
+apitrace: warning: unknown function "glSemaphoreParameterivNV"
+apitrace: warning: unknown function "glSemaphoreParameterui64vEXT"
+apitrace: warning: unknown function "glShadingRateImageBarrierNV"
+apitrace: warning: unknown function "glShadingRateImagePaletteNV"
+apitrace: warning: unknown function "glShadingRateSampleOrderCustomNV"
+apitrace: warning: unknown function "glShadingRateSampleOrderNV"
+apitrace: warning: unknown function "glSignalSemaphoreEXT"
+apitrace: warning: unknown function "glSignalSemaphoreui64NVX"
+apitrace: warning: unknown function "glSignalVkFenceNV"
+apitrace: warning: unknown function "glSignalVkSemaphoreNV"
+apitrace: warning: unknown function "glStateCaptureNV"
+apitrace: warning: unknown function "glSubpixelPrecisionBiasNV"
+apitrace: warning: unknown function "glTexAttachMemoryNV"
+apitrace: warning: unknown function "glTexCoord1bOES"
+apitrace: warning: unknown function "glTexCoord1bvOES"
+apitrace: warning: unknown function "glTexCoord1xOES"
+apitrace: warning: unknown function "glTexCoord1xvOES"
+apitrace: warning: unknown function "glTexCoord2bOES"
+apitrace: warning: unknown function "glTexCoord2bvOES"
+apitrace: warning: unknown function "glTexCoord2xOES"
+apitrace: warning: unknown function "glTexCoord2xvOES"
+apitrace: warning: unknown function "glTexCoord3bOES"
+apitrace: warning: unknown function "glTexCoord3bvOES"
+apitrace: warning: unknown function "glTexCoord3xOES"
+apitrace: warning: unknown function "glTexCoord3xvOES"
+apitrace: warning: unknown function "glTexCoord4bOES"
+apitrace: warning: unknown function "glTexCoord4bvOES"
+apitrace: warning: unknown function "glTexCoord4xOES"
+apitrace: warning: unknown function "glTexCoord4xvOES"
+apitrace: warning: unknown function "glTexEnvxOES"
+apitrace: warning: unknown function "glTexEnvxvOES"
+apitrace: warning: unknown function "glTexPageCommitmentMemNV"
+apitrace: warning: unknown function "glTexParameterxOES"
+apitrace: warning: unknown function "glTexParameterxvOES"
+apitrace: warning: unknown function "glTexStorageMem1DEXT"
+apitrace: warning: unknown function "glTexStorageMem2DEXT"
+apitrace: warning: unknown function "glTexStorageMem2DMultisampleEXT"
+apitrace: warning: unknown function "glTexStorageMem3DEXT"
+apitrace: warning: unknown function "glTexStorageMem3DMultisampleEXT"
+apitrace: warning: unknown function "glTextureAttachMemoryNV"
+apitrace: warning: unknown function "glTexturePageCommitmentMemNV"
+apitrace: warning: unknown function "glTextureStorageMem1DEXT"
+apitrace: warning: unknown function "glTextureStorageMem2DEXT"
+apitrace: warning: unknown function "glTextureStorageMem2DMultisampleEXT"
+apitrace: warning: unknown function "glTextureStorageMem3DEXT"
+apitrace: warning: unknown function "glTextureStorageMem3DMultisampleEXT"
+apitrace: warning: unknown function "glTranslatexOES"
+apitrace: warning: unknown function "glUploadGpuMaskNVX"
+apitrace: warning: unknown function "glVDPAURegisterVideoSurfaceWithPictureStructureNV"
+apitrace: warning: unknown function "glVertex2bOES"
+apitrace: warning: unknown function "glVertex2bvOES"
+apitrace: warning: unknown function "glVertex2xOES"
+apitrace: warning: unknown function "glVertex2xvOES"
+apitrace: warning: unknown function "glVertex3bOES"
+apitrace: warning: unknown function "glVertex3bvOES"
+apitrace: warning: unknown function "glVertex3xOES"
+apitrace: warning: unknown function "glVertex3xvOES"
+apitrace: warning: unknown function "glVertex4bOES"
+apitrace: warning: unknown function "glVertex4bvOES"
+apitrace: warning: unknown function "glVertex4xOES"
+apitrace: warning: unknown function "glVertex4xvOES"
+apitrace: warning: unknown function "glViewportPositionWScaleNV"
+apitrace: warning: unknown function "glViewportSwizzleNV"
+apitrace: warning: unknown function "glWaitSemaphoreEXT"
+apitrace: warning: unknown function "glWaitSemaphoreui64NVX"
+apitrace: warning: unknown function "glWaitVkSemaphoreNV"
+apitrace: warning: unknown function "glWindowRectanglesEXT"
+apitrace: warning: unknown function "glApplyFramebufferAttachmentCMAAINTEL"
+apitrace: warning: unknown function "glBindShadingRateImageNV"
+apitrace: warning: unknown function "glBufferAttachMemoryNV"
+apitrace: warning: unknown function "glBufferPageCommitmentMemNV"
+apitrace: warning: unknown function "glCallCommandListNV"
+apitrace: warning: unknown function "glCommandListSegmentsNV"
+apitrace: warning: unknown function "glCompileCommandListNV"
+apitrace: warning: unknown function "glConservativeRasterParameterfNV"
+apitrace: warning: unknown function "glConservativeRasterParameteriNV"
+apitrace: warning: unknown function "glCreateCommandListsNV"
+apitrace: warning: unknown function "glCreateStatesNV"
+apitrace: warning: unknown function "glDeleteCommandListsNV"
+apitrace: warning: unknown function "glDeleteStatesNV"
+apitrace: warning: unknown function "glDepthRangeArraydvNV"
+apitrace: warning: unknown function "glDepthRangeIndexeddNV"
+apitrace: warning: unknown function "glDrawCommandsAddressNV"
+apitrace: warning: unknown function "glDrawCommandsNV"
+apitrace: warning: unknown function "glDrawCommandsStatesAddressNV"
+apitrace: warning: unknown function "glDrawCommandsStatesNV"
+apitrace: warning: unknown function "glDrawMeshTasksIndirectNV"
+apitrace: warning: unknown function "glDrawMeshTasksNV"
+apitrace: warning: unknown function "glDrawVkImageNV"
+apitrace: warning: unknown function "glFragmentCoverageColorNV"
+apitrace: warning: unknown function "glFramebufferFetchBarrierEXT"
+apitrace: warning: unknown function "glFramebufferParameteriMESA"
+apitrace: warning: unknown function "glFramebufferSampleLocationsfvNV"
+apitrace: warning: unknown function "glGetCommandHeaderNV"
+apitrace: warning: unknown function "glGetFramebufferParameterivMESA"
+apitrace: warning: unknown function "glGetInternalformatSampleivNV"
+apitrace: warning: unknown function "glGetMemoryObjectDetachedResourcesuivNV"
+apitrace: warning: unknown function "glGetShadingRateImagePaletteNV"
+apitrace: warning: unknown function "glGetShadingRateSampleLocationivNV"
+apitrace: warning: unknown function "glGetStageIndexNV"
+apitrace: warning: unknown function "glGetVkProcAddrNV"
+apitrace: warning: unknown function "glIsCommandListNV"
+apitrace: warning: unknown function "glIsStateNV"
+apitrace: warning: unknown function "glListDrawCommandsStatesClientNV"
+apitrace: warning: unknown function "glMaxShaderCompilerThreadsKHR"
+apitrace: warning: unknown function "glMultiDrawArraysIndirectBindlessCountNV"
+apitrace: warning: unknown function "glMultiDrawElementsIndirectBindlessCountNV"
+apitrace: warning: unknown function "glMultiDrawMeshTasksIndirectCountNV"
+apitrace: warning: unknown function "glMultiDrawMeshTasksIndirectNV"
+apitrace: warning: unknown function "glNamedBufferAttachMemoryNV"
+apitrace: warning: unknown function "glNamedBufferPageCommitmentMemNV"
+apitrace: warning: unknown function "glNamedFramebufferSampleLocationsfvNV"
+apitrace: warning: unknown function "glNamedRenderbufferStorageMultisampleAdvancedAMD"
+apitrace: warning: unknown function "glPolygonOffsetClamp"
+apitrace: warning: unknown function "glRenderbufferStorageMultisampleAdvancedAMD"
+apitrace: warning: unknown function "glResetMemoryObjectParameterNV"
+apitrace: warning: unknown function "glResolveDepthValuesNV"
+apitrace: warning: unknown function "glScissorExclusiveArrayvNV"
+apitrace: warning: unknown function "glScissorExclusiveNV"
+apitrace: warning: unknown function "glShadingRateImageBarrierNV"
+apitrace: warning: unknown function "glShadingRateImagePaletteNV"
+apitrace: warning: unknown function "glShadingRateSampleOrderCustomNV"
+apitrace: warning: unknown function "glShadingRateSampleOrderNV"
+apitrace: warning: unknown function "glSignalVkFenceNV"
+apitrace: warning: unknown function "glSignalVkSemaphoreNV"
+apitrace: warning: unknown function "glStateCaptureNV"
+apitrace: warning: unknown function "glSubpixelPrecisionBiasNV"
+apitrace: warning: unknown function "glTexAttachMemoryNV"
+apitrace: warning: unknown function "glTexPageCommitmentMemNV"
+apitrace: warning: unknown function "glTextureAttachMemoryNV"
+apitrace: warning: unknown function "glTexturePageCommitmentMemNV"
+apitrace: warning: unknown function "glViewportPositionWScaleNV"
+apitrace: warning: unknown function "glViewportSwizzleNV"
+apitrace: warning: unknown function "glWaitVkSemaphoreNV"
+apitrace: warning: unknown function "glWindowRectanglesEXT"
+[W][12:09:51.346604] pw.conf      | [          conf.c: 1209 pw_conf_load_conf_for_context()] setting config.name to client-rt.conf is deprecated, using client.conf
+26.12.2026 12:09:51 [Client Notification] OpenAL Initialized. Available Mono/Stereo Sources: 255/1
+26.12.2026 12:09:51 [Client Notification] Graphics Card Vendor: AMD
+26.12.2026 12:09:51 [Client Notification] Graphics Card Version: 4.6 (Core Profile) Mesa 26.3.1-arch3.5
+26.12.2026 12:09:51 [Client Notification] Graphics Card Renderer: AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.3.5-2-cachyos)
+26.12.2026 12:09:51 [Client Notification] Graphics Card ShadingLanguageVersion: 4.60
+26.12.2026 12:09:51 [Client Notification] GL.MaxVertexUniformComponents: 16384
+26.12.2026 12:09:51 [Client Notification] GL.MaxUniformBlockSize: 2014345216
+26.12.2026 12:09:51 [Client Notification] C# Framework: .net 10.0.14
+26.12.2026 12:09:51 [Client Notification] Cairo Graphics Version: 1.18.6
+26.12.2026 12:09:51 [Client Notification] OpenAL Version: 1.1 ALSOFT 1.23.0
+26.12.2026 12:09:51 [Client Notification] Zstd Version: 1.5.7
+Fontconfig warning: "/home/tolezack/.local/share/vintagestory/fonts.conf", line 5: Use of ambiguous path in <dir> element. please add prefix="cwd" if current behavior is desired.
+26.12.2026 12:09:51 [Client Notification] Start discovering assets
+26.12.2026 12:09:51 [Client Notification] Found 35 base assets in category lang
+26.12.2026 12:09:51 [Client Notification] Found 0 base assets in category patches
+26.12.2026 12:09:51 [Client Notification] Found 24 base assets in category config
+26.12.2026 12:09:51 [Client Notification] Found 0 base assets in category worldproperties
+26.12.2026 12:09:51 [Client Notification] Found 49 base assets in category sounds
+26.12.2026 12:09:51 [Client Notification] Found 230 base assets in category shapes
+26.12.2026 12:09:51 [Client Notification] Found 84 base assets in category shaders
+26.12.2026 12:09:51 [Client Notification] Found 19 base assets in category shaderincludes
+26.12.2026 12:09:51 [Client Notification] Found 182 base assets in category textures
+26.12.2026 12:09:51 [Client Notification] Found 4 base assets in category music
+26.12.2026 12:09:51 [Client Notification] Found 0 base assets in category dialog
+26.12.2026 12:09:51 [Client Notification] Found 627 base assets in total
+26.12.2026 12:09:51 [Client Notification] Loading sounds
+26.12.2026 12:09:51 [Client Notification] (Re-)loaded frame buffers
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass .
+26.12.2026 12:09:51 [Client Notification] Sounds loaded
+26.12.2026 12:09:51 [Client Notification] Waiting for async sound loading...
+26.12.2026 12:09:51 [Client Notification] Begin loading shaders
+26.12.2026 12:09:51 [Client Notification] Load shaders now
+26.12.2026 12:09:51 [Client Notification] Loading shaders...
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass standard.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass particlescube.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass particlesquad.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass sky.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass nightsky.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass woittest.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass transparentcompose.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass debugdepthbuffer.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass helditem.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass chunkopaque.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass chunkliquid.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass decals.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass final.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass gui.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass blur.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass chunktransparent.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass findbright.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass chunktopsoil.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass godrays.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass autocamera.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass blockhighlights.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass wireframe.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass entityanimated.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass luma.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass blit.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass particlesquad2d.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass shadowmapentityanimated.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass chunkshadowmap.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass texture2texture.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass celestialobject.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass guitopsoil.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass colorgrade.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass guigear.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass ssao.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass bilateralblur.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass chunkliquiddepth.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass aurora.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass cloudmap.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass cloudvolumetric.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass instanced.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass lines.
+26.12.2026 12:09:51 [Client Notification] Loaded Shaderprogramm for render pass entityanimated.
+26.12.2026 12:09:51 [Client Notification] Cached session key is valid, validating with server
+26.12.2026 12:09:51 [Client Notification] Server validation response: Good
+26.12.2026 12:09:51 [Client Notification] Will search the following paths for mods:
+26.12.2026 12:09:51 [Client Notification]     ~/.local/share/vintagestory/Mods
+26.12.2026 12:09:51 [Client Notification]     ~/.config/VintagestoryData/Mods
+26.12.2026 12:09:56 [Client Notification] Initialized GUI Manager
+26.12.2026 12:09:56 [Client Notification] Initialized Server Connection
+26.12.2026 12:09:56 [Client Notification] Server args parsed
+26.12.2026 12:09:56 [Client Debug] GuiScreenConnectingToServer constructed
+26.12.2026 12:09:57 [Server Notification] Server logger started.
+26.12.2026 12:09:57 [Server Notification] Game Version: v1.22.8 (Stable)
+26.12.2026 12:09:57 [Client Notification] Server main instantiated
+26.12.2026 12:09:57 [Server Event] Launching server...
+26.12.2026 12:09:57 [Server Event] Server v1.22.8, network v1.22.6, api v1.22.0
+26.12.2026 12:09:57 [Server Notification] Entering runphase Initialization
+26.12.2026 12:09:57 [Server Event] Loading configuration...
+26.12.2026 12:09:57 [Server Notification] Entering runphase Configuration
+26.12.2026 12:09:57 [Server Notification] Loading savegame
+26.12.2026 12:09:57 [Server Notification] Loaded existing save game data. Playstyle: wildernesssurvival, Playstyle Lang code: preset-wildernesssurvival, WorldType: standard
+26.12.2026 12:09:57 [Server Notification] Savegame ~/.config/VintagestoryData/Saves/vintage cave story.vcdbs loaded
+26.12.2026 12:09:57 [Server Notification] World size = 1024000 256 1024000
+26.12.2026 12:09:57 [Server Notification] Start discovering assets
+26.12.2026 12:09:57 [Server Notification] Found 2 base assets in category blocktypes
+26.12.2026 12:09:57 [Server Notification] Found 0 base assets in category itemtypes
+26.12.2026 12:09:57 [Server Notification] Found 35 base assets in category lang
+26.12.2026 12:09:57 [Server Notification] Found 0 base assets in category patches
+26.12.2026 12:09:57 [Server Notification] Found 24 base assets in category config
+26.12.2026 12:09:57 [Server Notification] Found 0 base assets in category worldproperties
+26.12.2026 12:09:57 [Server Notification] Found 49 base assets in category sounds
+26.12.2026 12:09:57 [Server Notification] Found 230 base assets in category shapes
+26.12.2026 12:09:57 [Server Notification] Found 182 base assets in category textures
+26.12.2026 12:09:57 [Server Notification] Found 0 base assets in category recipes
+26.12.2026 12:09:57 [Server Notification] Found 0 base assets in category worldgen
+26.12.2026 12:09:57 [Server Notification] Found 3 base assets in category entities
+26.12.2026 12:09:57 [Server Notification] Found 525 base assets in total
+26.12.2026 12:09:57 [Server Event] Building assets...
+26.12.2026 12:09:57 [Server Notification] Entering runphase LoadAssets
+26.12.2026 12:09:57 [Server Notification] Will search the following paths for mods:
+26.12.2026 12:09:57 [Server Notification]     ~/.local/share/vintagestory/Mods
+26.12.2026 12:09:57 [Server Notification]     ~/.config/VintagestoryData/Mods
+26.12.2026 12:09:57 [Server Notification] Found 10 mods (1 disabled)
+26.12.2026 12:09:57 [Server Notification] Mods, sorted by dependency: jsonpatcheslib, overhaullib, game, xvshaders, playermodellib, creative, survival, fseraph, femalehairpatch
+26.12.2026 12:09:58 [Server Notification] Instantiated 154 mod systems from 8 enabled mods
+26.12.2026 12:09:58 [Server Notification] Loaded mods (8):
+ModID            Version  Name                  FileName                   Dependencies                              Authors           ModDB (if alias set by author)              
+fseraph          0.4.10   Female Seraph         FemaleSeraph_0_4_10.zip    playermodellib@1.16.0                     Glupper           https://mods.vintagestory.at/fseraph        
+femalehairpatch  0.1.0    Female Hair Patch     FemaleHairPatch.zip        game@1.22.7, fseraph@0.4.10               kolyanix          https://mods.vintagestory.at/femalehairpatch
+jsonpatcheslib   1.5.2    JSON Patches lib      jsonpatcheslib_1.5.2.zip   -                                         Maltiez           https://mods.vintagestory.at/jsonpatcheslib 
+overhaullib      2.0.10   Overhaul lib          overhaullib_2.0.10.zip     -                                         Maltiez           https://mods.vintagestory.at/overhaullib    
+playermodellib   1.24.0   Player Model Library  playermodellib_1.24.0.zip  jsonpatcheslib@1.5.2, overhaullib@2.0.10  Maltiez, Caliber  https://mods.vintagestory.at/playermodellib 
+game             1.22.8   Essentials            VSEssentials.dll           -                                         Tyron             https://mods.vintagestory.at/game           
+creative         1.22.8   Creative Mode         VSCreativeMod.dll          game                                      Tyron             https://mods.vintagestory.at/creative       
+survival         1.22.8   Survival Mode         VSSurvivalMod.dll          game                                      Tyron             https://mods.vintagestory.at/survival       
+
+26.12.2026 12:09:58 [Server Notification] External Origins in load order: modorigin@~/.local/share/vintagestory/assets/creative/, modorigin@~/.local/share/vintagestory/assets/survival/, mod@jsonpatcheslib_1.5.2.zip, mod@overhaullib_2.0.10.zip, mod@playermodellib_1.24.0.zip, mod@FemaleSeraph_0_4_10.zip, mod@FemaleHairPatch.zip
+26.12.2026 12:09:58 [Server Notification] Found 541 external assets in category blocktypes
+26.12.2026 12:09:58 [Server Notification] Found 315 external assets in category itemtypes
+26.12.2026 12:09:58 [Server Notification] Found 2 external assets in category lang
+26.12.2026 12:09:58 [Server Notification] Found 31 external assets in category patches
+26.12.2026 12:09:58 [Server Notification] Found 137 external assets in category config
+26.12.2026 12:09:58 [Server Notification] Found 25 external assets in category worldproperties
+26.12.2026 12:09:58 [Server Notification] Found 681 external assets in category sounds
+26.12.2026 12:09:58 [Server Notification] Found 6686 external assets in category shapes
+26.12.2026 12:09:58 [Server Notification] Found 9517 external assets in category textures
+26.12.2026 12:09:58 [Server Notification] Found 419 external assets in category recipes
+26.12.2026 12:09:58 [Server Notification] Found 1455 external assets in category worldgen
+26.12.2026 12:09:58 [Server Notification] Found 74 external assets in category entities
+26.12.2026 12:09:58 [Server Notification] Found 0 external assets in category compatibility
+26.12.2026 12:09:58 [Server Notification] Found 5 external assets in category jsonpatches
+26.12.2026 12:09:58 [Server Notification] Reloaded lang file with mod assets
+26.12.2026 12:09:59 [Server Notification] Compatibility lib: 0 assets added, 0 assets replaced.
+26.12.2026 12:10:00 [Server Notification] JsonPatch Loader: 27 patches total, successfully applied 27 patches, unmet conditions on 192 patches, no errors
+26.12.2026 12:10:01 [Server Notification] Loaded 4468 unique items
+26.12.2026 12:10:04 [Server Notification] Loaded 14089 unique blocks
+26.12.2026 12:10:04 [Server Notification] Loaded 820 unique entitiess
+26.12.2026 12:10:04 [Server Notification] BlockLoader: Entities, Blocks and Items loaded
+26.12.2026 12:10:04 [Server Notification] Remapper: No applicable remappings found for this save game, all seems good for now
+26.12.2026 12:10:04 [Server Event] Remapping blocks and items...
+26.12.2026 12:10:04 [Server Debug] Found 0 missing blocks
+26.12.2026 12:10:04 [Server Debug] Block IDs have been written to savegame. Saved max BlockID was 14090
+26.12.2026 12:10:04 [Server Debug] ItemID Remapper: Begin
+26.12.2026 12:10:04 [Server Debug] Item IDs loaded from savegame.
+26.12.2026 12:10:04 [Server Debug] Found 0 Item requiring remapping
+26.12.2026 12:10:04 [Server Debug] Remapped 0 new Itemids
+26.12.2026 12:10:04 [Server Debug] Found 0 missing Items
+26.12.2026 12:10:04 [Server Debug] Item IDs have been written to savegame
+26.12.2026 12:10:04 [Server Event] 15 cooking recipes loaded
+26.12.2026 12:10:04 [Server Event] 9 metal alloys loaded
+26.12.2026 12:10:06 [Server Event] 1152 grid recipes loaded from 268 files
+26.12.2026 12:10:06 [Server Event] 44 smithing recipes loaded from 43 files
+26.12.2026 12:10:06 [Server Event] 31 clay forming recipes loaded from 31 files
+26.12.2026 12:10:06 [Server Event] 12 knapping recipes loaded from 12 files
+26.12.2026 12:10:06 [Server Event] 90 barrel recipe recipes loaded from 41 files
+26.12.2026 12:10:06 [Server Notification] Tags registry was locked.
+26.12.2026 12:10:06 [Server Notification] Entering runphase AssetsFinalize
+26.12.2026 12:10:07 [Server Event] Server assets loaded, parsed, registered and finalized
+26.12.2026 12:10:07 [Server Event] Initialising systems...
+26.12.2026 12:10:07 [Server Notification] Entering runphase LoadGamePre
+26.12.2026 12:10:07 [Server Notification] Reloaded 19 weather patterns, 5 wind patterns and 5 weather events
+26.12.2026 12:10:07 [Server Notification] Started 131 systems on Server:
+26.12.2026 12:10:07 [Server Notification]     Mod 'overhaullib_2.0.10.zip' (overhaullib):
+26.12.2026 12:10:07 [Server Notification]         OverhaulLib.OverhaulLibSystem
+26.12.2026 12:10:07 [Server Notification]         OverhaulLib.Utils.ProtoBufSupport.OpenTKProtoBufSupportSystem
+26.12.2026 12:10:07 [Server Notification]     Mod 'VSEssentials.dll' (game):
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.Core
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenTerra
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenSnowLayer
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.EntityPartitioning
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ErrorReporter
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenTerraPostProcess
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.ModCompatiblityUtil
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.NoObf.ModJsonPatchLoader
+26.12.2026 12:10:07 [Server Notification]         FluffyClouds.FluffyCloudsModSystem
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.Systems.ModSystemTfEditFromAttributes
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.Essentials.PathfindSystem
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.Essentials.PathFindDebug
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.Essentials.PathfindingAsync
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.JsonExport
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.ModBasicBlocksLoader
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenMaps
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenRockStrataNew
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenHotSprings
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenCreatures
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.ModSystemWorldGenStructures
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemItemRendererOptimizer
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.AiRuntimeConfig
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemSyncHarvestableDropsToClient
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemEmotes
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.LeafBlockDecay
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.POIRegistry
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.RoomRegistry
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.WeatherSystemCommands
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.WeatherSystemServer
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.SystemRemotePlayerTracking
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.WorldMapManager
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenDeposits
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.NoObf.ModRegistryObjectTypeLoader
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.LoadColorMaps
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenCaves
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenStructures
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.WgenCommands
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenBlockLayers
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenPonds
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ClothManager
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenStructuresPosPass
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenVegetationAndPatches
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenRivulets
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenLightSurvival
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.CollectibleBuffDebug
+26.12.2026 12:10:07 [Server Notification]     Mod 'VSSurvivalMod.dll' (survival):
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemControlPoints
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.SurvivalCoreSystem
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.Systems.StoryLockableDoor
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.Client.NoObf.StoryGenFailedSystem
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.UpgradeTasks
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.ChiselBlockBulkSetMaterial
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.ModSystemDetailModeSync
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.NpcControl
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.ModSystemTiledDungeons
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemExplosionAffectedStability
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.MyceliumSystem
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModsystemButterflySpawnCondsExtra
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemFishInstaFlee
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemCatchCreature
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.FishingSupportModSystem
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemGliding
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemSnowShoveling
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemSubTongsDurability
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemSwoopDev
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.Timeswitch
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ClutterBookshelfUtil
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ScreenshakeToClientModSystem
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemResoArchiveCommands
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.StoryStructuresSpawnConditions
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemNPCHairStyling
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemSkinnableAdditions
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemVillagerDebug
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemAuction
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemBlockReinforcement
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.Core
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemBoatingSoundAndRatlineStamina
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.CharacterSystem
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.CustomSpawnConditions
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.VariablesModSystem
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModsystemElevator
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ActivityModSystem
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ActivityEditorSystem
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemFarming
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemCommandHandbook
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemTutorial
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.HeldItemMouseInputHandler
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemCorpseReturnTeleporter
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemNightVision
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.TobiasTeleporter
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModJournal
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.LiquidItemStackRenderer
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemStructureLocator
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModLootRandomizer
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemEntityOwnership
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemRifts
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemRiftWeather
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSleeping
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemSupportBeamPlacer
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.TeleporterManager
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModTemperature
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.SystemTemporalStability
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.TemporalStabilityEffects
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemClimateSpecificTraderTypes
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemWearableStats
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemEditableBook
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.Mechanics.ModSystemWindTurbulence
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.Mechanics.MechanicalPowerMod
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenDungeons
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.GenStoryStructures
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.WgenCommandsExt
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenDevastationLayer
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.RecipeRegistrySystem
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.RecipeLoader
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemFishDepletion
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemWormGrunting
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemFireFromLightning
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemOreMap
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemSnowballs
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.HumanoidOutfits
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.ModSystemDevastationEffects
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.GameContent.DisableRecipeRegisteringSystem
+26.12.2026 12:10:07 [Server Notification]     Mod 'VSCreativeMod.dll' (creative):
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.Core
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.WorldEdit.WorldEdit
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenBlockLayersFlat
+26.12.2026 12:10:07 [Server Notification]         Vintagestory.ServerMods.GenLightCreative
+26.12.2026 12:10:07 [Server Notification]     Mod 'jsonpatcheslib_1.5.2.zip' (jsonpatcheslib):
+26.12.2026 12:10:07 [Server Notification]         JsonPatchLib.JsonPatchLibSystem
+26.12.2026 12:10:07 [Server Notification]     Mod 'playermodellib_1.24.0.zip' (playermodellib):
+26.12.2026 12:10:07 [Server Notification]         PlayerModelLib.PlayerModelModSystem
+26.12.2026 12:10:07 [Server Notification]         PlayerModelLib.CustomModelsSystem
+26.12.2026 12:10:07 [Server Notification]         PlayerModelLib.LatePlayerModelModSystem
+26.12.2026 12:10:07 [Server Event] 26 traits loaded from 1 files
+26.12.2026 12:10:07 [Server Event] 6 classes loaded from 1 files
+26.12.2026 12:10:09 [Server Debug] Loading leaf block decay system
+26.12.2026 12:10:09 [Server Debug] Finished loading leaf block decay system
+26.12.2026 12:10:10 [Server Debug] Block simulation loaded blocks
+26.12.2026 12:10:10 [Server Debug] Block simulation loaded items
+26.12.2026 12:10:10 [Server Notification] Server map set
+26.12.2026 12:10:10 [Server Debug] Unique crafting ingredients count: 1887
+26.12.2026 12:10:10 [Server Notification] Entering runphase GameReady
+26.12.2026 12:10:10 [Server Notification] Entering runphase WorldReady
+26.12.2026 12:10:10 [Server Event] Starting world generators...
+26.12.2026 12:10:10 [Server Debug] Dungeon TileGenerator-big66-blastfurnace-main Setting RequireClosed to 66gm,c-dl-smy,c-ul-gec,c-ul-smy,c-ul-ste,c-ul-wop,c-ur-smy,inc-dl-smy,inc-dl-wop,inc-dr-smy,inc-dr-ste,inc-ur-ste,m-ene,m-smy,m-ste,m-wop,s-lr-smy,s-lr-ste,s-lr-wop,s-ud-smy,s-ud-ste,s-ud-wop,,66gc-lp-lw,66gs-lp-rw,66gc-lp-rw,epstr-ud-ene,epstd-lr-ene,66gc-rp-lw,66gc-rp-rw,66gs-lp-lw,66gs-rp-lw,66gs-rp-rw,lpctd-ul-ene,lpctr-ul-ene,lpstd-lr-ene,lpstr-ud-ene,rpctd-ul-ene,rpctr-ul-ene,rpstd-lr-ene,rpstr-ud-ene
+26.12.2026 12:10:11 [Server Notification] Sending server identification. Server control privilege is True
+26.12.2026 12:10:11 [Client Notification] Processed server identification
+26.12.2026 12:10:11 [Client Notification] Map initialized
+26.12.2026 12:10:11 [Client Notification] Received server assets
+26.12.2026 12:10:11 [Client Notification] Loading and pre-starting client side mods...
+26.12.2026 12:10:11 [Client Notification] Will search the following paths for mods:
+26.12.2026 12:10:11 [Client Notification]     ~/.local/share/vintagestory/Mods
+26.12.2026 12:10:11 [Client Notification]     ~/.config/VintagestoryData/Mods
+26.12.2026 12:10:11 [Client Notification] Found 9 mods (0 disabled)
+26.12.2026 12:10:11 [Client Notification] Mods, sorted by dependency: jsonpatcheslib, overhaullib, game, xvshaders, playermodellib, creative, survival, fseraph, femalehairpatch
+26.12.2026 12:10:11 [Client Notification] Instantiated 155 mod systems from 9 enabled mods
+26.12.2026 12:10:11 [Client Notification] Loaded mods (9):
+ModID            Version  Name                  FileName                   Dependencies                              Authors           ModDB (if alias set by author)              
+fseraph          0.4.10   Female Seraph         FemaleSeraph_0_4_10.zip    playermodellib@1.16.0                     Glupper           https://mods.vintagestory.at/fseraph        
+femalehairpatch  0.1.0    Female Hair Patch     FemaleHairPatch.zip        game@1.22.7, fseraph@0.4.10               kolyanix          https://mods.vintagestory.at/femalehairpatch
+jsonpatcheslib   1.5.2    JSON Patches lib      jsonpatcheslib_1.5.2.zip   -                                         Maltiez           https://mods.vintagestory.at/jsonpatcheslib 
+overhaullib      2.0.10   Overhaul lib          overhaullib_2.0.10.zip     -                                         Maltiez           https://mods.vintagestory.at/overhaullib    
+playermodellib   1.24.0   Player Model Library  playermodellib_1.24.0.zip  jsonpatcheslib@1.5.2, overhaullib@2.0.10  Maltiez, Caliber  https://mods.vintagestory.at/playermodellib 
+game             1.22.8   Essentials            VSEssentials.dll           -                                         Tyron             https://mods.vintagestory.at/game           
+creative         1.22.8   Creative Mode         VSCreativeMod.dll          game                                      Tyron             https://mods.vintagestory.at/creative       
+survival         1.22.8   Survival Mode         VSSurvivalMod.dll          game                                      Tyron             https://mods.vintagestory.at/survival       
+xvshaders        1.0.2    XV Shaders            xvshaders_1.0.2.zip        -                                         XyrVexus          https://mods.vintagestory.at/xvshaders      
+
+26.12.2026 12:10:11 [Client Notification] Done loading and pre-starting client side mods.
+26.12.2026 12:10:11 [Client Notification] Tags registries now locked.
+26.12.2026 12:10:11 [Client Notification] External Origins in load order: modorigin@~/.local/share/vintagestory/assets/creative/, modorigin@~/.local/share/vintagestory/assets/survival/, mod@jsonpatcheslib_1.5.2.zip, mod@overhaullib_2.0.10.zip, mod@xvshaders_1.0.2.zip, mod@playermodellib_1.24.0.zip, mod@FemaleSeraph_0_4_10.zip, mod@FemaleHairPatch.zip
+26.12.2026 12:10:11 [Client Notification] Found 2 external assets in category lang
+26.12.2026 12:10:11 [Client Notification] Found 31 external assets in category patches
+26.12.2026 12:10:11 [Client Notification] Found 137 external assets in category config
+26.12.2026 12:10:11 [Client Notification] Found 25 external assets in category worldproperties
+26.12.2026 12:10:11 [Client Notification] Found 681 external assets in category sounds
+26.12.2026 12:10:11 [Client Notification] Found 6686 external assets in category shapes
+26.12.2026 12:10:11 [Client Notification] Found 12 external assets in category shaders
+26.12.2026 12:10:11 [Client Notification] Found 0 external assets in category shaderincludes
+26.12.2026 12:10:11 [Client Notification] Found 9517 external assets in category textures
+26.12.2026 12:10:11 [Client Notification] Found 83 external assets in category music
+26.12.2026 12:10:11 [Client Notification] Found 18 external assets in category dialog
+26.12.2026 12:10:11 [Client Notification] Found 0 external assets in category compatibility
+26.12.2026 12:10:11 [Client Notification] Found 5 external assets in category jsonpatches
+26.12.2026 12:10:11 [Client Notification] Reloaded lang file now with mod assets
+26.12.2026 12:10:11 [Client Notification] Compatibility lib: 0 assets added, 0 assets replaced.
+26.12.2026 12:10:11 [Client Notification] JsonPatch Loader: 6 patches total, successfully applied 6 patches, unmet conditions on 182 patches, no errors
+26.12.2026 12:10:13 [Client Notification] Received 4469 item types from server
+26.12.2026 12:10:13 [Client Notification] Loaded 14091 block types from server
+26.12.2026 12:10:13 [Client Notification] Reloaded sounds, now with mod assets
+26.12.2026 12:10:14 [Server Debug] Dungeon TileGenerator-big66-blastfurnace-main Setting RequireClosed to 66gm,c-ul-gec,c-ul-smy,c-ul-ste,c-ul-wop,c-ur-smy,inc-dl-smy,inc-dl-wop,inc-dr-smy,m-ene,m-smy,m-ste,m-wop,s-lr-smy,s-lr-ste,s-lr-wop,s-ud-smy,s-ud-ste,s-ud-wop,,66gc-lp-lw,epstr-ud-ene,epstd-lr-ene,66gc-rp-lw,66gc-rp-rw,66gs-lp-lw,66gs-rp-lw,lpctd-ul-ene,lpctr-ul-ene,lpstd-lr-ene,lpstr-ud-ene,rpctd-ul-ene,rpctr-ul-ene,rpstd-lr-ene,rpstr-ud-ene
+26.12.2026 12:10:15 [Client Notification] Composed 1 4096x2048 entities texture atlases from 696 textures
+26.12.2026 12:10:16 [Client Notification] Collected 3096 shapes to tesselate.
+26.12.2026 12:10:18 [Client Notification] Composed 1 4096x2048 items texture atlases from 2329 textures
+26.12.2026 12:10:18 [Server Notification] Reloaded 35 tree generators
+26.12.2026 12:10:18 [Server Event] Loading 7x7x8 spawn chunks...
+26.12.2026 12:10:18 [Server Event] 0% (49 in queue)
+26.12.2026 12:10:21 [Server Event] Begin game ticking...
+26.12.2026 12:10:21 [Server Notification] Entering runphase RunGame
+26.12.2026 12:10:21 [Server Notification] Successfully loaded 0 waypoints
+26.12.2026 12:10:21 [Server Notification] Starting server threads
+26.12.2026 12:10:21 [Server Event] Singleplayer Server now running!
+26.12.2026 12:10:21 [Server Notification] Please be aware that as of 1.20, servers default configurations have changed - servers no longer register themselves to the public servers list and are invite-only (whitelisted) out of the box. If you desire so, you can enable server advertising with '/serverconfig advertise on' and disable the whitelist mode with '/serverconfig whitelistmode off'
+26.12.2026 12:10:21 [Client Notification] Server launched
+26.12.2026 12:10:23 [Client Notification] Composed 2 4096x2048 blocks texture atlases from 7449 textures
+26.12.2026 12:10:23 [Client Debug] Opening socket to server...
+26.12.2026 12:10:23 [Server Notification] A Client attempts connecting via Dummy connection on 127.0.0.1:0, assigning client id 1
+26.12.2026 12:10:23 [Client Notification] Server assets loaded
+26.12.2026 12:10:23 [Client Debug] UDP: sending connection requests
+26.12.2026 12:10:23 [Client Debug] Ident packet sent.
+26.12.2026 12:10:23 [Server Debug] UDP: Client 1 connected via: 0.0.0.0:0
+26.12.2026 12:10:23 [Server Notification] Client 1 uid TolezackID attempting identification. Name: Tolezack
+26.12.2026 12:10:23 [Client Debug] UDP: Server send DidReceiveUdp
+26.12.2026 12:10:23 [Server Debug] UDP: Client 1 did send UDP
+26.12.2026 12:10:24 [Server Notification] Upped server view distance to: 512, because player is in singleplayer
+26.12.2026 12:10:24 [Server Notification] Delayed join, need to load one spawn chunk first.
+26.12.2026 12:10:24 [Server Notification] Placing Tolezack at 511877,94140625 125 512504,85455322266
+26.12.2026 12:10:24 [Client Notification] Loaded Shaderprogramm for render pass standard.
+26.12.2026 12:10:24 [Client Notification] Loaded Shaderprogramm for render pass standard.
+26.12.2026 12:10:24 [Client Notification] Loaded Shaderprogramm for render pass entityanimated.
+26.12.2026 12:10:24 [Client Notification] Loaded Shaderprogramm for render pass particlescube.
+26.12.2026 12:10:24 [Client Notification] Loaded Shaderprogramm for render pass lines.
+26.12.2026 12:10:24 [Client Notification] Loaded Shaderprogramm for render pass aurora.
+26.12.2026 12:10:24 [Client Notification] Initialised WeatherSystemClient. simLightning is loaded.
+26.12.2026 12:10:24 [Client Notification] Loaded Shaderprogramm for render pass edgeeffects_fx.
+26.12.2026 12:10:24 [Client Notification] Loaded Shaderprogramm for render pass paletteswap_fx.
+26.12.2026 12:10:24 [Client Notification] Loaded Shaderprogramm for render pass crt_fx.
+26.12.2026 12:10:24 [Client Debug] UDP: Client can receive UDP packets
+26.12.2026 12:10:24 [Client Notification] Loaded Shaderprogramm for render pass sleepoverlay.
+26.12.2026 12:10:24 [Client Notification] Loaded Shaderprogramm for render pass machinegear.
+26.12.2026 12:10:24 [Client Notification] Started 105 systems on Client:
+26.12.2026 12:10:24 [Client Notification]     Mod 'overhaullib_2.0.10.zip' (overhaullib):
+26.12.2026 12:10:24 [Client Notification]         OverhaulLib.OverhaulLibSystem
+26.12.2026 12:10:24 [Client Notification]         OverhaulLib.Utils.ProtoBufSupport.OpenTKProtoBufSupportSystem
+26.12.2026 12:10:24 [Client Notification]     Mod 'VSEssentials.dll' (game):
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.ServerMods.Core
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.EntityPartitioning
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ErrorReporter
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.ServerMods.ModCompatiblityUtil
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.ServerMods.NoObf.ModJsonPatchLoader
+26.12.2026 12:10:24 [Client Notification]         FluffyClouds.FluffyCloudsModSystem
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.Systems.ModSystemTfEditFromAttributes
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.ServerMods.GenMaps
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.ServerMods.ModSystemWorldGenStructures
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemRenderFallingBlocksFast
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.FallingBlockParticlesModSystem
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemItemRendererOptimizer
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemFpHands
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.CharacterExtraDialogs
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.EntityNameTagRendererRegistry
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemAmbientParticles
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.EntityParticleSpawner
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.EntityParticleSystem
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.POIRegistry
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemProgressBar
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.RoomRegistry
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.WeatherSystemCommands
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.WeatherSystemClient
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.SystemRemotePlayerTracking
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.WorldMapManager
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.ServerMods.LoadColorMaps
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ClothManager
+26.12.2026 12:10:24 [Client Notification]     Mod 'VSSurvivalMod.dll' (survival):
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemControlPoints
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.SurvivalCoreSystem
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.Systems.StoryLockableDoor
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.Client.NoObf.StoryGenFailedSystem
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.Client.NoObf.ModSystemBossHealthBars
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.ServerMods.UpgradeTasks
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.ServerMods.ModSystemDetailModeSync
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.ServerMods.ModSystemTiledDungeons
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.MSShapeFromAttrCacheHelper
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.MyceliumSystem
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemLabelMeshCache
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemShapeFromAttributesTransform
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemCatchCreature
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.FishingSupportModSystem
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemGliding
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemMeasuringRope
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemStopRaiseShieldAnim
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemSnowShoveling
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemSubTongsDurability
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.Timeswitch
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ScreenshakeToClientModSystem
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.StoryStructuresSpawnConditions
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemNPCHairStyling
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemSkinnableAdditions
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemVillagerDebug
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemAuction
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemBlockReinforcement
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.Core
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemBoatingSoundAndRatlineStamina
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemShipConstructionSitePreview
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.CharacterSystem
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.MealMeshCache
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.VariablesModSystem
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModsystemElevator
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ActivityModSystem
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ActivityEditorSystem
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemFarming
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemCommandHandbook
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemSurvivalHandbook
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemTutorial
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.HeldItemMouseInputHandler
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemNightVision
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.TobiasTeleporter
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModJournal
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.LiquidItemStackRenderer
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemStructureLocator
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModLootRandomizer
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemChiselCommands
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.MicroBlockModelCache
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemEntityOwnership
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemRifts
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemRiftWeather
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSleeping
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemUnbreakSupportBeam
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemSupportBeamPlacer
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.TeleporterManager
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModTemperature
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.SystemTemporalStability
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.TemporalStabilityEffects
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemWearableStats
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemEditableBook
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.Mechanics.MechanicalPowerMod
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.TradeHandbookInfo
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.ServerMods.GenDevastationLayer
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.RecipeRegistrySystem
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemOreMap
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemSnowballs
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.HumanoidOutfits
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.GameContent.ModSystemDevastationEffects
+26.12.2026 12:10:24 [Client Notification]     Mod 'VSCreativeMod.dll' (creative):
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.ServerMods.Core
+26.12.2026 12:10:24 [Client Notification]         Vintagestory.ServerMods.WorldEdit.WorldEdit
+26.12.2026 12:10:24 [Client Notification]     Mod 'jsonpatcheslib_1.5.2.zip' (jsonpatcheslib):
+26.12.2026 12:10:24 [Client Notification]         JsonPatchLib.JsonPatchLibSystem
+26.12.2026 12:10:24 [Client Notification]     Mod 'xvshaders_1.0.2.zip' (xvshaders):
+26.12.2026 12:10:24 [Client Notification]         xvshaders.XVShadersModSystem
+26.12.2026 12:10:24 [Client Notification]     Mod 'playermodellib_1.24.0.zip' (playermodellib):
+26.12.2026 12:10:24 [Client Notification]         PlayerModelLib.PlayerModelModSystem
+26.12.2026 12:10:24 [Client Notification]         PlayerModelLib.CustomModelsSystem
+26.12.2026 12:10:24 [Client Notification]         PlayerModelLib.LatePlayerModelModSystem
+26.12.2026 12:10:24 [Client Notification] Blocks tesselated
+26.12.2026 12:10:25 [Client Notification] Loading shaders...
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass standard.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass particlescube.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass particlesquad.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass sky.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass nightsky.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass woittest.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass transparentcompose.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass debugdepthbuffer.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass helditem.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass chunkopaque.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass chunkliquid.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass decals.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass final.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass gui.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass blur.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass chunktransparent.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass findbright.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass chunktopsoil.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass godrays.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass autocamera.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass blockhighlights.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass wireframe.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass entityanimated.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass luma.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass blit.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass particlesquad2d.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass shadowmapentityanimated.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass chunkshadowmap.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass texture2texture.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass celestialobject.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass guitopsoil.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass colorgrade.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass guigear.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass ssao.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass bilateralblur.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass chunkliquiddepth.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass aurora.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass cloudmap.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass cloudvolumetric.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass instanced.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass lines.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass entityanimated.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass chunkshadowmap.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass standard.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass standard.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass entityanimated.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass particlescube.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass lines.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass aurora.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass edgeeffects_fx.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass paletteswap_fx.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass crt_fx.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass sleepoverlay.
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass machinegear.
+26.12.2026 12:10:25 [Client Notification] Reloaded shaders now with mod assets
+26.12.2026 12:10:25 [Client Notification] Received level init
+26.12.2026 12:10:25 [Client Notification] Loaded Shaderprogramm for render pass instanced.
+26.12.2026 12:10:25 [Client Event] 26 traits loaded from 1 files
+26.12.2026 12:10:25 [Client Event] 6 classes loaded from 1 files
+26.12.2026 12:10:25 [Client Notification] Initialized Music Engine
+26.12.2026 12:10:25 [Client Notification] Texture size is 32 so decal atlas size of 128x128 should suffice
+26.12.2026 12:10:27 [Client Debug] Unique crafting ingredients count: 1887
+26.12.2026 12:10:28 [Client Notification] Received level finalize
+26.12.2026 12:10:28 [Server Event] Tolezack 127.0.0.1:0 joins.
+26.12.2026 12:10:28 [Server Notification] A client reconnected, resuming game calendar.
+26.12.2026 12:10:28 [Client Error] [PlayerModelLib] [CustomModelsSystem] Shape 'fseraph:entity/humanoid/seraph_l/clothing/shoulder/noble-fur-collar' that replaces shape 'game:entity/humanoid/seraph/clothing/shoulder/noble-fur-collar' for model 'fseraph:fseraph_l' was not found, skipping.
+26.12.2026 12:10:28 [Client Notification] Loaded Shaderprogramm for render pass cloudmap.
+26.12.2026 12:10:28 [Client Notification] Loaded Shaderprogramm for render pass cloudvolumetric.
+26.12.2026 12:10:28 [Client Notification] Loaded Shaderprogramm for render pass clouds.
+26.12.2026 12:10:28 [Client Notification] Loading world map cache db...
+26.12.2026 12:10:29 [Server Debug] armorstand-aged attempted to play an animation code which its shape does not have: "idle"
+26.12.2026 12:10:29 [Client Warning] ===============================================================
+26.12.2026 12:10:29 [Client Warning] (x_x) Captured 1 issues during startup:
+26.12.2026 12:10:29 [Client Error] [PlayerModelLib] [CustomModelsSystem] Shape 'fseraph:entity/humanoid/seraph_l/clothing/shoulder/noble-fur-collar' that replaces shape 'game:entity/humanoid/seraph/clothing/shoulder/noble-fur-collar' for model 'fseraph:fseraph_l' was not found, skipping.
+26.12.2026 12:10:29 [Client Warning] ===============================================================
+26.12.2026 12:10:30 [Client Chat] Welcome Tolezack, may you survive well and prosper @ 0
+26.12.2026 12:10:30 [Client Notification] Loaded Shaderprogramm for render pass rift.
+26.12.2026 12:10:30 [Client Chat] Lost 0,13 hp through hunger @ -5
+26.12.2026 12:10:36 [Client Chat] Lost 0,13 hp through hunger @ -5
+26.12.2026 12:10:37 [Client Notification] Track music/to-dawn.ogg now started
+26.12.2026 12:10:42 [Client Chat] Lost 0,13 hp through hunger @ -5
+26.12.2026 12:10:48 [Client Chat] Lost 0,13 hp through hunger @ -5
+26.12.2026 12:10:49 [Server Notification] Server ticking has been suspended
+26.12.2026 12:10:49 [Client Notification] Client pause state is now on
+26.12.2026 12:10:50 [Client Notification] Destroying game session, waiting up to 200ms for client threads to exit
+26.12.2026 12:10:51 [Client Notification] Stopping single player server
+26.12.2026 12:10:51 [Server Notification] Client 1 disconnected: Server shutting down - Exit request by client
+26.12.2026 12:10:51 [Server Notification] Last player disconnected, compacting large object heap...
+26.12.2026 12:10:52 [Server Debug] Despawn player entity Tolezack.
+26.12.2026 12:10:52 [Server Event] Player Tolezack got removed. Reason: Server shutting down - Exit request by client
+26.12.2026 12:10:52 [Server Notification] Server stop requested, begin shutdown sequence. Stop reason: Exit request by client
+26.12.2026 12:10:52 [Server Notification] Entering runphase Shutdown
+26.12.2026 12:10:52 [Client Notification] Finished fully loading sounds (async)
+26.12.2026 12:10:52 [Server Event] Mods and systems notified, now saving everything...
+26.12.2026 12:10:52 [Server Event] Saved player world data...
+26.12.2026 12:10:52 [Client Notification] Exiting current game to main menu, reason: leave world button pressed
+26.12.2026 12:10:52 [Client Debug] GuiScreenConnectingToServer constructed
+26.12.2026 12:10:53 [Server Event] Saved map regions...
+26.12.2026 12:10:53 [Server Event] Saved map chunks...
+26.12.2026 12:10:53 [Server Event] Saved loaded chunks...
+26.12.2026 12:10:53 [Server Event] Saved generating chunks...
+26.12.2026 12:10:53 [Server Event] Saved savegamedata...2
+26.12.2026 12:10:53 [Server Event] World saved! Saved 88 chunks, 0 mapchunks, 24 mapregions.
+26.12.2026 12:10:53 [Server Event] Shutting down 10 server threads... 
+26.12.2026 12:10:53 [Server Event] Killed console thread
+26.12.2026 12:10:54 [Server Event] All threads gracefully shut down
+26.12.2026 12:10:54 [Server Event] Doing last tick...
+26.12.2026 12:10:54 [Server Event] Stopped the server!
+26.12.2026 12:10:55 [Client Notification] Exiting game now. Server running=False. Exit reason: Main screen quit button was pressed
+26.12.2026 12:10:55 [Client Debug] After gamewindow.Run()
+apitrace: unloaded from /home/tolezack/.local/share/vintagestory/Vintagestory
+apitrace: unloaded from /usr/bin/bash

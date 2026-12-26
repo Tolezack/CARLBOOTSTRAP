@@ -1,0 +1,15 @@
+Diagnóstico Vintage Story PC
+
+Arquivos:
+- system-report.txt: GPU, versão OpenGL e .NET.
+- game-console.log: saída do jogo e mensagens do apitrace/driver.
+- shader-calls.txt: chamadas OpenGL ligadas a criação, compilação e linkagem de shaders.
+- vintagestory-opengl.trace: captura bruta para abrir no qapitrace.
+- logs/: logs recentes do Vintage Story, caso encontrados.
+
+Código de saída do processo monitorado: 0
+
+A captura do PC usa OpenGL desktop. Ela ajuda a comparar os shaders originais,
+mas não reproduz o driver OpenGL ES/GLES nem a tradução feita no Android.
+O arquivo .trace pode conter conteúdo gráfico do jogo e ficar grande; revise-o
+antes de compartilhar publicamente.

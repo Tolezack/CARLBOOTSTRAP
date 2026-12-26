@@ -1,0 +1,129 @@
+Vintage Story PC - diagnóstico OpenGL
+Data: 2026-12-26T12:09:49-04:00
+Sistema: Linux TolePCzack 7.3.5-2-cachyos #1 SMP PREEMPT_DYNAMIC Fri, 20 Nov 2026 19:34:15 +0000 x86_64 GNU/Linux
+
+--- GPU / OpenGL ---
+name of display: :0
+display: :0  screen: 0
+direct rendering: Yes
+Extended renderer info (GLX_MESA_query_renderer):
+    Vendor: AMD (0x1002)
+    Device: AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.3.5-2-cachyos) (0x1638)
+    Version: 26.3.1
+    Accelerated: yes
+    Video memory: 512MB
+    Unified memory: yes
+    Preferred profile: core (0x1)
+    Max core profile version: 4.6
+    Max compat profile version: 4.6
+    Max GLES1 profile version: 1.1
+    Max GLES[23] profile version: 3.2
+Memory info (GL_ATI_meminfo):
+    VBO free memory - total: 23 MB, largest block: 23 MB
+    VBO free aux. memory - total: 6174 MB, largest block: 6174 MB
+    Texture free memory - total: 23 MB, largest block: 23 MB
+    Texture free aux. memory - total: 6174 MB, largest block: 6174 MB
+    Renderbuffer free memory - total: 23 MB, largest block: 23 MB
+    Renderbuffer free aux. memory - total: 6174 MB, largest block: 6174 MB
+Memory info (GL_NVX_gpu_memory_info):
+    Dedicated video memory: 512 MB
+    Total available memory: 8196 MB
+    Currently available dedicated video memory: 23 MB
+OpenGL vendor string: AMD
+OpenGL renderer string: AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.3.5-2-cachyos)
+OpenGL core profile version string: 4.6 (Core Profile) Mesa 26.3.1-arch3.5
+OpenGL core profile shading language version string: 4.60
+OpenGL core profile context flags: (none)
+OpenGL core profile profile mask: core profile
+
+OpenGL version string: 4.6 (Compatibility Profile) Mesa 26.3.1-arch3.5
+OpenGL shading language version string: 4.60
+OpenGL context flags: (none)
+OpenGL profile mask: compatibility profile
+
+OpenGL ES profile version string: OpenGL ES 3.2 Mesa 26.3.1-arch3.5
+OpenGL ES profile shading language version string: OpenGL ES GLSL ES 3.20
+
+
+--- GPUs PCI ---
+09:00.0 VGA compatible controller [0300]: Advanced Micro Devices, Inc. [AMD/ATI] Cezanne [Radeon Vega Series / Radeon Vega Mobile Series] [1002:1638] (rev c9)
+	Subsystem: Advanced Micro Devices, Inc. [AMD/ATI] Device [1002:1636]
+	Kernel driver in use: amdgpu
+	Kernel modules: amdgpu
+09:00.1 Audio device [0403]: Advanced Micro Devices, Inc. [AMD/ATI] Renoir/Cezanne HDMI/DP Audio Controller [1002:1637]
+
+--- .NET ---
+.NET SDK:
+ Version:           10.0.114
+ Commit:            0427b9abbe
+ Workload version:  10.0.100-manifests.a00bebb6
+ MSBuild version:   18.0.36
+
+Ambiente de runtime:
+ OS Name:     cachyos
+ OS Version:  
+ OS Platform: Linux
+ RID:         arch-x64
+ Base Path:   /usr/share/dotnet/sdk/10.0.114/
+
+Cargas de trabalho do .NET instaladas:
+Não há cargas de trabalho instaladas para exibir.
+Configurado para usar workload sets ao instalar novos manifestos.
+Nenhum conjunto de cargas de trabalho está instalado. Execute "dotnet workload restore" para instalar um conjunto de cargas de trabalho.
+
+Host:
+  Version:      10.0.14
+  Architecture: x64
+  Commit:       0427b9abbe
+
+.NET SDKs installed:
+  8.0.133 [/usr/share/dotnet/sdk]
+  10.0.114 [/usr/share/dotnet/sdk]
+
+.NET runtimes installed:
+  Microsoft.NETCore.App 8.0.33 [/usr/share/dotnet/shared/Microsoft.NETCore.App]
+  Microsoft.NETCore.App 10.0.14 [/usr/share/dotnet/shared/Microsoft.NETCore.App]
+
+Other architectures found:
+  None
+
+Environment variables:
+  Not set
+
+global.json file:
+  Not found
+
+Learn more:
+  https://aka.ms/dotnet/info
+
+Download .NET:
+  https://aka.ms/dotnet/download
+
+--- apitrace ---
+error: unknown option --version
+Usage: apitrace <command> [<args> ...]
+Top-level command line frontend to apitrace.
+
+The available commands are as follows:
+
+    diff          Identify differences between two traces.
+    diff-state    Identify differences between two state dumps.
+    diff-images   Identify differences between two image dumps.
+    dump          Dump given trace(s) to standard output.
+    dump-images   Dump frame images obtained from a trace.
+    gltrim        Trim an OpenGL trace to a replayable subset of frames
+    leaks         Check trace for object leaks.
+    pickle        Pickle given trace(s) to standard output.
+    sed           Stream editing of a trace.
+    repack        Repack a trace file with different compression.
+    replay        Replay a trace.
+    trace         Generate a new trace by executing the given program.
+    trim          Create a new trace by trimming an existing trace.
+    info          Print given trace file(s) information in JSON format
+    version       Print apitrace version.
+    help          Print detailed help for the given command.
+
+Use "apitrace help <command>" for more details on each command.
+
+--- Executável ---
+/home/tolezack/.local/share/vintagestory/run.sh
