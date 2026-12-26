@@ -363,6 +363,9 @@ public final class CarlGitHubLogUploader {
             if (result.acceptedPermissions != null && !result.acceptedPermissions.isEmpty()) {
                 detail.append(" Permissões exigidas pelo endpoint: ")
                         .append(result.acceptedPermissions).append(".");
+                if (result.acceptedPermissions.contains("contents=read")) {
+                    detail.append(" Este token precisa de Contents: Read and write e acesso ao repositório CARLBOOTSTRAP.");
+                }
             }
             if (!apiMessage.isEmpty()) {
                 detail.append(" Resposta do GitHub: ").append(apiMessage);

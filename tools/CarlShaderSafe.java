@@ -26,7 +26,7 @@ public final class CarlShaderSafe {
         if (!enabled) {
             try {
                 CarlShaderPatcher.remove(gameDir);
-                Log.i(TAG, "GLSL_COMPAT disabled; original game assets and graphics settings preserved");
+                Log.i(TAG, "GLSL_COMPAT disabled; original shader assets restored from verified backups");
             } catch (Exception e) {
                 Log.w(TAG, "GLSL_COMPAT could not remove generated compatibility mod", e);
             }
@@ -35,8 +35,8 @@ public final class CarlShaderSafe {
 
         try {
             int files = CarlShaderPatcher.install(gameDir);
-            Log.i(TAG, "GLSL_COMPAT ready: overlay files=" + files
-                    + "; SurvivalCoreSystem standard shader and guarded shadow varyings covered"
+            Log.i(TAG, "GLSL_COMPAT ready: patched " + files
+                    + " base shader assets before the first OpenGL compile; originals backed up for exact restoration"
                     + "; shadowMapQuality and ssaoQuality were not changed");
         } catch (Exception e) {
             Log.e(TAG, "GLSL_COMPAT could not be installed; original game shaders were not modified", e);
@@ -80,10 +80,11 @@ public final class CarlShaderSafe {
     /** Read-only status and shader-link errors from the previous client log. */
     public static String lastFailures(Context ctx) {
         File gameDir = CarlInstances.gameDir(ctx);
-        File mod = new File(new File(gameDir, "Mods"), "CarlShaderCompat");
-        String status = new File(mod, ".carlbootstrap-generated").isFile()
-                ? "Correção GLSL instalada; qualidade de sombras/SSAO preservada."
-                : "Correção GLSL ainda não instalada.";
+        File backupMarker = new File(new File(gameDir, ".carlbootstrap-shader-backup"),
+                ".carlbootstrap-managed");
+        String status = backupMarker.isFile()
+                ? "Shaders-base corrigidos antes da compilação; backup reversível ativo."
+                : "Correção GLSL ainda não aplicada.";
 
         File logs = new File(CarlInstances.dataHome(ctx),
                 ".config/VintagestoryData/Logs");

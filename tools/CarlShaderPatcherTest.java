@@ -227,112 +227,144 @@ public final class CarlShaderPatcherTest {
         Path temp = Files.createTempDirectory("carl-shader-compat-test");
         try {
             File game = fixture(temp.resolve("game"));
+            File assets = new File(game, "assets");
+
+            String originalStandardVertex = get(assets, "survival/shaders/standard.vsh");
+            String originalStandardFragment = get(assets, "survival/shaders/standard.fsh");
+            String originalShadowInclude = get(assets, "game/shaderincludes/shadowcoords.vsh");
+            String originalFogVertexInclude = get(assets, "game/shaderincludes/fogandlight.vsh");
+            String originalFogFragmentInclude = get(assets, "game/shaderincludes/fogandlight.fsh");
+            String originalSkyVertex = get(assets, "game/shaders/sky.vsh");
+
             int patched = CarlShaderPatcher.install(game);
             if (patched < 8) throw new AssertionError("expected core shaders to be patched, got " + patched);
 
-            File mod = new File(game, "Mods/CarlShaderCompat");
-            String standardVertex = get(mod, "assets/game/shaders/standard.vsh");
-            contains(standardVertex, "SURVIVAL STANDARD MUST WIN", "SurvivalCoreSystem standard source priority");
+            File backup = new File(game, ".carlbootstrap-shader-backup");
+            if (!new File(backup, ".carlbootstrap-managed").isFile()) {
+                throw new AssertionError("original shader asset backup marker is missing");
+            }
+            if (!new File(backup, "manifest.tsv").isFile()) {
+                throw new AssertionError("shader backup manifest is missing");
+            }
+
+            String standardVertex = get(assets, "survival/shaders/standard.vsh");
+            contains(standardVertex, "SURVIVAL STANDARD MUST WIN", "effective SurvivalCoreSystem standard source");
             contains(standardVertex, "#include shadowcoords.vsh", "standard vertex shadow include");
             contains(standardVertex, "#include fogandlight.vsh", "standard vertex fog include");
             contains(standardVertex, "#include vertexflagbits.ash", "standard vertex flag include");
-            if (standardVertex.indexOf("#include shadowcoords.vsh")
-                    > standardVertex.indexOf("#if SHADOWQUALITY > 1")) {
-                throw new AssertionError("standard shadow include remained inside the shadow quality condition");
-            }
             if (standardVertex.indexOf("#include vertexflagbits.ash")
                     > standardVertex.indexOf("#include fogandlight.vsh")) {
                 throw new AssertionError("vertexflagbits.ash must load before fogandlight.vsh");
             }
-            notContains(standardVertex, "out vec4 shadowCoordsFar;",
-                    "standard root must use shared shadow include without duplicating outputs");
-            notContains(standardVertex, "out vec4 shadowCoordsNear;",
-                    "standard root must use shared shadow include without duplicating outputs");
-            notContains(standardVertex, "out float blockBrightness;",
-                    "standard root must use shared fog include without duplicating brightness output");
-            notContains(standardVertex, "GAME STANDARD MUST LOSE", "SurvivalCoreSystem standard source priority");
-            String standardFragment = get(mod, "assets/game/shaders/standard.fsh");
-            contains(standardFragment, "#include fogandlight.fsh", "standard fragment fog include");
-            if (standardFragment.indexOf("#include fogandlight.fsh")
-                    > standardFragment.indexOf("#if SHADOWQUALITY > 1")) {
-                throw new AssertionError("standard fragment include remained conditional");
+            contains(standardVertex, "out vec4 shadowCoordsFar;", "standard root far varying");
+            contains(standardVertex, "out vec4 shadowCoordsNear;", "standard root near varying");
+            contains(standardVertex, "out float blockBrightness;", "standard root block brightness");
+            if (standardVertex.split("out vec4 shadowCoordsNear;", -1).length - 1 != 1) {
+                throw new AssertionError("standard root must declare shadowCoordsNear exactly once");
             }
-            notContains(standardFragment, "in vec4 shadowCoordsFar;",
-                    "standard root must use shared fog fragment include without duplicate inputs");
-            notContains(standardFragment, "in vec4 shadowCoordsNear;",
-                    "standard root must use shared fog fragment include without duplicate inputs");
-            notContains(standardFragment, "in float blockBrightness;",
-                    "standard root must use shared fog fragment include without duplicate brightness input");
+            if (standardVertex.split("out float blockBrightness;", -1).length - 1 != 1) {
+                throw new AssertionError("standard root must declare blockBrightness exactly once");
+            }
+            notContains(standardVertex, "GAME STANDARD MUST LOSE", "effective shader source priority");
 
-            String shadow = get(mod, "assets/game/shaderincludes/shadowcoords.vsh");
-            contains(shadow, "#define CARLBOOTSTRAP_SHADOW_OUTPUTS_DEFINED", "shadow include guard");
-            contains(shadow, "out vec4 shadowCoordsFar;", "shadow include");
-            contains(shadow, "out vec4 shadowCoordsNear;", "shadow include");
+            String standardFragment = get(assets, "survival/shaders/standard.fsh");
+            contains(standardFragment, "#include fogandlight.fsh", "standard fragment fog include");
+            contains(standardFragment, "in vec4 shadowCoordsFar;", "standard root far input");
+            contains(standardFragment, "in vec4 shadowCoordsNear;", "standard root near input");
+            contains(standardFragment, "in float blockBrightness;", "standard root block brightness input");
+            if (standardFragment.split("in vec4 shadowCoordsNear;", -1).length - 1 != 1) {
+                throw new AssertionError("standard root must declare shadowCoordsNear input exactly once");
+            }
 
-            String fogFragment = get(mod, "assets/game/shaderincludes/fogandlight.fsh");
-            contains(fogFragment, "// CARLBOOTSTRAP: unconditional shadow inputs", "fog fragment");
-            contains(fogFragment, "#define CARLBOOTSTRAP_SHADOW_INPUTS_DEFINED", "fog fragment input guard");
-            contains(fogFragment, "in vec4 shadowCoordsFar;", "fog fragment");
-            contains(fogFragment, "in vec4 shadowCoordsNear;", "fog fragment");
+            String shadow = get(assets, "game/shaderincludes/shadowcoords.vsh");
+            notContains(shadow, "out vec4 shadowCoordsFar;", "shared shadow include must not redeclare root outputs");
+            notContains(shadow, "out vec4 shadowCoordsNear;", "shared shadow include must not redeclare root outputs");
+            contains(shadow, "void calcShadowMapCoords", "shared shadow calculations remain intact");
 
-            String sky = get(mod, "assets/game/shaders/sky.vsh");
+            String fogVertex = get(assets, "game/shaderincludes/fogandlight.vsh");
+            notContains(fogVertex, "out float blockBrightness;", "shared fog vertex include must not redeclare root output");
+            contains(fogVertex, "vec4 applyLight(", "shared fog vertex lighting remains intact");
+
+            String fogFragment = get(assets, "game/shaderincludes/fogandlight.fsh");
+            notContains(fogFragment, "in float blockBrightness;", "shared fog fragment include must not redeclare root input");
+            notContains(fogFragment, "in vec4 shadowCoordsFar;", "shared fog fragment include must not redeclare root inputs");
+            notContains(fogFragment, "in vec4 shadowCoordsNear;", "shared fog fragment include must not redeclare root inputs");
+            contains(fogFragment, "getBrightnessFromShadowMap", "shared fragment shadow calculations remain intact");
+
+            String sky = get(assets, "game/shaders/sky.vsh");
+            contains(sky, "out vec4 shadowCoordsFar;", "sky root interface");
+            contains(sky, "out float blockBrightness;", "sky root interface");
             contains(sky, "shadowCoordsFar = vec4(0.0);", "sky neutral defaults");
             contains(sky, "blockBrightness = 0.0;", "sky neutral defaults");
 
-            String night = get(mod, "assets/game/shaders/nightsky.vsh");
+            String night = get(assets, "game/shaders/nightsky.vsh");
             contains(night, "out float worldPosY;", "night sky");
             contains(night, "worldPosY = worldPos.y;", "night sky");
+            contains(night, "out vec4 shadowCoordsNear;", "night sky root shadow interface");
             contains(night, "shadowCoordsNear = vec4(0.0);", "night sky neutral defaults");
 
-            String celestialVertex = get(mod, "assets/game/shaders/celestialobject.vsh");
+            String celestialVertex = get(assets, "survival/shaders/celestialobject.vsh");
             contains(celestialVertex, "out vec4 fragPosition;", "celestial vertex");
             contains(celestialVertex, "fragPosition = cameraPos;", "celestial vertex");
             contains(celestialVertex, "gnormal = vec4(0.0);", "celestial vertex");
             notContains(celestialVertex, "#if SSAOLEVEL > 0\nout vec4 fragPosition;", "celestial vertex");
-
             contains(celestialVertex, "SURVIVAL SOURCE MUST WIN", "effective shader source priority");
             notContains(celestialVertex, "CREATIVE SOURCE SHOULD LOSE", "effective shader source priority");
 
-            String celestialFragment = get(mod, "assets/game/shaders/celestialobject.fsh");
+            String celestialFragment = get(assets, "survival/shaders/celestialobject.fsh");
             contains(celestialFragment, "in vec4 fragPosition;", "celestial fragment");
             notContains(celestialFragment, "#if SSAOLEVEL > 0\nin vec4 fragPosition;", "celestial fragment");
             contains(celestialFragment, "SURVIVAL FRAGMENT MUST MATCH", "matching effective fragment source");
             notContains(celestialFragment, "CREATIVE FRAGMENT SHOULD LOSE", "matching effective fragment source");
 
-            String cloud = get(mod, "assets/game/shaders/cloudmap.vsh");
+            String cloud = get(assets, "game/shaders/cloudmap.vsh");
             contains(cloud, "#include shadowcoords.vsh", "cloud map shared shadow include");
-            notContains(cloud, "out vec4 shadowCoordsFar;", "cloud map root must not duplicate shared shadow outputs");
-            contains(cloud, "out float blockBrightness;", "cloud map root provides brightness when it has no fog vertex include");
+            contains(cloud, "out vec4 shadowCoordsFar;", "cloud map root shadow output");
+            contains(cloud, "out float blockBrightness;", "cloud map root block brightness");
             contains(cloud, "shadowCoordsFar = vec4(0.0);", "cloud map defaults");
 
-            // Survival source files must override the shared vanilla "game" domain.
-            String fogVertexOnly = get(mod, "assets/game/shaders/fogvertexonly.vsh");
+            String fogVertexOnly = get(assets, "survival/shaders/fogvertexonly.vsh");
             contains(fogVertexOnly, "#include shadowcoords.vsh", "survival fog-only shared shadow include");
             contains(fogVertexOnly, "#include fogandlight.vsh", "survival fog-only fog include");
-            notContains(fogVertexOnly, "out vec4 shadowCoordsNear;",
-                    "survival fog-only root must not duplicate shared shadow output");
+            contains(fogVertexOnly, "out vec4 shadowCoordsNear;", "survival fog-only root shadow output");
             contains(fogVertexOnly, "shadowCoordsNear = vec4(0.0);", "survival fog-only vertex shader default");
-            if (new File(mod, "assets/survival/shaders/fogvertexonly.vsh").exists()) {
-                throw new AssertionError("survival fog-only shader was incorrectly written into the survival domain");
-            }
 
-            String gear = get(mod, "assets/game/shaders/machinegear.vsh");
+            String gear = get(assets, "survival/shaders/machinegear.vsh");
             contains(gear, "#include shadowcoords.vsh", "survival machinegear shared shadow include");
-            notContains(gear, "out vec4 shadowCoordsFar;",
-                    "survival machinegear root must not duplicate shared shadow output");
+            contains(gear, "out vec4 shadowCoordsFar;", "survival machinegear root shadow output");
             contains(gear, "shadowCoordsNear = vec4(0.0);", "survival machinegear defaults");
             notContains(gear, "#if SHADOWQUALITY > 0\nout vec4 shadowCoordsFar;", "survival machinegear");
-            if (new File(mod, "assets/survival/shaders/machinegear.vsh").exists()) {
-                throw new AssertionError("survival machinegear shader was incorrectly written into the survival domain");
+
+            if (new File(game, "Mods/CarlShaderCompat").exists()) {
+                throw new AssertionError("compatibility must be applied before mod registration, not as a content mod");
             }
 
-            String modInfo = get(mod, "modinfo.json");
-            contains(modInfo, "\"type\": \"content\"", "modinfo");
-            contains(modInfo, "\"modid\": \"carlshadercompat\"", "modinfo");
+            CarlShaderPatcher.install(game); // Restore then reapply, without duplicate declarations.
+            String standardAgain = get(assets, "survival/shaders/standard.vsh");
+            if (standardAgain.split("out vec4 shadowCoordsNear;", -1).length - 1 != 1) {
+                throw new AssertionError("repeated install duplicated the standard shadow varying");
+            }
 
-            CarlShaderPatcher.install(game); // Rebuild is idempotent and replaces only our own mod.
             CarlShaderPatcher.remove(game);
-            if (mod.exists()) throw new AssertionError("compat mod was not removed");
+            if (backup.exists()) throw new AssertionError("shader backup was not removed after restoration");
+            if (!originalStandardVertex.equals(get(assets, "survival/shaders/standard.vsh"))) {
+                throw new AssertionError("original standard.vsh was not restored byte-for-byte");
+            }
+            if (!originalStandardFragment.equals(get(assets, "survival/shaders/standard.fsh"))) {
+                throw new AssertionError("original standard.fsh was not restored byte-for-byte");
+            }
+            if (!originalShadowInclude.equals(get(assets, "game/shaderincludes/shadowcoords.vsh"))) {
+                throw new AssertionError("original shadowcoords.vsh was not restored byte-for-byte");
+            }
+            if (!originalFogVertexInclude.equals(get(assets, "game/shaderincludes/fogandlight.vsh"))) {
+                throw new AssertionError("original fogandlight.vsh was not restored byte-for-byte");
+            }
+            if (!originalFogFragmentInclude.equals(get(assets, "game/shaderincludes/fogandlight.fsh"))) {
+                throw new AssertionError("original fogandlight.fsh was not restored byte-for-byte");
+            }
+            if (!originalSkyVertex.equals(get(assets, "game/shaders/sky.vsh"))) {
+                throw new AssertionError("original sky.vsh was not restored byte-for-byte");
+            }
             System.out.println("CARL Shader Patcher test: PASS");
         } finally {
             File root = temp.toFile();

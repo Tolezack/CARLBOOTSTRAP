@@ -52,6 +52,8 @@ def main():
     assert 'getBoolean("shader_safe_mode", false)' in safe_shader
     assert "CarlShaderPatcher.install(gameDir)" in safe_shader
     assert "CarlShaderPatcher.remove(gameDir)" in safe_shader
+    assert "patched " in safe_shader and "before the first OpenGL compile" in safe_shader
+    assert ".carlbootstrap-shader-backup" in safe_shader
     assert "shadowMapQuality and ssaoQuality were not changed" in safe_shader
     assert "CarlDiagnostics.prepareOpenGlDebugForRun(this)" in read("patch_shader_guard.py")
 
@@ -83,6 +85,7 @@ def main():
     assert "emptyIfNull(rateLimitReset)" in uploader
     assert "emptyIfNull(retryAfter)" in uploader
     assert "result.retryAfter != null" in uploader
+    assert "Contents: Read and write e acesso ao repositório CARLBOOTSTRAP" in uploader
     assert "checkRepositoryAccess" not in uploader
     assert "Nada é enviado automaticamente." not in diagnostics
     print("PASS: crash diagnostics + private GitHub overwrite + encrypted token + upload deduplication")
