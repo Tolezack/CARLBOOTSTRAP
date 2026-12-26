@@ -543,13 +543,11 @@ public final class CarlUpdateManager {
                 }
 
                 int sessionId = installer.createSession(params);
-                try (PackageInstaller.Session session = installer.openSession(sessionId);
-                     FileInputStream input = new FileInputStream(apk);
-                     OutputStream output = session.openWrite("base.apk", 0, apk.length())) {
-                    byte[] buffer = new byte[32768];
-                    int count;
-                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-                    session.fsync(output);
+                try (PackageInstaller.Session session = installer.openSession(sessionId)) {
+                    // PackageInstaller rejects commit while any openWrite stream is still open.
+                    // The helper returns only after both the source APK and session output close.
+                    copyApkIntoSession(session, apk);
+
                     Intent callback = new Intent(context, CarlUpdateInstallReceiver.class);
                     callback.setAction(ACTION_INSTALL_STATUS);
                     int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
@@ -566,6 +564,18 @@ public final class CarlUpdateManager {
                         Toast.LENGTH_LONG).show());
             }
         });
+    }
+
+    /** Closes the APK source and PackageInstaller output before Session.commit(). */
+    private static void copyApkIntoSession(PackageInstaller.Session session, File apk)
+            throws IOException {
+        try (FileInputStream input = new FileInputStream(apk);
+             OutputStream output = session.openWrite("base.apk", 0, apk.length())) {
+            byte[] buffer = new byte[32768];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            session.fsync(output);
+        }
     }
 
     static void onInstallStatus(Context context, Intent intent) {
