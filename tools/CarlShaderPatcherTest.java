@@ -281,8 +281,9 @@ public final class CarlShaderPatcherTest {
             notContains(celestialFragment, "CREATIVE FRAGMENT SHOULD LOSE", "matching effective fragment source");
 
             String cloud = get(mod, "assets/game/shaders/cloudmap.vsh");
-            contains(cloud, "out vec4 shadowCoordsFar;", "cloud map");
-            contains(cloud, "out float blockBrightness;", "cloud map");
+            contains(cloud, "#include shadowcoords.vsh", "cloud map shared shadow include");
+            notContains(cloud, "out vec4 shadowCoordsFar;", "cloud map root must not duplicate include outputs");
+            contains(cloud, "out float blockBrightness;", "cloud map block brightness");
             contains(cloud, "shadowCoordsFar = vec4(0.0);", "cloud map defaults");
 
             // Survival source files must override the shared vanilla "game" domain.
