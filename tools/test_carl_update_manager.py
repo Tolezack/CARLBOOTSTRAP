@@ -21,8 +21,10 @@ def main() -> None:
     notes = (ROOT.parent / "UPDATE_NOTES.md").read_text(encoding="utf-8")
 
     for token in (
-        "/releases?per_page=50", "carlbootstrap-pilot-", "CARLBOOTSTRAP-ARM64-piloto.apk",
-        "tokenForUpdateChecks", "APK-SHA256", "/releases/assets/", "MessageDigest",
+        "/actions/artifacts?per_page=100", "CARLBOOTSTRAP-UPDATE-", "size_in_bytes",
+        "workflow_run", "/actions/runs/", "conclusion", "/contents/UPDATE_NOTES.md?ref=",
+        "tokenForUpdateChecks", "/actions/artifacts/", "ZipInputStream",
+        "readZipEntryLimited", "sha256File", "MessageDigest",
         "SHA-256 do APK não confere", "getPackageArchiveInfo", "sameSigningCertificates",
         "getLongVersionCode", "PackageInstaller", "USER_ACTION_REQUIRED",
         "canRequestPackageInstalls", "ACTION_MANAGE_UNKNOWN_APP_SOURCES",
@@ -45,16 +47,21 @@ def main() -> None:
     assert "android:exported=\"false\"" in patcher
 
     assert "UPDATE_NOTES.md" in workflow
-    assert "APK-SHA256:" in workflow
-    assert "VersionName:" in workflow
-    assert "Android versionCode:" in workflow
+    assert "actions/upload-artifact@v4" in workflow
+    assert "CARLBOOTSTRAP-UPDATE-" in workflow
+    assert "sha256sum result/CARLBOOTSTRAP-ARM64-piloto.apk" in workflow
+    assert "retention-days: 90" in workflow
+    assert "actions/upload-artifact@v4" in workflow
+    assert "APK-SHA256:" in updater
+    assert "Contents: Read e Actions: Read" in updater
+    assert "PackageInstaller" in notes
     assert "CARLBOOTSTRAP-ARM64-piloto.apk" in workflow
     assert "PackageInstaller" in notes
     assert "preserva os dados" in notes
 
     ast.parse(patcher, filename="patch_folder_menu.py")
     json.loads('{"name":"CARLBOOTSTRAP self-update test","ok":true}')
-    print("PASS: private release lookup, notes, APK integrity/signature checks, Android installer and manifest integration")
+    print("PASS: private Actions artifact lookup, update notes, APK integrity/signature checks, Android installer and manifest integration")
 
 
 if __name__ == "__main__":
