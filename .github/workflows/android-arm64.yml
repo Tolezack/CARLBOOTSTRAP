@@ -2,6 +2,9 @@ name: Build CARLBOOTSTRAP ARM64 (dnbootstrap pilot)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: write
