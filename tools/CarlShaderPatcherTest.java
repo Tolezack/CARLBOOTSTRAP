@@ -183,6 +183,29 @@ public final class CarlShaderPatcherTest {
                 + "#include fogandlight.fsh\nvoid main() {}\n"
                 + "// SURVIVAL FRAGMENT MUST MATCH\n");
 
+        put(assets, "game/shaders/standard.vsh",
+                "#version 330 core\n"
+                + "out vec2 uv;\n"
+                + "void main () { uv = vec2(0.0); gl_Position = vec4(0.0); }\n"
+                + "// GAME STANDARD MUST LOSE\n");
+        put(assets, "game/shaders/standard.fsh",
+                "#version 330 core\nvoid main () {}\n");
+        put(assets, "survival/shaders/standard.vsh",
+                "#version 330 core\n"
+                + "#if SHADOWQUALITY > 1\n"
+                + "#include shadowcoords.vsh\n"
+                + "#endif\n"
+                + "#include fogandlight.vsh\n"
+                + "out vec2 uv;\n"
+                + "void main () { uv = vec2(0.0); gl_Position = vec4(0.0); }\n"
+                + "// SURVIVAL STANDARD MUST WIN\n");
+        put(assets, "survival/shaders/standard.fsh",
+                "#version 330 core\n"
+                + "#if SHADOWQUALITY > 1\n"
+                + "#include fogandlight.fsh\n"
+                + "#endif\n"
+                + "void main () {}\n");
+
         // Regression: the vertex include alone can reference shadowCoordsNear.
         put(assets, "survival/shaders/fogvertexonly.vsh",
                 "#version 330 core\n"
@@ -202,14 +225,24 @@ public final class CarlShaderPatcherTest {
             if (patched < 8) throw new AssertionError("expected core shaders to be patched, got " + patched);
 
             File mod = new File(game, "Mods/CarlShaderCompat");
+            String standardVertex = get(mod, "assets/game/shaders/standard.vsh");
+            contains(standardVertex, "SURVIVAL STANDARD MUST WIN", "SurvivalCoreSystem standard source priority");
+            contains(standardVertex, "#define CARLBOOTSTRAP_SHADOW_OUTPUTS_DEFINED", "standard vertex guarded shadow outputs");
+            contains(standardVertex, "out vec4 shadowCoordsNear;", "standard vertex near shadow output");
+            contains(standardVertex, "#define CARLBOOTSTRAP_BRIGHTNESS_OUTPUT_DEFINED", "standard vertex guarded brightness output");
+            notContains(standardVertex, "GAME STANDARD MUST LOSE", "SurvivalCoreSystem standard source priority");
+            String standardFragment = get(mod, "assets/game/shaders/standard.fsh");
+            contains(standardFragment, "#define CARLBOOTSTRAP_SHADOW_INPUTS_DEFINED", "standard fragment guarded shadow inputs");
+            contains(standardFragment, "in vec4 shadowCoordsNear;", "standard fragment near shadow input");
+
             String shadow = get(mod, "assets/game/shaderincludes/shadowcoords.vsh");
+            contains(shadow, "#define CARLBOOTSTRAP_SHADOW_OUTPUTS_DEFINED", "shadow include guard");
             contains(shadow, "out vec4 shadowCoordsFar;", "shadow include");
             contains(shadow, "out vec4 shadowCoordsNear;", "shadow include");
-            notContains(shadow, "#if SHADOWQUALITY > 0\nuniform float shadowRangeFar;\nuniform mat4 toShadowMapSpaceMatrixFar;\nout vec4",
-                    "shadow include conditional varying");
 
             String fogFragment = get(mod, "assets/game/shaderincludes/fogandlight.fsh");
             contains(fogFragment, "// CARLBOOTSTRAP: unconditional shadow inputs", "fog fragment");
+            contains(fogFragment, "#define CARLBOOTSTRAP_SHADOW_INPUTS_DEFINED", "fog fragment input guard");
             contains(fogFragment, "in vec4 shadowCoordsFar;", "fog fragment");
             contains(fogFragment, "in vec4 shadowCoordsNear;", "fog fragment");
 

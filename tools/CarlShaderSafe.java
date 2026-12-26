@@ -36,6 +36,7 @@ public final class CarlShaderSafe {
         try {
             int files = CarlShaderPatcher.install(gameDir);
             Log.i(TAG, "GLSL_COMPAT ready: overlay files=" + files
+                    + "; SurvivalCoreSystem standard shader and guarded shadow varyings covered"
                     + "; shadowMapQuality and ssaoQuality were not changed");
         } catch (Exception e) {
             Log.e(TAG, "GLSL_COMPAT could not be installed; original game shaders were not modified", e);

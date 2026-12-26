@@ -29,6 +29,9 @@ public final class CarlShaderPatcher {
     private static final String MOD_ID = "carlshadercompat";
     private static final String MOD_FOLDER = "CarlShaderCompat";
     private static final String MARKER = ".carlbootstrap-generated";
+    private static final String SHADOW_OUTPUT_GUARD = "CARLBOOTSTRAP_SHADOW_OUTPUTS_DEFINED";
+    private static final String BRIGHTNESS_OUTPUT_GUARD = "CARLBOOTSTRAP_BRIGHTNESS_OUTPUT_DEFINED";
+    private static final String SHADOW_INPUT_GUARD = "CARLBOOTSTRAP_SHADOW_INPUTS_DEFINED";
 
     private CarlShaderPatcher() { }
 
@@ -79,6 +82,8 @@ public final class CarlShaderPatcher {
             requireGenerated(generated, "game/shaders/celestialobject.fsh");
             requireGenerated(generated, "game/shaders/cloudmap.vsh");
             requireGenerated(generated, "game/shaders/machinegear.vsh");
+            requireGenerated(generated, "game/shaders/standard.vsh");
+            requireGenerated(generated, "game/shaders/standard.fsh");
 
             String modInfo = "{\n"
                     + "  \"type\": \"content\",\n"
@@ -164,6 +169,13 @@ public final class CarlShaderPatcher {
      * writing two different files to one mod path and pairing a vertex shader
      * with a fragment shader from a different source root.
      */
+    /**
+     * Collects the effective vanilla shader files before patching them.
+     *
+     * All vanilla folders resolve in the "game" asset domain. Resolve duplicate
+     * names first (game -> creative -> survival), then patch the winning vertex
+     * and fragment as a pair. SurvivalCoreSystem explicitly compiles "standard".
+     */
     private static int patchShaderDomains(File assetsRoot, File modRoot,
                                           Set<String> generated) throws IOException {
         Map<String, Path> effectiveVertices = new TreeMap<>();
@@ -204,22 +216,25 @@ public final class CarlShaderPatcher {
             Path fragmentSource = effectiveFragments.get(fragmentPath);
             String fragment = fragmentSource == null ? "" : readText(fragmentSource.toFile());
 
+            boolean standardShader = shaderPath.equals("standard.vsh");
             boolean importsShadowCoords = hasInclude(vertex, "shadowcoords.vsh");
             boolean importsFogVertex = hasInclude(vertex, "fogandlight.vsh");
             boolean fragmentNeedsFog = hasInclude(fragment, "fogandlight.fsh");
+            boolean referencesShadow = vertex.contains("shadowCoordsFar")
+                    || vertex.contains("shadowCoordsNear")
+                    || vertex.contains("blockBrightness")
+                    || fragment.contains("shadowCoordsFar")
+                    || fragment.contains("shadowCoordsNear")
+                    || fragment.contains("blockBrightness");
             boolean cloudMap = shaderPath.equals("cloudmap.vsh");
 
-            // A vertex shader may use fogandlight.vsh without a matching fogandlight.fsh.
-            // That include still references shadow varyings, so it must receive declarations.
-            if (!fragmentNeedsFog && !importsShadowCoords && !importsFogVertex) continue;
+            // Conditional includes may disappear during GLSL preprocessing. The root
+            // shaders therefore get their own macro-guarded varying declarations too.
+            if (!standardShader && !fragmentNeedsFog && !importsShadowCoords
+                    && !importsFogVertex && !referencesShadow) continue;
 
-            String patched = vertex;
-            if (!importsShadowCoords) {
-                patched = ensureShadowOutputs(patched, overlayPath);
-            }
-            if (!importsFogVertex) {
-                patched = ensureBlockBrightnessOutput(patched, overlayPath);
-            }
+            String patched = ensureShadowOutputs(vertex, overlayPath);
+            patched = ensureBlockBrightnessOutput(patched, overlayPath);
             patched = initializeShadowVaryings(patched, overlayPath);
 
             if (shaderPath.equals("nightsky.vsh")) {
@@ -237,11 +252,14 @@ public final class CarlShaderPatcher {
             generated.add(overlayPath);
             count++;
 
-            if (shaderPath.equals("celestialobject.vsh")) {
-                if (fragmentSource == null) {
-                    throw new IOException("celestialobject.fsh não encontrado no conjunto efetivo de assets");
+            if (standardShader && fragmentSource == null) {
+                throw new IOException("standard.fsh não encontrado no conjunto efetivo de assets");
+            }
+            if (fragmentSource != null && (standardShader || fragmentNeedsFog || referencesShadow)) {
+                String fragmentPatched = ensureShadowInputs(fragment, "game/shaders/" + fragmentPath);
+                if (shaderPath.equals("celestialobject.vsh")) {
+                    fragmentPatched = patchCelestialFragment(fragmentPatched);
                 }
-                String fragmentPatched = patchCelestialFragment(fragment);
                 String overlayFragmentPath = "game/shaders/" + fragmentPath;
                 writeOverlay(modRoot, overlayFragmentPath, fragmentPatched);
                 generated.add(overlayFragmentPath);
@@ -253,113 +271,114 @@ public final class CarlShaderPatcher {
     }
 
     private static String patchShadowCoords(String source) throws IOException {
-        if (source.contains("// CARLBOOTSTRAP: unconditional shadow outputs")
-                || hasUnconditionalDeclaration(source, "out vec4 shadowCoordsFar;")
-                && hasUnconditionalDeclaration(source, "out vec4 shadowCoordsNear;")) return source;
-
-        String pattern = "(?s)#if\\s+SHADOWQUALITY\\s*>\\s*0\\s*\\R"
-                + "\\s*uniform float shadowRangeFar;\\s*\\R"
-                + "\\s*uniform mat4 toShadowMapSpaceMatrixFar;\\s*\\R"
-                + "\\s*out vec4 shadowCoordsFar;\\s*\\R#endif\\s*"
-                + "#if\\s+SHADOWQUALITY\\s*>\\s*1\\s*\\R"
-                + "\\s*uniform float shadowRangeNear;\\s*\\R"
-                + "\\s*uniform mat4 toShadowMapSpaceMatrixNear;\\s*\\R"
-                + "\\s*out vec4 shadowCoordsNear;\\s*\\R#endif";
-        String replacement = "// CARLBOOTSTRAP: unconditional shadow outputs\n"
+        if (source.contains(SHADOW_OUTPUT_GUARD)) return source;
+        source = removeDeclarationLines(source,
+                "out vec4 shadowCoordsFar;", "out vec4 shadowCoordsNear;");
+        String declarations = "// CARLBOOTSTRAP: unconditional shadow outputs\n"
+                + "#ifndef " + SHADOW_OUTPUT_GUARD + "\n"
+                + "#define " + SHADOW_OUTPUT_GUARD + "\n"
                 + "out vec4 shadowCoordsFar;\n"
                 + "out vec4 shadowCoordsNear;\n"
-                + "#if SHADOWQUALITY > 0\n"
-                + "uniform float shadowRangeFar;\n"
-                + "uniform mat4 toShadowMapSpaceMatrixFar;\n"
-                + "#endif\n"
-                + "#if SHADOWQUALITY > 1\n"
-                + "uniform float shadowRangeNear;\n"
-                + "uniform mat4 toShadowMapSpaceMatrixNear;\n"
-                + "#endif";
-        return replaceOne(source, pattern, replacement, "shadowcoords.vsh declarations");
+                + "#endif\n";
+        return insertAfterVersionOrAtStart(source, declarations, "shadowcoords.vsh declarations");
     }
 
     private static String patchFogVertex(String source) throws IOException {
-        if (source.contains("// CARLBOOTSTRAP: unconditional block brightness output")
-                || hasUnconditionalDeclaration(source, "out float blockBrightness;")) return source;
-        String pattern = "(?s)#if\\s+SHADOWQUALITY\\s*>\\s*0\\s*\\R"
-                + "\\s*out float blockBrightness;\\s*\\R#endif";
-        return replaceOne(source, pattern,
-                "// CARLBOOTSTRAP: unconditional block brightness output\nout float blockBrightness;",
-                "fogandlight.vsh blockBrightness");
+        if (source.contains(BRIGHTNESS_OUTPUT_GUARD)) return source;
+        source = removeDeclarationLines(source, "out float blockBrightness;");
+        String declaration = "// CARLBOOTSTRAP: unconditional block brightness output\n"
+                + "#ifndef " + BRIGHTNESS_OUTPUT_GUARD + "\n"
+                + "#define " + BRIGHTNESS_OUTPUT_GUARD + "\n"
+                + "out float blockBrightness;\n"
+                + "#endif\n";
+        return insertAfterVersionOrAtStart(source, declaration, "fogandlight.vsh blockBrightness");
     }
 
     private static String patchFogFragment(String source) throws IOException {
-        if (source.contains("// CARLBOOTSTRAP: unconditional shadow inputs")
-                || hasUnconditionalDeclaration(source, "in float blockBrightness;")
-                && hasUnconditionalDeclaration(source, "in vec4 shadowCoordsFar;")
-                && hasUnconditionalDeclaration(source, "in vec4 shadowCoordsNear;")) return source;
-
-        String farPattern = "(?s)#if\\s+SHADOWQUALITY\\s*>\\s*0\\s*\\R"
-                + "\\s*in float blockBrightness;\\s*\\R"
-                + "\\s*in vec4 shadowCoordsFar;\\s*\\R";
-        source = replaceOne(source, farPattern,
-                "// CARLBOOTSTRAP: unconditional shadow inputs\n"
+        if (source.contains(SHADOW_INPUT_GUARD)) return source;
+        source = removeDeclarationLines(source,
+                "in float blockBrightness;", "in vec4 shadowCoordsFar;", "in vec4 shadowCoordsNear;");
+        String declarations = "// CARLBOOTSTRAP: unconditional shadow inputs\n"
+                + "#ifndef " + SHADOW_INPUT_GUARD + "\n"
+                + "#define " + SHADOW_INPUT_GUARD + "\n"
                 + "in float blockBrightness;\n"
                 + "in vec4 shadowCoordsFar;\n"
-                + "#if SHADOWQUALITY > 0\n",
-                "fogandlight.fsh far inputs");
-
-        String nearPattern = "(?s)#if\\s+SHADOWQUALITY\\s*>\\s*1\\s*\\R"
-                + "\\s*in vec4 shadowCoordsNear;\\s*\\R";
-        return replaceOne(source, nearPattern,
-                "in vec4 shadowCoordsNear;\n#if SHADOWQUALITY > 1\n",
-                "fogandlight.fsh near input");
+                + "in vec4 shadowCoordsNear;\n"
+                + "#endif\n";
+        return insertAfterVersionOrAtStart(source, declarations, "fogandlight.fsh shadow inputs");
     }
 
     private static String ensureShadowOutputs(String source, String path) throws IOException {
-        String conditionalPair = "(?s)#if\\s+SHADOWQUALITY\\s*>\\s*0\\s*\\R"
-                + "\\s*out vec4 shadowCoordsFar;\\s*\\R#endif\\s*"
-                + "#if\\s+SHADOWQUALITY\\s*>\\s*1\\s*\\R"
-                + "\\s*out vec4 shadowCoordsNear;\\s*\\R#endif";
-        if (Pattern.compile(conditionalPair).matcher(source).find()) {
-            return replaceOne(source, conditionalPair,
-                    "// CARLBOOTSTRAP: unconditional shadow outputs\n"
-                    + "out vec4 shadowCoordsFar;\n"
-                    + "out vec4 shadowCoordsNear;",
-                    path + " shadow output declarations");
-        }
-
-        boolean hasFar = Pattern.compile("(?m)^\\s*out vec4 shadowCoordsFar;\\s*$").matcher(source).find();
-        boolean hasNear = Pattern.compile("(?m)^\\s*out vec4 shadowCoordsNear;\\s*$").matcher(source).find();
-        boolean farUnconditional = hasUnconditionalDeclaration(source, "out vec4 shadowCoordsFar;");
-        boolean nearUnconditional = hasUnconditionalDeclaration(source, "out vec4 shadowCoordsNear;");
-        if (farUnconditional && nearUnconditional) return source;
-        if (hasFar || hasNear) {
-            throw new IOException(path + ": declaração de shadowCoords existe, mas não está "
-                    + "no formato seguro esperado; revisão manual necessária");
-        }
-        return insertBeforeMain(source,
-                "// CARLBOOTSTRAP: unconditional shadow outputs\n"
+        if (source.contains(SHADOW_OUTPUT_GUARD)) return source;
+        source = removeDeclarationLines(source,
+                "out vec4 shadowCoordsFar;", "out vec4 shadowCoordsNear;");
+        String declarations = "// CARLBOOTSTRAP: unconditional shadow outputs\n"
+                + "#ifndef " + SHADOW_OUTPUT_GUARD + "\n"
+                + "#define " + SHADOW_OUTPUT_GUARD + "\n"
                 + "out vec4 shadowCoordsFar;\n"
-                + "out vec4 shadowCoordsNear;\n",
-                path + " shadow output insertion");
+                + "out vec4 shadowCoordsNear;\n"
+                + "#endif\n";
+        return insertAfterVersionOrAtStart(source, declarations, path + " shadow outputs");
     }
 
     private static String ensureBlockBrightnessOutput(String source, String path) throws IOException {
-        if (hasUnconditionalDeclaration(source, "out float blockBrightness;")) return source;
-        boolean declared = Pattern.compile("(?m)^\\s*out float blockBrightness;\\s*$")
-                .matcher(source).find();
-        if (declared) {
-            String conditional = "(?s)#if\\s+SHADOWQUALITY\\s*>\\s*0\\s*\\R"
-                    + "\\s*out float blockBrightness;\\s*\\R#endif";
-            if (Pattern.compile(conditional).matcher(source).find()) {
-                return replaceOne(source, conditional,
-                        "// CARLBOOTSTRAP: unconditional block brightness output\n"
-                        + "out float blockBrightness;",
-                        path + " blockBrightness declaration");
-            }
-            throw new IOException(path + ": blockBrightness existe em uma condição não reconhecida");
+        if (source.contains(BRIGHTNESS_OUTPUT_GUARD)) return source;
+        source = removeDeclarationLines(source, "out float blockBrightness;");
+        String declaration = "// CARLBOOTSTRAP: unconditional block brightness output\n"
+                + "#ifndef " + BRIGHTNESS_OUTPUT_GUARD + "\n"
+                + "#define " + BRIGHTNESS_OUTPUT_GUARD + "\n"
+                + "out float blockBrightness;\n"
+                + "#endif\n";
+        return insertAfterVersionOrAtStart(source, declaration, path + " blockBrightness");
+    }
+
+    private static String ensureShadowInputs(String source, String path) throws IOException {
+        if (source.contains(SHADOW_INPUT_GUARD)) return source;
+        source = removeDeclarationLines(source,
+                "in float blockBrightness;", "in vec4 shadowCoordsFar;", "in vec4 shadowCoordsNear;");
+        String declarations = "// CARLBOOTSTRAP: unconditional shadow inputs\n"
+                + "#ifndef " + SHADOW_INPUT_GUARD + "\n"
+                + "#define " + SHADOW_INPUT_GUARD + "\n"
+                + "in float blockBrightness;\n"
+                + "in vec4 shadowCoordsFar;\n"
+                + "in vec4 shadowCoordsNear;\n"
+                + "#endif\n";
+        return insertAfterVersionOrAtStart(source, declarations, path + " shadow inputs");
+    }
+
+    private static String removeDeclarationLines(String source, String... declarations) {
+        for (String declaration : declarations) {
+            Pattern pattern = Pattern.compile("(?m)^[\\t ]*" + Pattern.quote(declaration)
+                    + "[\\t ]*(?:\\r?\\n|$)");
+            source = pattern.matcher(source).replaceAll("");
         }
-        return insertBeforeMain(source,
-                "// CARLBOOTSTRAP: unconditional block brightness output\n"
-                + "out float blockBrightness;\n",
-                path + " blockBrightness insertion");
+        return source;
+    }
+
+    private static String insertAfterVersionOrAtStart(String source, String text,
+                                                       String label) throws IOException {
+        Pattern version = Pattern.compile("(?m)^[\\t ]*#version[^\\r\\n]*(?:\\r?\\n|$)");
+        Matcher matcher = version.matcher(source);
+        if (matcher.find()) {
+            int insertion = matcher.end();
+            int cursor = insertion;
+            String[] lines = source.substring(insertion).split("(?<=\\n)", -1);
+            for (String line : lines) {
+                String trimmed = line.trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("//")
+                        || trimmed.startsWith("/*") || trimmed.startsWith("*")
+                        || trimmed.startsWith("#extension")) {
+                    cursor += line.length();
+                } else {
+                    break;
+                }
+            }
+            return source.substring(0, cursor) + text + source.substring(cursor);
+        }
+        if (source.isEmpty()) {
+            throw new IOException(label + ": arquivo shader vazio");
+        }
+        return text + source;
     }
 
     private static String initializeShadowVaryings(String source, String path) throws IOException {
