@@ -1,0 +1,366 @@
+using System;
+using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
+
+namespace CarlShadows
+{
+    /// <summary>
+    /// Client-only prototype. Builds a low-resolution light-occlusion mesh from
+    /// nearby world blocks and draws it directly over the terrain. It does not
+    /// enable or modify the engine's native shadow-map setting.
+    /// </summary>
+    public sealed class CarlShadowsModSystem : ModSystem
+    {
+        private ICoreClientAPI _api;
+        private CarlShadowsRenderer _renderer;
+
+        public override bool ShouldLoad(EnumAppSide forSide)
+        {
+            return forSide == EnumAppSide.Client;
+        }
+
+        public override void StartClientSide(ICoreClientAPI api)
+        {
+            base.StartClientSide(api);
+            _api = api;
+
+            try
+            {
+                _renderer = new CarlShadowsRenderer(api);
+                api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
+                api.Logger.Notification("[CARL Shadows] Renderer registered. Vanilla shadow maps remain untouched.");
+            }
+            catch (Exception exception)
+            {
+                api.Logger.Error("[CARL Shadows] Renderer could not be initialized: {0}", exception);
+                _renderer?.Dispose();
+                _renderer = null;
+            }
+        }
+
+        public override void Dispose()
+        {
+            if (_api != null && _renderer != null)
+            {
+                _api.Event.UnregisterRenderer(_renderer, EnumRenderStage.Opaque);
+                _renderer.Dispose();
+            }
+
+            _renderer = null;
+            _api = null;
+            base.Dispose();
+        }
+    }
+
+    internal sealed class CarlShadowsRenderer : IRenderer
+    {
+        private const int GridSize = 32;
+        private const float GridRadius = 20f;
+        private const float RayStep = 1f;
+        private const float RayLength = 24f;
+        private const float RefreshIntervalMs = 900f;
+        private const float MaxPlayerDrift = 1.25f;
+
+        private const string VertexShaderSource = @"#version 330 core
+layout(location = 0) in vec3 vertexPosition;
+layout(location = 2) in vec4 vertexColor;
+
+uniform mat4 projectionMatrix;
+uniform mat4 viewMatrix;
+uniform mat4 modelMatrix;
+
+out float shadowVertexAlpha;
+
+void main()
+{
+    shadowVertexAlpha = vertexColor.a;
+    gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(vertexPosition, 1.0);
+}";
+
+        private const string FragmentShaderSource = @"#version 330 core
+in float shadowVertexAlpha;
+
+uniform float shadowOpacity;
+
+out vec4 fragColor;
+
+void main()
+{
+    float alpha = clamp(shadowVertexAlpha * shadowOpacity, 0.0, 1.0);
+    fragColor = vec4(0.012, 0.016, 0.012, alpha);
+}";
+
+        private readonly ICoreClientAPI _api;
+        private IShaderProgram _program;
+        private MeshRef _terrainShadowMesh;
+        private double _meshOriginX;
+        private double _meshOriginY;
+        private double _meshOriginZ;
+        private long _lastRefreshMs;
+        private float _lastHour = -100f;
+        private bool _disposed;
+        private bool _loggedFirstMesh;
+
+        public double RenderOrder => 0.48;
+        public int RenderRange => 48;
+
+        public CarlShadowsRenderer(ICoreClientAPI api)
+        {
+            _api = api ?? throw new ArgumentNullException(nameof(api));
+            CreateShader();
+        }
+
+        private void CreateShader()
+        {
+            IShader vertex = _api.Shader.NewShader(EnumShaderType.VertexShader);
+            vertex.Code = VertexShaderSource;
+
+            IShader fragment = _api.Shader.NewShader(EnumShaderType.FragmentShader);
+            fragment.Code = FragmentShaderSource;
+
+            _program = _api.Shader.NewShaderProgram();
+            _program.VertexShader = vertex;
+            _program.FragmentShader = fragment;
+
+            if (!_program.Compile())
+            {
+                throw new InvalidOperationException("The CARL Shadows GLSL program did not compile.");
+            }
+
+            _api.Shader.RegisterMemoryShaderProgram("carlshadows", _program);
+        }
+
+        public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
+        {
+            if (_disposed || stage != EnumRenderStage.Opaque || _program == null) return;
+
+            try
+            {
+                EntityAgent player = _api.World?.Player?.Entity;
+                if (player == null || player.Pos == null) return;
+
+                float hour = (float)_api.World.Calendar.HourOfDay;
+                long now = _api.ElapsedMilliseconds;
+                double dx = player.Pos.X - _meshOriginX;
+                double dz = player.Pos.Z - _meshOriginZ;
+                bool moved = _terrainShadowMesh == null
+                    || dx * dx + dz * dz >= MaxPlayerDrift * MaxPlayerDrift;
+
+                if (_terrainShadowMesh == null
+                    || moved
+                    || now - _lastRefreshMs >= (long)RefreshIntervalMs
+                    || Math.Abs(hour - _lastHour) >= 0.04f)
+                {
+                    RebuildTerrainShadowMesh(player, hour, now);
+                }
+
+                if (_terrainShadowMesh == null) return;
+
+                float[] model = IdentityMatrix();
+                model[12] = (float)(_meshOriginX - player.Pos.X);
+                model[13] = (float)(_meshOriginY - player.Pos.Y);
+                model[14] = (float)(_meshOriginZ - player.Pos.Z);
+
+                IRenderAPI render = _api.Render;
+                _program.Use();
+                _program.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
+                _program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
+                _program.UniformMatrix("modelMatrix", model);
+                _program.Uniform("shadowOpacity", 0.30f);
+
+                render.GLEnableDepthTest();
+                render.GLDepthMask(false);
+                render.GlToggleBlend(true, EnumBlendMode.Standard);
+                render.RenderMesh(_terrainShadowMesh);
+                render.GlToggleBlend(false, EnumBlendMode.Standard);
+                render.GLDepthMask(true);
+                _program.Stop();
+            }
+            catch (Exception exception)
+            {
+                try
+                {
+                    _api.Render.GlToggleBlend(false, EnumBlendMode.Standard);
+                    _api.Render.GLDepthMask(true);
+                    _program?.Stop();
+                }
+                catch
+                {
+                    // A failed frame must not terminate the game render loop.
+                }
+
+                if (!_loggedFirstMesh)
+                {
+                    _api.Logger.Warning("[CARL Shadows] Shadow frame skipped: {0}", exception.Message);
+                    _loggedFirstMesh = true;
+                }
+            }
+        }
+
+        private void RebuildTerrainShadowMesh(EntityAgent player, float hour, long now)
+        {
+            double phase = (hour - 6.0) * Math.PI / 12.0;
+            float daylight = (float)Math.Sin(phase);
+            if (daylight < 0f) daylight = 0f;
+
+            if (daylight < 0.015f)
+            {
+                DeleteTerrainMesh();
+                _meshOriginX = player.Pos.X;
+                _meshOriginY = player.Pos.Y;
+                _meshOriginZ = player.Pos.Z;
+                _lastRefreshMs = now;
+                _lastHour = hour;
+                return;
+            }
+
+            float sunAzimuthX = (float)Math.Cos(phase);
+            float sunAzimuthZ = (float)Math.Sin(phase);
+            float sunAltitude = 0.12f + daylight * 1.08f;
+            float verticalSlope = (float)Math.Tan(sunAltitude);
+
+            double originX = player.Pos.X;
+            double originY = player.Pos.Y;
+            double originZ = player.Pos.Z;
+
+            MeshData meshData = BuildTerrainMesh(
+                originX, originY, originZ,
+                sunAzimuthX, sunAzimuthZ, verticalSlope);
+
+            MeshRef newMesh = null;
+            try
+            {
+                newMesh = _api.Render.UploadMesh(meshData);
+            }
+            finally
+            {
+                meshData.Dispose();
+            }
+
+            DeleteTerrainMesh();
+            _terrainShadowMesh = newMesh;
+            _meshOriginX = originX;
+            _meshOriginY = originY;
+            _meshOriginZ = originZ;
+            _lastRefreshMs = now;
+            _lastHour = hour;
+        }
+
+        private MeshData BuildTerrainMesh(
+            double originX,
+            double originY,
+            double originZ,
+            float sunX,
+            float sunZ,
+            float verticalSlope)
+        {
+            int vertexCount = GridSize * GridSize;
+            int indexCount = (GridSize - 1) * (GridSize - 1) * 6;
+            MeshData data = new MeshData(vertexCount, indexCount, false, true, true, false);
+            data.mode = EnumDrawMode.Triangles;
+            data.XyzStatic = true;
+            data.UvStatic = true;
+            data.RgbaStatic = true;
+            data.IndicesStatic = true;
+
+            float spacing = (GridRadius * 2f) / (GridSize - 1);
+            float half = (GridSize - 1) * 0.5f;
+            IBlockAccessor blocks = _api.World.BlockAccessor;
+
+            for (int z = 0; z < GridSize; z++)
+            {
+                for (int x = 0; x < GridSize; x++)
+                {
+                    float localX = (x - half) * spacing;
+                    float localZ = (z - half) * spacing;
+                    int worldX = (int)Math.Floor(originX + localX);
+                    int worldZ = (int)Math.Floor(originZ + localZ);
+                    int terrainY = blocks.GetTerrainMapheightAt(worldX, worldZ);
+
+                    if (terrainY < 0) terrainY = 0;
+
+                    bool occluded = IsPointOccluded(
+                        blocks, worldX, terrainY, worldZ,
+                        sunX, sunZ, verticalSlope);
+
+                    byte alpha = occluded ? (byte)220 : (byte)0;
+                    data.AddVertex(
+                        localX,
+                        (float)(terrainY + 0.035 - originY),
+                        localZ,
+                        x / (float)(GridSize - 1),
+                        z / (float)(GridSize - 1),
+                        new byte[] { 12, 16, 12, alpha });
+                }
+            }
+
+            for (int z = 0; z < GridSize - 1; z++)
+            {
+                for (int x = 0; x < GridSize - 1; x++)
+                {
+                    int a = z * GridSize + x;
+                    int b = a + 1;
+                    int c = a + GridSize + 1;
+                    int d = a + GridSize;
+
+                    // Winding is upward-facing for a grid laid out in the X/Z plane.
+                    data.AddIndices(a, d, c, a, c, b);
+                }
+            }
+
+            return data;
+        }
+
+        private bool IsPointOccluded(
+            IBlockAccessor blocks,
+            int worldX,
+            int terrainY,
+            int worldZ,
+            float sunX,
+            float sunZ,
+            float verticalSlope)
+        {
+            for (float distance = 1.5f; distance <= RayLength; distance += RayStep)
+            {
+                int sampleX = (int)Math.Floor(worldX + sunX * distance);
+                int sampleZ = (int)Math.Floor(worldZ + sunZ * distance);
+                int sampleY = (int)Math.Floor(terrainY + 1.0f + verticalSlope * distance);
+
+                Block block = blocks.GetBlock(sampleX, sampleY, sampleZ);
+                if (block != null && block.Id != 0) return true;
+            }
+
+            return false;
+        }
+
+        private static float[] IdentityMatrix()
+        {
+            return new float[]
+            {
+                1f, 0f, 0f, 0f,
+                0f, 1f, 0f, 0f,
+                0f, 0f, 1f, 0f,
+                0f, 0f, 0f, 1f
+            };
+        }
+
+        private void DeleteTerrainMesh()
+        {
+            if (_terrainShadowMesh == null) return;
+
+            _api.Render.DeleteMesh(_terrainShadowMesh);
+            _terrainShadowMesh = null;
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+
+            DeleteTerrainMesh();
+            _program?.Dispose();
+            _program = null;
+        }
+    }
+}
