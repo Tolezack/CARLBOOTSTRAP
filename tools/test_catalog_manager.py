@@ -54,6 +54,11 @@ def main() -> None:
     assert "containsModInfo" in catalog
     assert "modinfo.json" in catalog
     assert "showInstalledMods" in catalog
+    assert "addModConfigButton" in catalog
+    assert "CarlModConfigEditor.findConfigs" in catalog
+    assert "CarlModConfigEditor.show" in catalog
+    assert "readModId(File source)" in catalog
+    assert "file.isDirectory()" in catalog
     assert "confirmRemove" in catalog
     assert "addCarlShadowsLocalOption" in catalog
     assert "confirmInstallCarlShadows" in catalog
