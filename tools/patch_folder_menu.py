@@ -74,11 +74,11 @@ def patch(root: Path) -> None:
                + xml[manifest_open.end():])
     # PackageInstaller is used for in-place APK updates; Android still requires user approval.
     if "android.permission.REQUEST_INSTALL_PACKAGES" not in xml:
-        manifest_open = re.search(r"<manifest\\b[^>]*>", xml)
+        manifest_open = re.search(r"<manifest\b[^>]*>", xml)
         if not manifest_open:
             raise RuntimeError("Cannot find manifest root to add REQUEST_INSTALL_PACKAGES")
         xml = (xml[:manifest_open.end()] +
-               '\\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
+               '\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
                + xml[manifest_open.end():])
     manifest.write_text(xml, "utf-8")
 
