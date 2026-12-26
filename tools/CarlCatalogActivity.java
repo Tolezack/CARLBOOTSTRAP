@@ -1206,14 +1206,14 @@ public final class CarlCatalogActivity extends Activity {
                 && new File(file, "modinfo.json").isFile());
         if (mods == null || mods.length == 0) {
             TextView empty = text(list, folder.isDirectory()
-                    ? "Nenhum ZIP de mod instalado nesta instância."
+                    ? "Nenhum mod instalado nesta instância."
                     : "A pasta Mods ainda não existe. Instale um mod pelo banco oficial.",
                     12, Color.WHITE);
             empty.setPadding(dp(12), dp(15), dp(12), dp(15));
             return;
         }
         Arrays.sort(mods, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
-        TextView count = text(list, mods.length + " MOD(S) ZIP INSTALADO(S)", 9, 0xffc4d7a5);
+        TextView count = text(list, mods.length + " MOD(S) INSTALADO(S)", 9, 0xffc4d7a5);
         count.setPadding(dp(4), dp(3), dp(4), dp(8));
         for (File file : mods) {
             LinearLayout row = new LinearLayout(this);
