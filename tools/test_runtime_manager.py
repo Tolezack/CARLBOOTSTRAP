@@ -53,7 +53,7 @@ def main():
     assert 'Importar runtime .NET 10 ARM64 Android (.tgz) — experimental' in settings_ui
     assert 'MAX_EXTRACTED = 1500L * 1024L * 1024L' in settings_ui
     assert 'private void extractRuntime10(Uri uri)' in settings_ui
-    assert 'java.io.File;' in instance_patch
+    assert 'CarlInstances.gameDir(this)' in instance_patch
     assert 'strstr(dotnetRoot, "dotnet-runtime10")' in native_patch
     assert 'hostfxr_initialize_for_dotnet_command_line' in native_patch
     assert 'hostfxr_run_app' in native_patch and 'hostfxr_close' in native_patch
