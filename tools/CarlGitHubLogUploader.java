@@ -282,10 +282,10 @@ public final class CarlGitHubLogUploader {
                    String rateLimitRemaining, String rateLimitReset, String retryAfter) {
             this.code = code;
             this.body = body;
-            this.acceptedPermissions = acceptedPermissions;
-            this.rateLimitRemaining = rateLimitRemaining;
-            this.rateLimitReset = rateLimitReset;
-            this.retryAfter = retryAfter;
+            this.acceptedPermissions = emptyIfNull(acceptedPermissions);
+            this.rateLimitRemaining = emptyIfNull(rateLimitRemaining);
+            this.rateLimitReset = emptyIfNull(rateLimitReset);
+            this.retryAfter = emptyIfNull(retryAfter);
         }
     }
 
@@ -338,6 +338,10 @@ public final class CarlGitHubLogUploader {
         }
     }
 
+    private static String emptyIfNull(String value) {
+        return value == null ? "" : value;
+    }
+
     private static IOException httpError(HttpResult result, String operation) {
         int code = result.code;
         String apiMessage = githubApiMessage(result.body);
@@ -351,7 +355,7 @@ public final class CarlGitHubLogUploader {
                             .append(result.rateLimitReset).append(")");
                 }
                 detail.append(".");
-            } else if (!result.retryAfter.isEmpty()) {
+            } else if (result.retryAfter != null && !result.retryAfter.isEmpty()) {
                 detail.append(" O GitHub pediu para aguardar ")
                         .append(result.retryAfter).append(" segundos antes de tentar novamente.");
             }

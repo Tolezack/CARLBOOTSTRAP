@@ -78,6 +78,11 @@ def main():
     assert "X-Accepted-GitHub-Permissions" in uploader
     assert "X-RateLimit-Remaining" in uploader
     assert "githubApiMessage" in uploader
+    assert "emptyIfNull(acceptedPermissions)" in uploader
+    assert "emptyIfNull(rateLimitRemaining)" in uploader
+    assert "emptyIfNull(rateLimitReset)" in uploader
+    assert "emptyIfNull(retryAfter)" in uploader
+    assert "result.retryAfter != null" in uploader
     assert "checkRepositoryAccess" not in uploader
     assert "Nada é enviado automaticamente." not in diagnostics
     print("PASS: crash diagnostics + private GitHub overwrite + encrypted token + upload deduplication")
