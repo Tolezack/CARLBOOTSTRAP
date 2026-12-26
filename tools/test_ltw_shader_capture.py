@@ -57,7 +57,9 @@ void glAttachShader( GLuint program, GLuint shader) {
     if(program_info == NULL || shader_info == NULL) return;
     if(shader_info->shader_type == GL_FRAGMENT_SHADER) program_info->frag_shader = shader;
 }
-void glGetShaderiv(GLuint shader, GLuint pname, GLint* params) {}
+void glGetShaderiv(GLuint shader, GLuint pname, GLint* params) {
+    (void)shader; (void)pname; (void)params;
+}
 static GLuint patch_fragdata_loc(program_info_t* program_info) {
     char* new_source = strdup("layout(location = 0) out vec4 fragColor;");
     GLuint patched_shader = es3_functions.glCreateShader(GL_FRAGMENT_SHADER);
