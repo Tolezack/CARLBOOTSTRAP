@@ -78,6 +78,10 @@ jobs:
         shell: bash
         run: python3 tools/test_carl_shadows_mod.py
 
+      - name: Validate authenticated CARLBOOTSTRAP self-updater
+        shell: bash
+        run: python3 tools/test_carl_update_manager.py
+
       - name: Add CARLBOOTSTRAP folder-import menu (SAF)
         shell: bash
         run: python3 tools/patch_folder_menu.py upstream
@@ -269,7 +273,19 @@ jobs:
           script: |
             const fs = require('fs');
             const path = require('path');
-            const tag = `carlbootstrap-pilot-${process.env.GITHUB_RUN_NUMBER}`;
+            const crypto = require('crypto');
+            const buildNumber = Number(process.env.GITHUB_RUN_NUMBER);
+            const versionName = `2.0.${buildNumber}`;
+            const versionCode = 1000 + buildNumber;
+            const tag = `carlbootstrap-pilot-${buildNumber}`;
+            const apkPath = 'result/CARLBOOTSTRAP-ARM64-piloto.apk';
+            const apkBytes = fs.readFileSync(apkPath);
+            const apkSha256 = crypto.createHash('sha256').update(apkBytes).digest('hex');
+            const notesPath = 'UPDATE_NOTES.md';
+            const updateNotes = fs.existsSync(notesPath)
+              ? fs.readFileSync(notesPath, 'utf8').trim()
+              : 'Correções e melhorias do CARLBOOTSTRAP.';
+            fs.writeFileSync(apkPath + '.sha256', apkSha256 + '  ' + path.basename(apkPath) + '\\n');
 
             let release;
             try {
@@ -288,11 +304,14 @@ jobs:
                 target_commitish: context.sha,
                 name: `CARLBOOTSTRAP ARM64 - piloto #${process.env.GITHUB_RUN_NUMBER}`,
                 body: [
-                  'APK de teste ARM64 compilado pelo workflow do CARLBOOTSTRAP.',
+                  `CARLBOOTSTRAP ${versionName}`,
                   '',
-                  `Commit: ${context.sha}`,
-                  'Testes GLSL e verificações do APK concluídos com sucesso.',
-                  'A compilação não substitui o teste real no Galaxy A16.'
+                  updateNotes,
+                  '',
+                  `VersionName: ${versionName}`,
+                  `Android versionCode: ${versionCode}`,
+                  `APK-SHA256: ${apkSha256}`,
+                  `Commit: ${context.sha}`
                 ].join('\\n'),
                 draft: false,
                 prerelease: true
@@ -302,6 +321,7 @@ jobs:
 
             const files = [
               ['result/CARLBOOTSTRAP-ARM64-piloto.apk', 'application/vnd.android.package-archive'],
+              ['result/CARLBOOTSTRAP-ARM64-piloto.apk.sha256', 'text/plain'],
               ['result/CarlBoost.zip', 'application/zip'],
               ['result/UPSTREAM_COMMIT.txt', 'text/plain'],
               ['result/DISCLAIMER.txt', 'text/plain']
