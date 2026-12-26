@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Independent voxel-light terrain shadows driven by Vintage Story's actual sun direction. Does not enable native shadow maps.",
+  "description": "Configurable translucent shadow overlay for terrain top surfaces. Uses the real sun direction and block occlusion. For dynamic shadows on vertical block faces and creatures, enable the Vintage Story native shadow-map quality in the launcher graphics settings.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.2.0",
+  "version": "0.3.0",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
