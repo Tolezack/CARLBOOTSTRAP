@@ -358,10 +358,29 @@ public final class CarlShaderPatcher {
                     || fragment.contains("rgbaFog");
             boolean cloudMap = shaderPath.equals("cloudmap.vsh");
 
-            // Conditional includes may disappear during GLSL preprocessing. The root
-            // shaders therefore get their own macro-guarded varying declarations too.
-            if (!standardShader && !fragmentNeedsFog && !importsShadowCoords
-                    && !importsFogVertex && !referencesShadow && !referencesFogColor) continue;
+            // Every effective root shader is given a safe ESSL default precision,
+            // including shaders that do not need the stage-interface repair below.
+            // Fragment shaders have no implicit default float precision in ESSL.
+            boolean interfacePatchNeeded = standardShader || fragmentNeedsFog
+                    || importsShadowCoords || importsFogVertex
+                    || referencesShadow || referencesFogColor;
+            if (!interfacePatchNeeded) {
+                String vertexWithPrecision = ensureEsslDefaultPrecision(vertex, overlayPath);
+                if (!vertexWithPrecision.equals(vertex)) {
+                    writePatchedAsset(assetsRoot, backupRoot, vertexPath.toFile(), vertexWithPrecision);
+                    count++;
+                }
+                if (fragmentSource != null) {
+                    String fragmentWithPrecision = ensureEsslDefaultPrecision(
+                            fragment, "game/shaders/" + fragmentPath);
+                    if (!fragmentWithPrecision.equals(fragment)) {
+                        writePatchedAsset(assetsRoot, backupRoot,
+                                fragmentSource.toFile(), fragmentWithPrecision);
+                        count++;
+                    }
+                }
+                continue;
+            }
 
             // Root shaders receive guarded declarations for stable stage linking. Shared
             // includes retain the same guarded declarations as a fallback for nested or
@@ -382,6 +401,7 @@ public final class CarlShaderPatcher {
             patched = ensureBlockBrightnessOutput(patched, overlayPath);
             patched = ensureFogColorOutput(patched, overlayPath);
             patched = initializeShadowVaryings(patched, overlayPath);
+            patched = ensureEsslDefaultPrecision(patched, overlayPath);
 
             if (shaderPath.equals("nightsky.vsh")) {
                 patched = patchNightSky(patched);
@@ -414,8 +434,31 @@ public final class CarlShaderPatcher {
                     fragmentPatched = patchCelestialFragment(fragmentPatched);
                 }
                 String overlayFragmentPath = "game/shaders/" + fragmentPath;
+                fragmentPatched = ensureEsslDefaultPrecision(fragmentPatched, overlayFragmentPath);
                 writePatchedAsset(assetsRoot, backupRoot, fragmentSource.toFile(), fragmentPatched);
                 generated.add(overlayFragmentPath);
+                count++;
+            } else if (fragmentSource != null) {
+                String overlayFragmentPath = "game/shaders/" + fragmentPath;
+                String fragmentWithPrecision = ensureEsslDefaultPrecision(fragment, overlayFragmentPath);
+                if (!fragmentWithPrecision.equals(fragment)) {
+                    writePatchedAsset(assetsRoot, backupRoot,
+                            fragmentSource.toFile(), fragmentWithPrecision);
+                    count++;
+                }
+            }
+        }
+
+        // Preserve precision defaults even for orphan fragment shaders that have no
+        // matching vertex file in the effective asset domain.
+        for (Map.Entry<String, Path> entry : effectiveFragments.entrySet()) {
+            if (effectiveVertices.containsKey(entry.getKey())) continue;
+            Path fragmentPath = entry.getValue();
+            String overlayPath = "game/shaders/" + entry.getKey();
+            String original = readText(fragmentPath.toFile());
+            String patched = ensureEsslDefaultPrecision(original, overlayPath);
+            if (!patched.equals(original)) {
+                writePatchedAsset(assetsRoot, backupRoot, fragmentPath.toFile(), patched);
                 count++;
             }
         }
@@ -453,6 +496,23 @@ public final class CarlShaderPatcher {
             }
         }
         return changed;
+    }
+
+    /**
+     * Desktop GLSL sources do not need an explicit default precision, but ESSL
+     * fragment shaders do. ANGLE's Android path consumes ESSL 3.20, so provide
+     * matching highp defaults to both stages. The guard leaves desktop OpenGL
+     * sources unchanged and makes the stage interface precision deterministic.
+     */
+    private static String ensureEsslDefaultPrecision(String source, String path) throws IOException {
+        if (source.contains("// CARLBOOTSTRAP: ESSL high precision defaults")) return source;
+        String precision = "\n// CARLBOOTSTRAP: ESSL high precision defaults\n"
+                + "#ifdef GL_ES\n"
+                + "precision highp float;\n"
+                + "precision highp int;\n"
+                + "#endif\n";
+        return insertAfterVersionOrAtStart(source, precision,
+                path + " ESSL default precision");
     }
 
     private static String patchShadowCoords(String source) throws IOException {
@@ -610,7 +670,8 @@ public final class CarlShaderPatcher {
                         || trimmed.startsWith("/*") || trimmed.startsWith("*")
                         || trimmed.startsWith("#extension") || trimmed.startsWith("#define")
                         || trimmed.startsWith("#undef") || trimmed.startsWith("#pragma")
-                        || trimmed.startsWith("#line")) {
+                        || trimmed.startsWith("#line")
+                        || trimmed.matches("precision\\s+(?:lowp|mediump|highp)\\s+(?:float|int)\\s*;")) {
                     cursor += line.length();
                 } else {
                     break;

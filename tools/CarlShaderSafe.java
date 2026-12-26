@@ -37,6 +37,7 @@ public final class CarlShaderSafe {
             int files = CarlShaderPatcher.install(gameDir);
             Log.i(TAG, "GLSL_COMPAT ready: patched " + files
                     + " base shader assets before the first OpenGL compile; originals backed up for exact restoration"
+                    + "; ESSL highp defaults applied to all effective root shader stages"
                     + "; shadowMapQuality and ssaoQuality were not changed");
         } catch (Exception e) {
             Log.e(TAG, "GLSL_COMPAT could not be installed; original game shaders were not modified", e);

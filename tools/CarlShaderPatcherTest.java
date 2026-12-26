@@ -77,6 +77,17 @@ public final class CarlShaderPatcherTest {
                 + "float testShadow() { return shadowCoordsFar.w + shadowCoordsNear.w + blockBrightness; }\n"
                 + "vec4 applyFogTest() { return rgbaFog; }\n");
 
+        // This ordinary pass does not need varying-interface repair, but still
+        // requires an explicit ESSL precision default on Android.
+        put(assets, "game/shaders/particlesquad.vsh",
+                "#version 330 core\n"
+                + "void main () { gl_Position = vec4(0.0); }\n");
+        put(assets, "game/shaders/particlesquad.fsh",
+                "#version 330 core\n"
+                + "precision mediump float;\n"
+                + "out vec4 color;\n"
+                + "void main () { color = vec4(1.0); }\n");
+
         put(assets, "game/shaders/sky.vsh",
                 "#version 330 core\n"
                 + "out vec3 vertexPosition;\n"
@@ -261,6 +272,8 @@ public final class CarlShaderPatcherTest {
             String originalIndirectFog = get(assets, "game/shaderincludes/indirectfogcolor.ash");
             String originalDomainFog = get(assets, "survival/shaderincludes/domainfogcolor.ash");
             String originalNestedFog = get(assets, "game/shaders/shared/nestedFog.ash");
+            String originalParticlesVertex = get(assets, "game/shaders/particlesquad.vsh");
+            String originalParticlesFragment = get(assets, "game/shaders/particlesquad.fsh");
 
             int patched = CarlShaderPatcher.install(game);
             if (patched < 8) throw new AssertionError("expected core shaders to be patched, got " + patched);
@@ -271,6 +284,23 @@ public final class CarlShaderPatcherTest {
             }
             if (!new File(backup, "manifest.tsv").isFile()) {
                 throw new AssertionError("shader backup manifest is missing");
+            }
+
+            String particlesVertex = get(assets, "game/shaders/particlesquad.vsh");
+            String particlesFragment = get(assets, "game/shaders/particlesquad.fsh");
+            contains(particlesVertex, "// CARLBOOTSTRAP: ESSL high precision defaults",
+                    "unmodified vertex pass ESSL precision");
+            contains(particlesVertex, "precision highp float;",
+                    "unmodified vertex pass highp float default");
+            contains(particlesFragment, "// CARLBOOTSTRAP: ESSL high precision defaults",
+                    "unmodified fragment pass ESSL precision");
+            contains(particlesFragment, "precision highp float;",
+                    "unmodified fragment pass highp float default");
+            contains(particlesFragment, "precision highp int;",
+                    "unmodified fragment pass highp int default");
+            if (particlesFragment.indexOf("precision mediump float;")
+                    > particlesFragment.indexOf("precision highp float;")) {
+                throw new AssertionError("ESSL highp default must follow and override an earlier mediump default");
             }
 
             String standardVertex = get(assets, "survival/shaders/standard.vsh");
@@ -434,6 +464,12 @@ public final class CarlShaderPatcherTest {
             }
             if (!originalNestedFog.equals(get(assets, "game/shaders/shared/nestedFog.ash"))) {
                 throw new AssertionError("original nested fog include was not restored byte-for-byte");
+            }
+            if (!originalParticlesVertex.equals(get(assets, "game/shaders/particlesquad.vsh"))) {
+                throw new AssertionError("original particlesquad.vsh was not restored byte-for-byte");
+            }
+            if (!originalParticlesFragment.equals(get(assets, "game/shaders/particlesquad.fsh"))) {
+                throw new AssertionError("original particlesquad.fsh was not restored byte-for-byte");
             }
             System.out.println("CARL Shader Patcher test: PASS");
         } finally {
