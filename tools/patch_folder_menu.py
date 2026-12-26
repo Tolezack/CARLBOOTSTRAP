@@ -47,7 +47,9 @@ def patch(root: Path) -> None:
         </activity>
         <activity android:name=".CarlCatalogActivity"
             android:label="Vintage Story Catalog" android:exported="false"
-            android:screenOrientation="landscape" />"""
+            android:screenOrientation="landscape" />
+        <receiver android:name=".CarlUpdateInstallReceiver"
+            android:enabled="true" android:exported="false" />"""
     xml = xml.replace(anchor, activities + "\n" + anchor, 1)
 
     # Keep the complete launcher flow and actual game surface in landscape.
@@ -70,6 +72,14 @@ def patch(root: Path) -> None:
             raise RuntimeError("Cannot find manifest root to add INTERNET permission")
         xml = (xml[:manifest_open.end()] + '\n    <uses-permission android:name="android.permission.INTERNET" />'
                + xml[manifest_open.end():])
+    # PackageInstaller is used for in-place APK updates; Android still requires user approval.
+    if "android.permission.REQUEST_INSTALL_PACKAGES" not in xml:
+        manifest_open = re.search(r"<manifest\\b[^>]*>", xml)
+        if not manifest_open:
+            raise RuntimeError("Cannot find manifest root to add REQUEST_INSTALL_PACKAGES")
+        xml = (xml[:manifest_open.end()] +
+               '\\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
+               + xml[manifest_open.end():])
     manifest.write_text(xml, "utf-8")
 
     text = strings.read_text("utf-8")
@@ -88,12 +98,15 @@ def patch(root: Path) -> None:
     model_template = templates / "CarlPlayerModelView.java"
     diagnostics_template = templates / "CarlDiagnostics.java"
     github_uploader_template = templates / "CarlGitHubLogUploader.java"
+    update_manager_template = templates / "CarlUpdateManager.java"
+    update_receiver_template = templates / "CarlUpdateInstallReceiver.java"
     json5_template = templates / "CarlJson5.java"
     background_template = templates.parent / "Reference" / "10.jpg"
     shadow_mod_source = templates.parent / "mods" / "CarlShadows"
     for item in (menu_template, catalog_template, transfer_template, profile_template,
                  model_template, diagnostics_template, github_uploader_template,
-                 json5_template, background_template, shadow_mod_source / "modinfo.json",
+                 update_manager_template, update_receiver_template, json5_template,
+                 background_template, shadow_mod_source / "modinfo.json",
                  shadow_mod_source / "src" / "CarlShadowsModSystem.cs"):
         if not item.is_file():
             raise RuntimeError(f"Required CARLBOOTSTRAP asset/source missing: {item}")
@@ -106,6 +119,8 @@ def patch(root: Path) -> None:
     shutil.copy2(model_template, java.parent / "CarlPlayerModelView.java")
     shutil.copy2(diagnostics_template, java.parent / "CarlDiagnostics.java")
     shutil.copy2(github_uploader_template, java.parent / "CarlGitHubLogUploader.java")
+    shutil.copy2(update_manager_template, java.parent / "CarlUpdateManager.java")
+    shutil.copy2(update_receiver_template, java.parent / "CarlUpdateInstallReceiver.java")
     shutil.copy2(json5_template, java.parent / "CarlJson5.java")
     assets.mkdir(parents=True, exist_ok=True)
     shutil.copy2(background_template, assets / "carlbootstrap-background.jpg")
