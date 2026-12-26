@@ -472,19 +472,13 @@ public final class CarlMenuActivity extends Activity {
         });
         addButton(debug, "ABRIR / COPIAR / COMPARTILHAR ÚLTIMO LOG", this::showDebugReportDialog);
         addButton(debug, "IMPORTAR client-main.log / .txt", this::chooseDebugLogFile);
-        boolean glDebugArmed = CarlDiagnostics.openGlDebugArmed(this);
-        addButton(debug, glDebugArmed
-                ? "CANCELAR DEBUG OPENGL DE UMA EXECUÇÃO"
-                : "ATIVAR DEBUG OPENGL NA PRÓXIMA EXECUÇÃO", () -> {
-            boolean arm = !CarlDiagnostics.openGlDebugArmed(this);
-            CarlDiagnostics.setOpenGlDebugArmed(this, arm);
-            if (arm) CarlDiagnostics.setEnabled(this, true);
-            message(arm
-                    ? "Debug OpenGL armado para uma partida e coleta de logs ativada. Pode causar crash em drivers sem suporte; a configuração será restaurada ao voltar ao launcher."
-                    : "Debug OpenGL cancelado. A coleta de logs continua ativada até você desligá-la.");
+        addButton(debug, "DEBUG OPENGL INTERNO: BLOQUEADO NO ANDROID", () -> {
+            CarlDiagnostics.setOpenGlDebugArmed(this, false);
+            CarlDiagnostics.setEnabled(this, true);
+            message("O glDebugMode interno do Vintage Story pode travar drivers GLES/ANGLE no Android e foi bloqueado. A coleta normal de client-debug.log, client-main.log e logcat continua ativada.");
             showPage(PAGE_SETTINGS);
         });
-        addText(debug, "O Debug OpenGL do próprio Vintage Story é separado do modo debug do launcher. Ele pode revelar erros GL de água/nuvens, mas alguns drivers Android podem travar ao ativá-lo. Só será ligado por uma partida e a configuração original será restaurada ao voltar ao launcher.",
+        addText(debug, "O debug interno de OpenGL do Vintage Story não é ativado no Android porque pode derrubar drivers GLES/ANGLE antes de entrar no mundo. O modo debug do CARLBOOTSTRAP continua coletando client-debug.log, client-main.log, client-crash.log e logcat normalmente.",
                 11, TEXT_MUTED);
         addText(debug, "O relatório reúne client-main.log, log.txt e mensagens do Android relacionadas a água, GLSL, shaders, EGL e crashes. Ele fica privado no aparelho; nada é enviado sem você compartilhar.",
                 11, TEXT_MUTED);
