@@ -20,7 +20,6 @@ import android.util.Base64;
 import android.util.Log;
 import android.widget.Toast;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -38,11 +37,9 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
- * Authenticated, integrity-checked self-updater using private GitHub Actions artifacts.
+ * Authenticated, integrity-checked self-updater using a private Git update branch.
  * Android still owns the final install confirmation.
  */
 public final class CarlUpdateManager {
