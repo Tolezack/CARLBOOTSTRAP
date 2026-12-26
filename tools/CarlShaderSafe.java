@@ -20,7 +20,7 @@ public final class CarlShaderSafe {
         restoreLegacyShaderSettings(ctx);
 
         boolean enabled = ctx.getSharedPreferences("carl_perf", Context.MODE_PRIVATE)
-                .getBoolean("shader_safe_mode", true);
+                .getBoolean("shader_safe_mode", false);
         File gameDir = CarlInstances.gameDir(ctx);
 
         if (!enabled) {
