@@ -472,6 +472,11 @@ public final class CarlMenuActivity extends Activity {
         });
         addButton(debug, "ABRIR / COPIAR / COMPARTILHAR ÚLTIMO LOG", this::showDebugReportDialog);
         addButton(debug, "IMPORTAR client-main.log / .txt", this::chooseDebugLogFile);
+        addButton(debug, "GITHUB PRIVADO: " + (CarlGitHubLogUploader.isConfigured(this)
+                ? "CONECTADO / CONFIGURAR" : "CONFIGURAR ENVIO AUTOMÁTICO"),
+                this::showGitHubTokenDialog);
+        addButton(debug, "ENVIAR ÚLTIMO LOG AO GITHUB AGORA", this::uploadLatestLogToGitHub);
+        addText(debug, CarlGitHubLogUploader.status(this), 11, TEXT_MUTED);
         addButton(debug, "DEBUG OPENGL INTERNO: BLOQUEADO NO ANDROID", () -> {
             CarlDiagnostics.setOpenGlDebugArmed(this, false);
             CarlDiagnostics.setEnabled(this, true);
@@ -480,7 +485,7 @@ public final class CarlMenuActivity extends Activity {
         });
         addText(debug, "O debug interno de OpenGL do Vintage Story não é ativado no Android porque pode derrubar drivers GLES/ANGLE antes de entrar no mundo. O modo debug do CARLBOOTSTRAP continua coletando client-debug.log, client-main.log, client-crash.log e logcat normalmente.",
                 11, TEXT_MUTED);
-        addText(debug, "O relatório reúne client-main.log, log.txt e mensagens do Android relacionadas a água, GLSL, shaders, EGL e crashes. Ele fica privado no aparelho; nada é enviado sem você compartilhar.",
+        addText(debug, "O relatório reúne client-debug.log, client-main.log, client-crash.log, log.txt e mensagens do Android. Com o token do GitHub configurado, cada relatório novo é enviado automaticamente para o repositório privado CARLBOOTSTRAP, substituindo vintage-story-debug-log.txt. Sem token, o arquivo permanece somente no aparelho.",
                 11, TEXT_MUTED);
 
         LinearLayout performance = makeCard(contentColumn, BG_CARD);
@@ -821,6 +826,7 @@ public final class CarlMenuActivity extends Activity {
         // If the game returned without killing the launcher process, collect its
         // final logs here as well. The onCreate collection handles a full process restart.
         if (CarlDiagnostics.collectPrevious(this)) showDebugReportDialog();
+        CarlGitHubLogUploader.autoUploadIfPending(this);
         CarlDiagnostics.restoreOpenGlDebug(this);
     }
 
@@ -1229,6 +1235,81 @@ public final class CarlMenuActivity extends Activity {
                 })
                 .setNegativeButton("CANCELAR", null)
                 .show();
+    }
+
+    private void showGitHubTokenDialog() {
+        boolean connected = CarlGitHubLogUploader.isConfigured(this);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(12), dp(8), dp(12), dp(4));
+
+        TextView explanation = new TextView(this);
+        explanation.setText("Crie um Fine-grained personal access token no GitHub. Selecione somente Tolezack/CARLBOOTSTRAP e conceda Contents: Read and write. O token é criptografado pelo Android Keystore; não fica gravado no código, no APK ou nos logs. Ele só é usado para atualizar o arquivo de diagnóstico desse repositório privado.");
+        explanation.setTextColor(TEXT_MUTED);
+        explanation.setTextSize(12);
+        panel.addView(explanation, new LinearLayout.LayoutParams(-1, -2));
+
+        EditText tokenInput = new EditText(this);
+        tokenInput.setSingleLine(true);
+        tokenInput.setTextSize(13);
+        tokenInput.setHint("github_pat_...");
+        tokenInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        tokenInput.setSelectAllOnFocus(true);
+        LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(-1, -2);
+        inputParams.topMargin = dp(10);
+        panel.addView(tokenInput, inputParams);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(connected ? "TOKEN GITHUB • TROCAR CONEXÃO" : "CONECTAR AO GITHUB PRIVADO")
+                .setView(panel)
+                .setPositiveButton("SALVAR TOKEN", (d, which) -> {
+                    try {
+                        CarlGitHubLogUploader.saveToken(this, tokenInput.getText().toString());
+                        message("Token criptografado no Android. Iniciando envio do último relatório.");
+                        CarlGitHubLogUploader.uploadLatest(this, true,
+                                (success, result) -> message(result));
+                        showPage(PAGE_SETTINGS);
+                    } catch (Exception error) {
+                        message("Não foi possível salvar o token: " + error.getMessage());
+                    }
+                })
+                .setNeutralButton("CRIAR TOKEN NO GITHUB", (d, which) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW,
+                                Uri.parse("https://github.com/settings/personal-access-tokens/new")));
+                    } catch (ActivityNotFoundException error) {
+                        message("Não foi possível abrir o GitHub no navegador.");
+                    }
+                })
+                .setNegativeButton(connected ? "REMOVER TOKEN" : "CANCELAR", (d, which) -> {
+                    if (connected) {
+                        try {
+                            CarlGitHubLogUploader.removeToken(this);
+                            message("A conexão automática com o GitHub foi removida.");
+                            showPage(PAGE_SETTINGS);
+                        } catch (Exception error) {
+                            message("Não foi possível remover a credencial: " + error.getMessage());
+                        }
+                    }
+                })
+                .create();
+        dialog.show();
+    }
+
+    private void uploadLatestLogToGitHub() {
+        if (!CarlGitHubLogUploader.isConfigured(this)) {
+            showGitHubTokenDialog();
+            return;
+        }
+        ProgressDialog progress = new ProgressDialog(this);
+        progress.setMessage("Enviando log para o repositório privado...");
+        progress.setCancelable(false);
+        progress.show();
+        CarlGitHubLogUploader.uploadLatest(this, true, (success, result) -> {
+            if (progress.isShowing()) progress.dismiss();
+            message(result);
+        });
     }
 
     private void chooseDebugLogFile() {

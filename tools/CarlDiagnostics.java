@@ -308,7 +308,7 @@ public final class CarlDiagnostics {
             appendLogcat(report);
             report.append("\n================ FIM DO RELATÓRIO ================\n");
             report.append("O arquivo fica privado no armazenamento do CARLBOOTSTRAP. ")
-                    .append("Nada é enviado automaticamente.\n");
+                    .append("O envio automático ao GitHub privado só ocorre após configurar o token nas Ajustes.\n");
 
             File latest = latestFile(context);
             try (FileOutputStream output = new FileOutputStream(latest, false)) {

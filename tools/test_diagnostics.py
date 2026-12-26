@@ -11,6 +11,7 @@ def read(name):
 
 def main():
     diagnostics = read("CarlDiagnostics.java")
+    uploader = read("CarlGitHubLogUploader.java")
     menu = read("CarlMenuActivity.java")
     safe_shader = read("CarlShaderSafe.java")
     folder = read("patch_folder_menu.py")
@@ -54,10 +55,23 @@ def main():
     assert "shadowMapQuality and ssaoQuality were not changed" in safe_shader
     assert "CarlDiagnostics.prepareOpenGlDebugForRun(this)" in read("patch_shader_guard.py")
 
-    # Reports stay local and are shared only after the user presses Share.
-    assert "https://" not in diagnostics
-    assert "upload" not in diagnostics.lower()
-    print("PASS: opt-in crash/shader TXT capture, copy/share, and no automatic upload")
+    # Automatic upload uses a user-provided fine-grained token encrypted by Android Keystore
+    # and only overwrites one path in the private repository.
+    assert "autoUploadIfPending" in menu
+    assert "showGitHubTokenDialog" in menu
+    assert "uploadLatestLogToGitHub" in menu
+    assert "CarlGitHubLogUploader.java" in folder
+    assert "github_pat_" in uploader
+    assert "AndroidKeyStore" in uploader
+    assert "AES/GCM/NoPadding" in uploader
+    assert "https://api.github.com/repos/Tolezack/CARLBOOTSTRAP/contents/vintage-story-debug-log.txt" in uploader
+    assert 'private static final String BRANCH = "main"' in uploader
+    assert "last_uploaded_sha256" in uploader
+    assert "Authorization" in uploader and "Bearer " in uploader
+    assert "Base64.NO_WRAP" in uploader
+    assert "Contents: Read and write" in menu
+    assert "Nada é enviado automaticamente." not in diagnostics
+    print("PASS: crash diagnostics + private GitHub overwrite + encrypted token + upload deduplication")
 
 
 if __name__ == "__main__":
