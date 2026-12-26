@@ -193,19 +193,20 @@ public final class CarlShaderPatcherTest {
             contains(cloud, "out float blockBrightness;", "cloud map");
             contains(cloud, "shadowCoordsFar = vec4(0.0);", "cloud map defaults");
 
-            String fogVertexOnly = get(mod, "assets/survival/shaders/fogvertexonly.vsh");
-            contains(fogVertexOnly, "out vec4 shadowCoordsNear;", "fog-only vertex shader declaration");
-            contains(fogVertexOnly, "shadowCoordsNear = vec4(0.0);", "fog-only vertex shader default");
-            if (new File(mod, "assets/game/shaders/fogvertexonly.vsh").exists()) {
-                throw new AssertionError("survival fog-only shader was incorrectly written into game domain");
+            // Survival source files must override the shared vanilla "game" domain.
+            String fogVertexOnly = get(mod, "assets/game/shaders/fogvertexonly.vsh");
+            contains(fogVertexOnly, "out vec4 shadowCoordsNear;", "survival fog-only vertex shader declaration");
+            contains(fogVertexOnly, "shadowCoordsNear = vec4(0.0);", "survival fog-only vertex shader default");
+            if (new File(mod, "assets/survival/shaders/fogvertexonly.vsh").exists()) {
+                throw new AssertionError("survival fog-only shader was incorrectly written into the survival domain");
             }
 
-            String gear = get(mod, "assets/survival/shaders/machinegear.vsh");
-            contains(gear, "out vec4 shadowCoordsFar;", "machinegear");
-            contains(gear, "shadowCoordsNear = vec4(0.0);", "machinegear defaults");
-            notContains(gear, "#if SHADOWQUALITY > 0\nout vec4 shadowCoordsFar;", "machinegear");
-            if (new File(mod, "assets/game/shaders/machinegear.vsh").exists()) {
-                throw new AssertionError("survival machinegear shader was incorrectly written into game domain");
+            String gear = get(mod, "assets/game/shaders/machinegear.vsh");
+            contains(gear, "out vec4 shadowCoordsFar;", "survival machinegear");
+            contains(gear, "shadowCoordsNear = vec4(0.0);", "survival machinegear defaults");
+            notContains(gear, "#if SHADOWQUALITY > 0\\nout vec4 shadowCoordsFar;", "survival machinegear");
+            if (new File(mod, "assets/survival/shaders/machinegear.vsh").exists()) {
+                throw new AssertionError("survival machinegear shader was incorrectly written into the survival domain");
             }
 
             String modInfo = get(mod, "modinfo.json");
