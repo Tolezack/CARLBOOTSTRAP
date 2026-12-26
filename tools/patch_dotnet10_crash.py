@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CARLBOOTSTRAP: use hostfxr's app-host APIs for .NET 10, keep .NET 8 path.
+"""CARLBOOTSTRAP: use modern hostfxr APIs for .NET 10+ and retain legacy hosting for older runtimes.
 
 This is a patch applied after the other source patches. It does not include a
 .NET runtime or the commercial Vintage Story assets. Runtime execution still
@@ -32,14 +32,16 @@ def patch(root: Path) -> None:
     c = native.read_text('utf8')
     if '#include <stdint.h>' not in c:
         c = c.replace('#include <stdbool.h>', '#include <stdbool.h>\n#include <stdint.h>', 1)
+    if '#include <stdlib.h>' not in c:
+        c = c.replace('#include <stdint.h>', '#include <stdint.h>\n#include <stdlib.h>', 1)
     start = c.index('static void dnb_run_v2(')
     end = c.index('__attribute((used)) void dnb_main(', start)
     previous = c[start:end]
     assert 'hostfxr_main_startupinfo' in previous, 'Unexpected upstream host structure'
-    replacement = r'''/* Modern native hosting for framework-dependent .NET 10 apps.
+    replacement = r'''/* Modern native hosting for framework-dependent .NET 10+ apps.
  * hostfxr_initialize_for_dotnet_command_line parses the *real* game DLL,
  * Vintagestory.runtimeconfig.json and Vintagestory.deps.json. The legacy
- * hostfxr_main_startupinfo path stays reserved for the original .NET 8.
+ * hostfxr_main_startupinfo path stays reserved for .NET 6-9 and the old .NET 8 build.
  */
 struct carl_hostfxr_params {
     size_t size;
@@ -55,6 +57,19 @@ typedef carl_hostfxr_error_fn (*carl_hostfxr_set_error_fn)(carl_hostfxr_error_fn
 
 static void carl_host_error(const char *message) {
     if (message) LOGE("hostfxr: %s", message);
+}
+
+static int carl_runtime_major(const char *dotnetRoot) {
+    const char *name = strrchr(dotnetRoot, '/');
+    name = name ? name + 1 : dotnetRoot;
+    static const char prefix[] = "dotnet-runtime";
+    if (strncmp(name, prefix, sizeof(prefix) - 1) != 0) return 8;
+    const char *suffix = name + sizeof(prefix) - 1;
+    if (*suffix == '\0') return 8;
+    char *end = NULL;
+    long major = strtol(suffix, &end, 10);
+    if (end == suffix || *end != '\0' || major < 6 || major > 99) return 8;
+    return (int)major;
 }
 
 static int32_t dnb_run_carl(void *hostfxr_ptr, const char *dotnetRoot,
@@ -79,8 +94,8 @@ static int32_t dnb_run_carl(void *hostfxr_ptr, const char *dotnetRoot,
         dlsym(hostfxr_ptr, "hostfxr_set_error_writer");
     if (set_error) set_error(carl_host_error);
 
-    /* Keep the known .NET 8 startup behavior unchanged. */
-    if (strstr(dotnetRoot, "dotnet-runtime10") == NULL) {
+    /* Keep the legacy .NET 6-9 startup path unchanged. */
+    if (carl_runtime_major(dotnetRoot) < 10) {
         hostfxr_main_startupinfo_fn start = (hostfxr_main_startupinfo_fn)
             dlsym(hostfxr_ptr, "hostfxr_main_startupinfo");
         if (!start) {
@@ -98,7 +113,7 @@ static int32_t dnb_run_carl(void *hostfxr_ptr, const char *dotnetRoot,
         return rc;
     }
 
-    /* Do NOT claim dotnet.dll is the app: it does not exist in the runtime tar. */
+    /* Do NOT claim dotnet.dll is the app: modern runtime archives do not need it here. */
     carl_hostfxr_init_fn initialize = (carl_hostfxr_init_fn)
         dlsym(hostfxr_ptr, "hostfxr_initialize_for_dotnet_command_line");
     carl_hostfxr_run_fn run = (carl_hostfxr_run_fn)
@@ -106,7 +121,7 @@ static int32_t dnb_run_carl(void *hostfxr_ptr, const char *dotnetRoot,
     carl_hostfxr_close_fn close_host = (carl_hostfxr_close_fn)
         dlsym(hostfxr_ptr, "hostfxr_close");
     if (!initialize || !run || !close_host) {
-        LOGE("CARLBOOTSTRAP: .NET 10 hostfxr APIs missing (initialize/run/close)");
+        LOGE("CARLBOOTSTRAP: .NET 10+ hostfxr APIs missing (initialize/run/close)");
         return 114;
     }
     const char *args[] = {appPath};
@@ -114,14 +129,14 @@ static int32_t dnb_run_carl(void *hostfxr_ptr, const char *dotnetRoot,
         sizeof(struct carl_hostfxr_params), hostPath, dotnetRoot
     };
     void *context = NULL;
-    LOGI("CARLBOOTSTRAP: initializing .NET 10 for real app: %s", appPath);
+    LOGI("CARLBOOTSTRAP: initializing modern .NET for real app: %s", appPath);
     int32_t rc = initialize(1, args, &params, &context);
     if (rc < 0 || context == NULL) {
         LOGE("CARLBOOTSTRAP: hostfxr init failed: 0x%x", (unsigned)rc);
         if (context) close_host(context);
         return rc < 0 ? rc : 115;
     }
-    LOGI("CARLBOOTSTRAP: .NET 10 host initialized, entering managed game");
+    LOGI("CARLBOOTSTRAP: modern .NET host initialized, entering managed game");
     rc = run(context);
     LOGI("CARLBOOTSTRAP: managed game exited: 0x%x", (unsigned)rc);
     close_host(context);
@@ -234,62 +249,8 @@ cleanup:
     if expected_message not in generated_java:
         raise RuntimeError('Generated MainActivity.java has an invalid crash dialog string')
 
-    # The older detection would approve glibc binaries and mismatched versions,
-    # allowing users to import an invalid runtime and crash the process.
-    once(runtime,
-         '''        if (cores != null) for (File f : cores) {
-            if (f.getName().startsWith(major + ".") &&
-                    isArm64(new File(f, "libcoreclr.so"))) core = true;
-        }
-        return host && core;''',
-         '''        if (cores != null) for (File f : cores) {
-            if (!f.getName().startsWith(major + ".")) continue;
-            File clr = new File(f, "libcoreclr.so");
-            if (!isArm64(clr)) continue;
-            if (major == 8) { core = true; continue; }
-            // .NET 10: match hostfxr to the SAME runtime patch version.
-            File fxr = new File(fxrs, f.getName());
-            if (!isArm64(new File(fxr, "libhostfxr.so")) ||
-                    !isArm64(new File(f, "libhostpolicy.so"))) continue;
-            if (looksGlibc(new File(fxr, "libhostfxr.so")) ||
-                    looksGlibc(new File(f, "libhostpolicy.so")) ||
-                    looksGlibc(clr)) continue;
-            core = true;
-        }
-        return (major == 8 ? host && core : core);''')
-    once(runtime,
-         '''    /** ELF64 little endian e_machine 183 (AArch64). This does NOT prove Android/Bionic compatibility. */''',
-         '''    /** Catch obvious glibc Linux builds before importing into Android.
-     * A successful check still does NOT prove CoreCLR will run on the device.
-     */
-    private static boolean looksGlibc(File file) {
-        byte[][] patterns = {
-                "libc.so.6".getBytes(StandardCharsets.US_ASCII),
-                "libdl.so.2".getBytes(StandardCharsets.US_ASCII),
-                "GLIBC_2.".getBytes(StandardCharsets.US_ASCII),
-                "ld-linux-aarch64".getBytes(StandardCharsets.US_ASCII)
-        };
-        byte[] buf = new byte[32768 + 32];
-        try (FileInputStream in = new FileInputStream(file)) {
-            int carry = 0, n;
-            while ((n = in.read(buf, carry, 32768)) > 0) {
-                int end = carry + n;
-                for (byte[] pat : patterns) {
-                    outer: for (int i = 0; i <= end - pat.length; i++) {
-                        for (int j = 0; j < pat.length; j++) {
-                            if (buf[i + j] != pat[j]) continue outer;
-                        }
-                        return true;
-                    }
-                }
-                carry = Math.min(32, end);
-                System.arraycopy(buf, end - carry, buf, 0, carry);
-            }
-        } catch (IOException e) { return true; }
-        return false;
-    }
-    /** ELF64 little endian e_machine 183 (AArch64). This does NOT prove Android/Bionic compatibility. */''')
-    print('CARLBOOTSTRAP: .NET10 modern host API installed; game is separate Android process.')
+    # CarlRuntimeSupport already performs version matching and ELF/Bionic checks.
+    print('CARLBOOTSTRAP: .NET 10+ modern host API installed; .NET 6-9 retain legacy hosting.')
     print('Note: native .NET10 CoreCLR still needs Android device validation, this is not a proven game launch.')
 
 
