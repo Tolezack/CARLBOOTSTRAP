@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write
 
+# Keep only the newest push build queued/running on the single self-hosted runner.
+concurrency:
+  group: carlbootstrap-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   pilot-android:
     # Use the developer's known-good CachyOS runner for this private repository.
