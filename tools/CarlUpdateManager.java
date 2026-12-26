@@ -609,7 +609,7 @@ public final class CarlUpdateManager {
             if (message == null || message.trim().isEmpty()) message = "código " + status;
             Toast.makeText(context, "A instalação foi recusada pelo Android: " + message,
                     Toast.LENGTH_LONG).show();
-            clearPendingFile(context, false);
+            clearPendingFile(context, true);
         }
     }
 
