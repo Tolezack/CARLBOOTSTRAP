@@ -64,7 +64,8 @@ def main():
     assert "REQUEST_DEBUG_LOG" in ui
     assert "EXTRA_STREAM" in ui
     assert "COMPARTILHAR LOG COMPLETO" in ui
-    assert "ATIVAR DEBUG OPENGL NA PRÓXIMA EXECUÇÃO" in ui
+    assert "DEBUG OPENGL INTERNO: BLOQUEADO NO ANDROID" in ui
+    assert "doc.put(\"glDebugMode\", true)" not in diagnostics
     assert "CarlDiagnostics.restoreOpenGlDebug(this)" in ui
     assert 'getBoolean("shader_safe_mode", false)' in ui
     assert "CarlShaderPatcher.install(gameDir)" in shader_safe
@@ -82,7 +83,8 @@ def main():
     assert "REQUEST_DEBUG_LOG" in ui
     assert "EXTRA_STREAM" in ui
     assert "COMPARTILHAR LOG COMPLETO" in ui
-    assert "ATIVAR DEBUG OPENGL NA PRÓXIMA EXECUÇÃO" in ui
+    assert "DEBUG OPENGL INTERNO: BLOQUEADO NO ANDROID" in ui
+    assert "doc.put(\"glDebugMode\", true)" not in diagnostics
     assert "CarlDiagnostics.restoreOpenGlDebug(this)" in ui
     assert 'getBoolean("shader_safe_mode", false)' in ui
     assert "LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES" in ui
