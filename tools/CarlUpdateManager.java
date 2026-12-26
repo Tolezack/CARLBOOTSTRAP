@@ -532,8 +532,10 @@ public final class CarlUpdateManager {
 
     private static void beginInstall(Context context, File apk) {
         EXECUTOR.execute(() -> {
+            PackageInstaller installer = null;
+            int sessionId = -1;
             try {
-                PackageInstaller installer = context.getPackageManager().getPackageInstaller();
+                installer = context.getPackageManager().getPackageInstaller();
                 PackageInstaller.SessionParams params =
                         new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 params.setAppPackageName(context.getPackageName());
@@ -542,7 +544,7 @@ public final class CarlUpdateManager {
                     params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
                 }
 
-                int sessionId = installer.createSession(params);
+                sessionId = installer.createSession(params);
                 try (PackageInstaller.Session session = installer.openSession(sessionId)) {
                     // PackageInstaller rejects commit while any openWrite stream is still open.
                     // The helper returns only after both the source APK and session output close.
@@ -558,6 +560,14 @@ public final class CarlUpdateManager {
                 }
                 Log.i(TAG, "PackageInstaller session committed for " + context.getPackageName());
             } catch (Exception error) {
+                if (installer != null && sessionId >= 0) {
+                    try {
+                        installer.abandonSession(sessionId);
+                    } catch (Exception cleanupError) {
+                        Log.w(TAG, "Could not abandon failed installer session " + sessionId,
+                                cleanupError);
+                    }
+                }
                 Log.e(TAG, "Could not start Android package installation", error);
                 MAIN.post(() -> Toast.makeText(context,
                         "Não foi possível abrir o instalador: " + error.getMessage(),
