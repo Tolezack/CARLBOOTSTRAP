@@ -172,7 +172,7 @@ public final class CarlShaderPatcher {
 
     private static void validateRelativeAssetPath(String relative) throws IOException {
         if (relative == null || relative.isEmpty() || relative.startsWith("/")
-                || relative.indexOf('\\\\') >= 0) {
+                || relative.indexOf('\\') >= 0) {
             throw new IOException("Caminho de asset inválido no backup GLSL");
         }
         for (String component : relative.split("/")) {
@@ -225,9 +225,9 @@ public final class CarlShaderPatcher {
                                             Map<String, String[]> manifest) throws IOException {
         StringBuilder text = new StringBuilder();
         for (Map.Entry<String, String[]> entry : manifest.entrySet()) {
-            text.append(entry.getKey()).append('\\t')
-                    .append(entry.getValue()[0]).append('\\t')
-                    .append(entry.getValue()[1]).append('\\n');
+            text.append(entry.getKey()).append('\t')
+                    .append(entry.getValue()[0]).append('\t')
+                    .append(entry.getValue()[1]).append('\n');
         }
         atomicWrite(manifestFile, text.toString().getBytes(StandardCharsets.UTF_8));
     }
