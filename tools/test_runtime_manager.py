@@ -12,6 +12,7 @@ def main():
     support = read("CarlRuntimeSupport.java")
     installer = read("CarlRuntimeInstaller.java")
     settings = read("patch_settings.py")
+    versioning = read("prepare_upstream.py")
     instance_patch = read("patch_instance_install_fix.py")
     native_patch = read("patch_dotnet10_crash.py")
     settings_ui = read("CarlSettingsActivity.java")
@@ -37,7 +38,9 @@ def main():
     assert 'getContentLengthLong' not in installer
 
     assert 'CarlRuntimeInstaller.java' in settings
-    assert 'versionName "2.0.0"' in settings
+    assert 'version_code = 1000 + build_number' in versioning
+    assert 'version_name = f"2.0.{build_number}"' in versioning
+    assert 'versionName "{version_name}"' in versioning
     compatibility = read("../NOTAS_DE_COMPATIBILIDADE.txt")
     readme = read("../README.md")
     assert "Não há pacote Bionic" in readme or "não há pacote Bionic" in readme
@@ -45,12 +48,13 @@ def main():
     assert 'CarlRuntimeInstaller.ensureRuntime' in settings
     assert 'CarlRuntimeInstaller.ensureRuntime' in instance_patch
     assert 'importLocalRuntime' in installer
-    assert 'importLocalRuntime' in settings_ui
+    assert 'Importar runtime .NET 10 ARM64 Android (.tgz) — experimental' in settings_ui
+    assert 'MAX_EXTRACTED = 1500L * 1024L * 1024L' in settings_ui
+    assert 'private void extractRuntime10(Uri uri)' in settings_ui
     assert 'java.io.File;' in instance_patch
     assert 'carl_runtime_major(dotnetRoot) < 10' in native_patch
     assert native_patch.count('static int carl_runtime_major(') == 1
     assert 'CarlRuntimeSupport.requiredMajor(trueVsDir) >= 10' in skia_patch
-    assert 'Importar runtime .NET 10' not in settings_ui
     assert 'releases.json' in installer and 'linux-bionic-arm64' in installer
     assert 'version.contains("-") || version.contains("+")' in installer
 
