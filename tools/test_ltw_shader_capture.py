@@ -33,6 +33,7 @@ typedef struct {
     const GLchar* source;
     uval_list_t uval_list;
 } shader_info_t;
+
 typedef struct {
     GLuint frag_shader;
     GLchar* colorbindings[MAX_DRAWBUFFERS];
