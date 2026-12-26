@@ -40,8 +40,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 /**
  * Authenticated, integrity-checked self-updater using private GitHub Actions artifacts.
@@ -53,15 +51,13 @@ public final class CarlUpdateManager {
     private static final String REPOSITORY = "CARLBOOTSTRAP";
     private static final String API_ROOT = "https://api.github.com/repos/" + OWNER + "/" + REPOSITORY;
     private static final String APK_ASSET_NAME = "CARLBOOTSTRAP-ARM64-piloto.apk";
-    private static final String ARTIFACT_PREFIX = "CARLBOOTSTRAP-UPDATE-";
+    private static final String UPDATE_BRANCH = "updates";
     private static final String ACTION_INSTALL_STATUS = "org.carlbootstrap.arm64test.CARL_UPDATE_INSTALL_STATUS";
     private static final String PREFS = "carl_launcher_updates";
     private static final String KEY_PENDING_APK = "pending_apk_path";
     private static final String KEY_AWAITING_PERMISSION = "awaiting_install_permission";
     private static final String KEY_TOKEN_HINT_SHOWN = "token_hint_shown";
-    private static final String KEY_ACTIONS_HINT_SHOWN = "actions_hint_shown";
     private static final long MAX_APK_BYTES = 220L * 1024L * 1024L;
-    private static final long MAX_ARTIFACT_BYTES = 260L * 1024L * 1024L;
     private static final int MAX_JSON_BYTES = 5 * 1024 * 1024;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
@@ -71,7 +67,6 @@ public final class CarlUpdateManager {
     });
     private static final AtomicBoolean CHECKING = new AtomicBoolean(false);
     private static final AtomicBoolean DOWNLOADING = new AtomicBoolean(false);
-    private static final Pattern SHA_PATTERN = Pattern.compile("(?im)^([a-f0-9]{64})\\s+.*$");
 
     private CarlUpdateManager() {
     }
@@ -80,21 +75,18 @@ public final class CarlUpdateManager {
         final long buildNumber;
         final long versionCode;
         final String versionName;
-        final long artifactId;
-        final long artifactSize;
-        final String artifactDigest;
+        final long apkSize;
+        final String sha256;
         final String headSha;
         final String notes;
         final String htmlUrl;
 
-        Release(long buildNumber, long artifactId, long artifactSize,
-                String artifactDigest, String headSha, String notes) {
+        Release(long buildNumber, long apkSize, String sha256, String headSha, String notes) {
             this.buildNumber = buildNumber;
             this.versionCode = 1000L + buildNumber;
             this.versionName = "2.0." + buildNumber;
-            this.artifactId = artifactId;
-            this.artifactSize = artifactSize;
-            this.artifactDigest = artifactDigest;
+            this.apkSize = apkSize;
+            this.sha256 = sha256;
             this.headSha = headSha;
             this.notes = notes;
             this.htmlUrl = "https://github.com/" + OWNER + "/" + REPOSITORY + "/commit/" + headSha;
@@ -115,7 +107,7 @@ public final class CarlUpdateManager {
                     if (activity.isFinishing() || activity.isDestroyed()) return;
                     new AlertDialog.Builder(activity)
                             .setTitle("ATUALIZAÇÕES AUTOMÁTICAS")
-                            .setMessage("O repositório do CARLBOOTSTRAP é privado. Para verificar novas versões, configure o token GitHub na seção de diagnóstico do launcher, em “CONFIGURAR ENVIO AUTOMÁTICO”. O token precisa ter permissões Contents: Read e Actions: Read no repositório CARLBOOTSTRAP. Ele fica criptografado no aparelho.")
+                            .setMessage("O repositório do CARLBOOTSTRAP é privado. Para verificar novas versões, configure o token GitHub na seção de diagnóstico do launcher, em “CONFIGURAR ENVIO AUTOMÁTICO”. O token precisa ter Contents: Read no repositório CARLBOOTSTRAP. Ele fica criptografado no aparelho.")
                             .setPositiveButton("ENTENDI", null)
                             .show();
                 });
@@ -134,22 +126,7 @@ public final class CarlUpdateManager {
                     update = latest;
                 }
             } catch (Exception error) {
-                String message = error.getMessage() == null ? "" : error.getMessage();
-                Log.w(TAG, "Could not check private update artifacts: " + message);
-                if (message.contains("HTTP 403")) {
-                    SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-                    if (!prefs.getBoolean(KEY_ACTIONS_HINT_SHOWN, false)) {
-                        prefs.edit().putBoolean(KEY_ACTIONS_HINT_SHOWN, true).apply();
-                        MAIN.post(() -> {
-                            if (activity.isFinishing() || activity.isDestroyed()) return;
-                            new AlertDialog.Builder(activity)
-                                    .setTitle("PERMISSÃO PARA ATUALIZAÇÕES")
-                                    .setMessage("O GitHub recusou a consulta de builds privados (HTTP 403). Edite o token Fine-grained usado pelo launcher e conceda Actions: Read e Contents: Read ao repositório CARLBOOTSTRAP. Depois salve o token novamente no menu de diagnóstico.")
-                                    .setPositiveButton("ENTENDI", null)
-                                    .show();
-                        });
-                    }
-                }
+                Log.w(TAG, "Could not check private update branch: " + error.getMessage());
             } finally {
                 CHECKING.set(false);
             }
@@ -171,70 +148,36 @@ public final class CarlUpdateManager {
     }
 
     private static Release fetchLatestRelease(String token) throws Exception {
-        JSONObject response = new JSONObject(requestJson(API_ROOT + "/actions/artifacts?per_page=100", token));
-        JSONArray artifacts = response.optJSONArray("artifacts");
-        if (artifacts == null) return null;
-
-        JSONObject best = null;
-        long bestBuild = -1L;
-        for (int i = 0; i < artifacts.length(); i++) {
-            JSONObject item = artifacts.optJSONObject(i);
-            if (item == null || item.optBoolean("expired", true)) continue;
-
-            String name = item.optString("name", "");
-            if (!name.startsWith(ARTIFACT_PREFIX)) continue;
-            long build;
-            try {
-                build = Long.parseLong(name.substring(ARTIFACT_PREFIX.length()));
-            } catch (NumberFormatException invalidName) {
-                continue;
-            }
-            if (build < 1L || build > 2_000_000_000L || build <= bestBuild) continue;
-
-            long artifactId = item.optLong("id", -1L);
-            long artifactSize = item.optLong("size_in_bytes", -1L);
-            JSONObject workflowRun = item.optJSONObject("workflow_run");
-            if (artifactId <= 0L || artifactSize <= 0L || artifactSize > MAX_ARTIFACT_BYTES
-                    || workflowRun == null
-                    || !"main".equals(workflowRun.optString("head_branch", ""))
-                    || workflowRun.optLong("id", -1L) <= 0L
-                    || workflowRun.optString("head_sha", "").isEmpty()) {
-                continue;
-            }
-            bestBuild = build;
-            best = item;
-        }
-        if (best == null) return null;
-
-        JSONObject workflowRun = best.optJSONObject("workflow_run");
-        long runId = workflowRun.optLong("id", -1L);
-        String runJson = requestJson(API_ROOT + "/actions/runs/" + runId, token);
-        JSONObject run = new JSONObject(runJson);
-        if (!"completed".equals(run.optString("status", ""))
-                || !"success".equals(run.optString("conclusion", ""))
-                || !".github/workflows/android-arm64.yml".equals(run.optString("path", ""))) {
-            return null;
-        }
-
-        long build = Long.parseLong(best.optString("name").substring(ARTIFACT_PREFIX.length()));
-        long artifactId = best.optLong("id", -1L);
-        long artifactSize = best.optLong("size_in_bytes", -1L);
-        String artifactDigest = best.optString("digest", "");
-        if (artifactDigest.startsWith("sha256:")) artifactDigest = artifactDigest.substring(7);
-        if (!artifactDigest.matches("(?i)[a-f0-9]{64}")) artifactDigest = "";
-        String headSha = workflowRun.optString("head_sha", "");
-        String notes = fetchUpdateNotes(token, headSha);
-        return new Release(build, artifactId, artifactSize, artifactDigest, headSha, notes);
-    }
-
-    private static String fetchUpdateNotes(String token, String commitSha) throws Exception {
-        String address = API_ROOT + "/contents/UPDATE_NOTES.md?ref=" + commitSha;
+        String address = API_ROOT + "/contents/update.json?ref=" + UPDATE_BRANCH;
         JSONObject file = new JSONObject(requestJson(address, token));
         String encoded = file.optString("content", "").replaceAll("\\s", "");
-        if (encoded.isEmpty()) throw new IOException("A release artifact does not contain update notes.");
+        if (encoded.isEmpty() || !"base64".equalsIgnoreCase(file.optString("encoding", ""))) {
+            throw new IOException("O manifesto de atualização está vazio ou inválido.");
+        }
+
         byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
-        String notes = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
-        return cleanReleaseNotes(notes);
+        JSONObject update = new JSONObject(new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
+        long build = update.optLong("build", -1L);
+        long versionCode = update.optLong("versionCode", -1L);
+        String versionName = update.optString("versionName", "");
+        long apkSize = update.optLong("apkSize", -1L);
+        String apkName = update.optString("apk", "");
+        String digest = update.optString("sha256", "").toLowerCase(java.util.Locale.ROOT);
+        String headSha = update.optString("commit", "");
+        String notes = update.optString("notes", "");
+
+        if (build < 1L || build > 2_000_000_000L
+                || versionCode != 1000L + build
+                || !versionName.equals("2.0." + build)
+                || !APK_ASSET_NAME.equals(apkName)
+                || apkSize <= 0L || apkSize > MAX_APK_BYTES
+                || !digest.matches("(?i)[a-f0-9]{64}")
+                || !headSha.matches("(?i)[a-f0-9]{40}")) {
+            throw new IOException("O manifesto da atualização contém dados incompatíveis.");
+        }
+
+        String cleanNotes = cleanReleaseNotes(notes);
+        return new Release(build, apkSize, digest, headSha, cleanNotes);
     }
 
     private static String cleanReleaseNotes(String body) {
@@ -406,16 +349,12 @@ public final class CarlUpdateManager {
         if (!directory.isDirectory() && !directory.mkdirs()) {
             throw new IOException("Não foi possível criar a pasta temporária da atualização.");
         }
-        File temporaryArchive = new File(directory, "CARLBOOTSTRAP-update.zip.part");
-        File archive = new File(directory, "CARLBOOTSTRAP-update.zip");
-        File temporaryApk = new File(directory, "CARLBOOTSTRAP-update.apk.part");
-        File completeApk = new File(directory, "CARLBOOTSTRAP-update.apk");
-        temporaryArchive.delete();
-        archive.delete();
-        temporaryApk.delete();
-        completeApk.delete();
+        File temporary = new File(directory, "CARLBOOTSTRAP-update.apk.part");
+        File complete = new File(directory, "CARLBOOTSTRAP-update.apk");
+        temporary.delete();
+        complete.delete();
 
-        URL currentUrl = new URL(API_ROOT + "/actions/artifacts/" + release.artifactId + "/zip");
+        URL currentUrl = new URL(API_ROOT + "/contents/" + APK_ASSET_NAME + "?ref=" + UPDATE_BRANCH);
         boolean includeAuthorization = true;
         HttpURLConnection connection = null;
         try {
@@ -427,7 +366,7 @@ public final class CarlUpdateManager {
                 connection.setUseCaches(false);
                 connection.setInstanceFollowRedirects(false);
                 connection.setRequestProperty("User-Agent", "CARLBOOTSTRAP-Android-Updater");
-                connection.setRequestProperty("Accept", "application/vnd.github+json");
+                connection.setRequestProperty("Accept", "application/vnd.github.raw+json");
                 if (includeAuthorization) {
                     connection.setRequestProperty("Authorization", "Bearer " + token);
                     connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
@@ -447,39 +386,42 @@ public final class CarlUpdateManager {
                     }
                     String host = redirected.getHost().toLowerCase(java.util.Locale.ROOT);
                     if (!host.equals("api.github.com")
-                            && !host.endsWith(".blob.core.windows.net")
+                            && !host.equals("raw.githubusercontent.com")
+                            && !host.equals("github.com")
                             && !host.endsWith(".githubusercontent.com")) {
-                        throw new IOException("Host de download de artefato não autorizado: " + host);
+                        throw new IOException("Host de download não autorizado: " + host);
                     }
                     includeAuthorization = false;
                     currentUrl = redirected;
                     continue;
                 }
                 if (code != HttpURLConnection.HTTP_OK) {
-                    throw new IOException("Download do artefato recusado pelo GitHub (HTTP " + code + ").");
+                    throw new IOException("Download do APK recusado pelo GitHub (HTTP " + code + ").");
                 }
 
                 long declaredLength = connection.getContentLengthLong();
-                if (declaredLength > MAX_ARTIFACT_BYTES) throw new IOException("O artefato excede o limite de tamanho.");
-                if (declaredLength > 0 && declaredLength != release.artifactSize) {
-                    throw new IOException("O tamanho do artefato não corresponde ao informado pelo GitHub.");
+                if (declaredLength > MAX_APK_BYTES) {
+                    throw new IOException("O APK excede o limite de tamanho.");
+                }
+                if (declaredLength > 0L && declaredLength != release.apkSize) {
+                    throw new IOException("O tamanho do APK não corresponde ao manifesto.");
                 }
 
-                MessageDigest archiveDigest = MessageDigest.getInstance("SHA-256");
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
                 long total = 0L;
                 try (InputStream input = connection.getInputStream();
-                     FileOutputStream output = new FileOutputStream(temporaryArchive)) {
+                     FileOutputStream output = new FileOutputStream(temporary)) {
                     byte[] buffer = new byte[32768];
                     int count;
                     while ((count = input.read(buffer)) != -1) {
                         total += count;
-                        if (total > MAX_ARTIFACT_BYTES || total > release.artifactSize) {
+                        if (total > MAX_APK_BYTES || total > release.apkSize) {
                             throw new IOException("O download ultrapassou o tamanho publicado.");
                         }
-                        archiveDigest.update(buffer, 0, count);
+                        digest.update(buffer, 0, count);
                         output.write(buffer, 0, count);
-                        if (release.artifactSize > 0 && callback != null) {
-                            int percent = (int) Math.min(80L, total * 80L / release.artifactSize);
+                        if (release.apkSize > 0L && callback != null) {
+                            int percent = (int) Math.min(100L, total * 100L / release.apkSize);
                             callback.onProgress(percent);
                         }
                     }
@@ -487,116 +429,24 @@ public final class CarlUpdateManager {
                     output.getFD().sync();
                 }
 
-                if (total != release.artifactSize) {
-                    throw new IOException("Download incompleto: tamanho recebido diferente do artefato publicado.");
+                if (total != release.apkSize) {
+                    throw new IOException("Download incompleto: tamanho diferente do manifesto.");
                 }
-                if (!release.artifactDigest.isEmpty()
-                        && !toHex(archiveDigest.digest()).equalsIgnoreCase(release.artifactDigest)) {
-                    throw new IOException("SHA-256 do pacote de atualização não confere.");
-                }
-                if (!temporaryArchive.renameTo(archive)) {
-                    throw new IOException("Não foi possível finalizar o pacote de atualização.");
-                }
-                String expectedApkDigest = extractApkFromArtifact(
-                        archive, temporaryApk, callback);
-                if (expectedApkDigest.isEmpty()) {
-                    throw new IOException("O pacote não contém o checksum do APK.");
-                }
-                String actualApkDigest = sha256File(temporaryApk);
-                if (!actualApkDigest.equalsIgnoreCase(expectedApkDigest)) {
+                if (!toHex(digest.digest()).equalsIgnoreCase(release.sha256)) {
                     throw new IOException("SHA-256 do APK não confere. A instalação foi cancelada.");
                 }
-                if (!temporaryApk.renameTo(completeApk)) {
+                if (!temporary.renameTo(complete)) {
                     throw new IOException("Não foi possível finalizar o arquivo APK baixado.");
                 }
-                archive.delete();
-                if (callback != null) callback.onProgress(100);
-                return completeApk;
+                return complete;
             }
             throw new IOException("O GitHub excedeu o limite de redirecionamentos.");
         } catch (Exception error) {
-            temporaryArchive.delete();
-            archive.delete();
-            temporaryApk.delete();
+            temporary.delete();
             throw error;
         } finally {
             if (connection != null) connection.disconnect();
         }
-    }
-
-    private static String extractApkFromArtifact(File archive, File target,
-                                                  ProgressCallback callback) throws Exception {
-        String expectedDigest = "";
-        boolean foundApk = false;
-        boolean foundChecksum = false;
-        long extracted = 0L;
-        try (ZipInputStream zip = new ZipInputStream(new FileInputStream(archive))) {
-            ZipEntry entry;
-            while ((entry = zip.getNextEntry()) != null) {
-                if (entry.isDirectory()) {
-                    zip.closeEntry();
-                    continue;
-                }
-                String name = entry.getName();
-                if (name.contains("..") || name.startsWith("/") || name.startsWith("\\\\")) {
-                    throw new IOException("O artefato contém um caminho inseguro.");
-                }
-
-                if (APK_ASSET_NAME.equals(name)) {
-                    if (foundApk) throw new IOException("O artefato contém APK duplicado.");
-                    foundApk = true;
-                    try (FileOutputStream output = new FileOutputStream(target)) {
-                        byte[] buffer = new byte[32768];
-                        int count;
-                        while ((count = zip.read(buffer)) != -1) {
-                            extracted += count;
-                            if (extracted > MAX_APK_BYTES) {
-                                throw new IOException("O APK extraído excede o limite de tamanho.");
-                            }
-                            output.write(buffer, 0, count);
-                            if (callback != null) callback.onProgress(80);
-                        }
-                        output.flush();
-                        output.getFD().sync();
-                    }
-                } else if ((APK_ASSET_NAME + ".sha256").equals(name)) {
-                    if (foundChecksum) throw new IOException("O artefato contém checksum duplicado.");
-                    foundChecksum = true;
-                    String checksum = readZipEntryLimited(zip, 4096).trim();
-                    Matcher matcher = SHA_PATTERN.matcher(checksum);
-                    if (!matcher.find()) throw new IOException("O checksum do APK no artefato é inválido.");
-                    expectedDigest = matcher.group(1).toLowerCase(java.util.Locale.ROOT);
-                }
-                zip.closeEntry();
-            }
-        }
-        if (!foundApk || !foundChecksum || !target.isFile() || target.length() <= 0L) {
-            throw new IOException("O artefato não contém o APK e o checksum esperados.");
-        }
-        return expectedDigest;
-    }
-
-    private static String readZipEntryLimited(InputStream input, int maxBytes) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buffer = new byte[2048];
-        int count;
-        int total = 0;
-        while ((count = input.read(buffer)) != -1) {
-            total += count;
-            if (total > maxBytes) throw new IOException("Arquivo de metadados excede o limite permitido.");
-            out.write(buffer, 0, count);
-        }
-        return out.toString("UTF-8");
-    }
-
-    private static String sha256File(File file) throws Exception {
-        MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        try (InputStream input = new FileInputStream(file)) {
-            byte[] buffer = new byte[32768];
-            int count;
-            while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
-        }
-        return toHex(digest.digest());
     }
 
     private static String toHex(byte[] bytes) {
