@@ -243,9 +243,10 @@ public final class CarlShaderPatcher {
             if (importsFogVertex) {
                 patched = removeDeclarationLines(patched, "out float blockBrightness;");
                 // fogandlight.vsh references GlowLevelBitMask from vertexflagbits.ash.
-                // Make that dependency unconditional and place it before fogandlight.vsh.
-                patched = makeIncludeUnconditional(patched, "vertexflagbits.ash", overlayPath);
+                // makeIncludeUnconditional inserts at the start of the global preamble,
+                // so add fog first and vertexflagbits second to preserve dependency order.
                 patched = makeIncludeUnconditional(patched, "fogandlight.vsh", overlayPath);
+                patched = makeIncludeUnconditional(patched, "vertexflagbits.ash", overlayPath);
             } else {
                 patched = ensureBlockBrightnessOutput(patched, overlayPath);
             }
