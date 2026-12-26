@@ -14,7 +14,7 @@ namespace CarlShadows
     public sealed class CarlShadowsConfig
     {
         public bool Enabled = true;
-        public float ShadowOpacity = 0.30f;
+        public float ShadowOpacity = 0.40f;
     }
 
     public sealed class CarlShadowsModSystem : ModSystem
@@ -60,7 +60,7 @@ namespace CarlShadows
                 }
 
                 float opacity = float.IsNaN(config.ShadowOpacity)
-                    ? 0.30f : Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
+                    ? 0.40f : Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
                 _renderer = new CarlShadowsRenderer(api, opacity);
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
                 api.Logger.Notification("[CARL Shadows] Terrain overlay registered; opacity {0:F2}. "
