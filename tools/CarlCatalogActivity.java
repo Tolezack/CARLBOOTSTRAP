@@ -1256,7 +1256,7 @@ public final class CarlCatalogActivity extends Activity {
                         if (target.isDirectory()) {
                             if (!new File(target, "modinfo.json").isFile())
                                 throw new IOException("A pasta não contém modinfo.json.");
-                            deleteModTree(target);
+                            deleteUserModTree(root, target);
                         } else if (!target.delete()) {
                             throw new IOException("Não foi possível remover o arquivo.");
                         }
@@ -1266,6 +1266,27 @@ public final class CarlCatalogActivity extends Activity {
                         setStatus("Falha ao remover: " + e.getMessage());
                     }
                 }).show();
+    }
+
+    private void deleteUserModTree(File modsRoot, File file) throws IOException {
+        if (java.nio.file.Files.isSymbolicLink(file.toPath())) {
+            java.nio.file.Files.delete(file.toPath());
+            return;
+        }
+        File canonicalRoot = modsRoot.getCanonicalFile();
+        File canonical = file.getCanonicalFile();
+        if (!canonical.getPath().startsWith(canonicalRoot.getPath() + File.separator)) {
+            throw new IOException("Um item do mod aponta para fora da pasta Mods; remoção interrompida.");
+        }
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) deleteUserModTree(canonicalRoot, child);
+            }
+        }
+        if (file.exists() && !file.delete()) {
+            throw new IOException("Não foi possível remover " + file.getName());
+        }
     }
 
     private File modsFolder() {
