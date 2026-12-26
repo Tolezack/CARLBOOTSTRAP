@@ -10,6 +10,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.TreeMap;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -68,8 +71,7 @@ public final class CarlShaderPatcher {
                     patchFogFragment(readRequired(fogFragment)));
 
             Set<String> generated = new HashSet<>();
-            int shaderCount = patchShaderDomain(assetsRoot, temporary, "game", generated);
-            shaderCount += patchShaderDomain(assetsRoot, temporary, "survival", generated);
+            int shaderCount = patchShaderDomains(assetsRoot, temporary, generated);
 
             requireGenerated(generated, "game/shaders/sky.vsh");
             requireGenerated(generated, "game/shaders/nightsky.vsh");
@@ -152,41 +154,60 @@ public final class CarlShaderPatcher {
                 + " (esperado assets/game/shaders/sky.vsh)");
     }
 
-    private static int patchShaderDomain(File assetsRoot, File modRoot, String domain,
-                                         Set<String> generated) throws IOException {
-        File shaderRoot = new File(assetsRoot, domain + "/shaders");
-        if (!shaderRoot.isDirectory()) {
-            if ("survival".equals(domain)) {
-                throw new IOException("Assets survival/shaders não encontrados");
-            }
-            return 0;
-        }
+    /**
+     * Collects the effective vanilla shader files before patching them.
+     *
+     * Vintage Story stores vanilla assets in game/, creative/ and survival/,
+     * but all of them resolve through the single "game" asset domain. The
+     * roots are applied in the same precedence order exposed by the runtime:
+     * game -> creative -> survival. Selecting the winning source first avoids
+     * writing two different files to one mod path and pairing a vertex shader
+     * with a fragment shader from a different source root.
+     */
+    private static int patchShaderDomains(File assetsRoot, File modRoot,
+                                          Set<String> generated) throws IOException {
+        Map<String, Path> effectiveVertices = new TreeMap<>();
+        Map<String, Path> effectiveFragments = new HashMap<>();
 
-        List<Path> sources = new ArrayList<>();
-        try (Stream<Path> stream = Files.walk(shaderRoot.toPath())) {
-            stream.filter(Files::isRegularFile)
-                    .filter(path -> path.getFileName().toString().toLowerCase().endsWith(".vsh"))
-                    .forEach(sources::add);
+        for (String sourceDomain : new String[]{"game", "creative", "survival"}) {
+            File shaderRoot = new File(assetsRoot, sourceDomain + "/shaders");
+            if (!shaderRoot.isDirectory()) {
+                if ("survival".equals(sourceDomain)) {
+                    throw new IOException("Assets survival/shaders não encontrados");
+                }
+                continue;
+            }
+
+            Path root = shaderRoot.toPath();
+            try (Stream<Path> stream = Files.walk(root)) {
+                stream.filter(Files::isRegularFile).forEach(path -> {
+                    String name = path.getFileName().toString().toLowerCase();
+                    String relative = root.relativize(path).toString()
+                            .replace(File.separatorChar, '/');
+                    if (name.endsWith(".vsh")) {
+                        effectiveVertices.put(relative, path);
+                    } else if (name.endsWith(".fsh")) {
+                        effectiveFragments.put(relative, path);
+                    }
+                });
+            }
         }
-        sources.sort(Comparator.comparing(Path::toString));
 
         int count = 0;
-        for (Path vertexPath : sources) {
+        for (Map.Entry<String, Path> entry : effectiveVertices.entrySet()) {
+            String shaderPath = entry.getKey();
+            Path vertexPath = entry.getValue();
+            String overlayPath = "game/shaders/" + shaderPath;
             String vertex = readText(vertexPath.toFile());
-            // Vanilla game, survival and creative assets share the "game" asset domain.
-            // Even when the source file is stored under assets/survival, its override
-            // must be emitted under the mod's assets/game path.
-            String relativeDomainPath = "game/shaders/"
-                    + shaderRoot.toPath().relativize(vertexPath).toString().replace(File.separatorChar, '/');
-            String fragmentPath = vertexPath.toString().substring(0,
-                    vertexPath.toString().length() - 4) + ".fsh";
-            File fragmentFile = new File(fragmentPath);
-            String fragment = fragmentFile.isFile() ? readText(fragmentFile) : "";
+
+            String fragmentPath = shaderPath.substring(0, shaderPath.length() - 4) + ".fsh";
+            Path fragmentSource = effectiveFragments.get(fragmentPath);
+            String fragment = fragmentSource == null ? "" : readText(fragmentSource.toFile());
 
             boolean importsShadowCoords = hasInclude(vertex, "shadowcoords.vsh");
             boolean importsFogVertex = hasInclude(vertex, "fogandlight.vsh");
             boolean fragmentNeedsFog = hasInclude(fragment, "fogandlight.fsh");
-            boolean cloudMap = relativeDomainPath.equals("game/shaders/cloudmap.vsh");
+            boolean cloudMap = shaderPath.equals("cloudmap.vsh");
 
             // A vertex shader may use fogandlight.vsh without a matching fogandlight.fsh.
             // That include still references shadow varyings, so it must receive declarations.
@@ -194,17 +215,17 @@ public final class CarlShaderPatcher {
 
             String patched = vertex;
             if (!importsShadowCoords) {
-                patched = ensureShadowOutputs(patched, relativeDomainPath);
+                patched = ensureShadowOutputs(patched, overlayPath);
             }
             if (!importsFogVertex) {
-                patched = ensureBlockBrightnessOutput(patched, relativeDomainPath);
+                patched = ensureBlockBrightnessOutput(patched, overlayPath);
             }
-            patched = initializeShadowVaryings(patched, relativeDomainPath);
+            patched = initializeShadowVaryings(patched, overlayPath);
 
-            if (relativeDomainPath.equals("game/shaders/nightsky.vsh")) {
+            if (shaderPath.equals("nightsky.vsh")) {
                 patched = patchNightSky(patched);
             }
-            if (relativeDomainPath.equals("game/shaders/celestialobject.vsh")) {
+            if (shaderPath.equals("celestialobject.vsh")) {
                 patched = patchCelestialVertex(patched);
             }
 
@@ -212,15 +233,18 @@ public final class CarlShaderPatcher {
                 throw new IOException("cloudmap.fsh não importa fogandlight.fsh");
             }
 
-            writeOverlay(modRoot, relativeDomainPath, patched);
-            generated.add(relativeDomainPath);
+            writeOverlay(modRoot, overlayPath, patched);
+            generated.add(overlayPath);
             count++;
 
-            if (relativeDomainPath.equals("game/shaders/celestialobject.vsh")) {
-                File celestialFragment = new File(assetsRoot, "game/shaders/celestialobject.fsh");
-                String fragmentPatched = patchCelestialFragment(readRequired(celestialFragment));
-                writeOverlay(modRoot, "game/shaders/celestialobject.fsh", fragmentPatched);
-                generated.add("game/shaders/celestialobject.fsh");
+            if (shaderPath.equals("celestialobject.vsh")) {
+                if (fragmentSource == null) {
+                    throw new IOException("celestialobject.fsh não encontrado no conjunto efetivo de assets");
+                }
+                String fragmentPatched = patchCelestialFragment(fragment);
+                String overlayFragmentPath = "game/shaders/" + fragmentPath;
+                writeOverlay(modRoot, overlayFragmentPath, fragmentPatched);
+                generated.add(overlayFragmentPath);
                 count++;
             }
         }

@@ -139,6 +139,50 @@ public final class CarlShaderPatcherTest {
                 + "void main () { uv = uvIn; gl_Position = vec4(0.0); rgbaFog = vec4(0.0); }\n");
         put(assets, "survival/shaders/machinegear.fsh",
                 "#version 330 core\n#include fogandlight.fsh\nvoid main() {}\n");
+        put(assets, "creative/shaders/celestialobject.vsh",
+                "#version 330 core\\n"
+                + "out vec3 vertexPosition;\\n"
+                + "#include shadowcoords.vsh\\n"
+                + "#include fogandlight.vsh\\n"
+                + "void main(void) {\\n"
+                + "  vec4 worldPos = modelMatrix * vec4(vertexPositionIn, 1.0);\\n"
+                + "  vec4 cameraPos = viewMatrix * worldPos;\\n"
+                + "  gl_Position = projectionMatrix * cameraPos;\\n"
+                + "}\\n"
+                + "// CREATIVE SOURCE SHOULD LOSE TO SURVIVAL\\n");
+        put(assets, "creative/shaders/celestialobject.fsh",
+                "#version 330 core\\n"
+                + "#if SSAOLEVEL > 0\\n"
+                + "in vec4 fragPosition;\\n"
+                + "in vec4 gnormal;\\n"
+                + "#endif\\n"
+                + "#include fogandlight.fsh\\nvoid main() {}\\n"
+                + "// CREATIVE FRAGMENT SHOULD LOSE TO SURVIVAL\\n");
+
+        put(assets, "survival/shaders/celestialobject.vsh",
+                "#version 330 core\\n"
+                + "out vec3 vertexPosition;\\n"
+                + "#if SSAOLEVEL > 0\\n"
+                + "out vec4 fragPosition;\\n"
+                + "out vec4 gnormal;\\n"
+                + "#endif\\n"
+                + "#include shadowcoords.vsh\\n"
+                + "#include fogandlight.vsh\\n"
+                + "void main(void) {\\n"
+                + "  vec4 worldPos = modelMatrix * vec4(vertexPositionIn, 1.0);\\n"
+                + "  vec4 cameraPos = viewMatrix * worldPos;\\n"
+                + "  gl_Position = projectionMatrix * cameraPos;\\n"
+                + "}\\n"
+                + "// SURVIVAL SOURCE MUST WIN\\n");
+        put(assets, "survival/shaders/celestialobject.fsh",
+                "#version 330 core\\n"
+                + "#if SSAOLEVEL > 0\\n"
+                + "in vec4 fragPosition;\\n"
+                + "in vec4 gnormal;\\n"
+                + "#endif\\n"
+                + "#include fogandlight.fsh\\nvoid main() {}\\n"
+                + "// SURVIVAL FRAGMENT MUST MATCH\\n");
+
         // Regression: the vertex include alone can reference shadowCoordsNear.
         put(assets, "survival/shaders/fogvertexonly.vsh",
                 "#version 330 core\n"
@@ -184,9 +228,14 @@ public final class CarlShaderPatcherTest {
             contains(celestialVertex, "gnormal = vec4(0.0);", "celestial vertex");
             notContains(celestialVertex, "#if SSAOLEVEL > 0\nout vec4 fragPosition;", "celestial vertex");
 
+            contains(celestialVertex, "SURVIVAL SOURCE MUST WIN", "effective shader source priority");
+            notContains(celestialVertex, "CREATIVE SOURCE SHOULD LOSE", "effective shader source priority");
+
             String celestialFragment = get(mod, "assets/game/shaders/celestialobject.fsh");
             contains(celestialFragment, "in vec4 fragPosition;", "celestial fragment");
             notContains(celestialFragment, "#if SSAOLEVEL > 0\nin vec4 fragPosition;", "celestial fragment");
+            contains(celestialFragment, "SURVIVAL FRAGMENT MUST MATCH", "matching effective fragment source");
+            notContains(celestialFragment, "CREATIVE FRAGMENT SHOULD LOSE", "matching effective fragment source");
 
             String cloud = get(mod, "assets/game/shaders/cloudmap.vsh");
             contains(cloud, "out vec4 shadowCoordsFar;", "cloud map");
