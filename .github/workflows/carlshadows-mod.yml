@@ -13,6 +13,7 @@ on:
       - carlshadows-0.6.5-sun-motion-stability
       - carlshadows-0.6.6-solid-receiver-height
       - carlshadows-0.6.7-compile-fix-no-apk-on-logs
+      - carlshadows-0.6.8-isolate-shadow-layers
     paths:
       - 'mods/CarlShadows/**'
       - 'tools/test_carl_shadows_mod.py'
@@ -87,7 +88,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Fixes the 0.6.6 Roslyn CS0266 compile error by keeping receiver-height smoothing values as float. Retains collision-box top surfaces for native and DDA receivers, partial-height collision support, receiver-block DDA handling, corrected-column diagnostics, smoothed solar direction, 1024x1024 depth map, 3x3 PCF and 30 Hz entity refresh. No APK rebuild.",
+              "notes": "Adds independently switchable UseNativeSilhouetteShadows and UseVoxelTerrainShadows settings so the entity depth-map pass and voxel DDA fallback can be isolated without rebuilding the APK. Both layers stay enabled by default. Retains all 0.6.2-0.6.7 fixes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
