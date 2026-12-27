@@ -350,7 +350,7 @@ void main()
                     RebuildTerrainShadowMesh(originX, originY, originZ, sunX, sunY, sunZ, daylight, now);
                 }
 
-                if (_entityShadowMesh == null || now - _lastEntityRefreshMs >= (long)EntityRefreshIntervalMs)
+                if (now - _lastEntityRefreshMs >= (long)EntityRefreshIntervalMs)
                 {
                     RebuildEntityShadowMesh(player, sunX, sunY, sunZ, now);
                 }
@@ -811,19 +811,24 @@ void main()
 
         private void RotateShapeCorner(ShapeElement element, ref double x, ref double y, ref double z)
         {
-            double[] origin = element.RotationOrigin;
-            if (origin == null || origin.Length < 3) return;
+            double[] pivot = element.RotationOrigin;
+            double pivotX = pivot != null && pivot.Length >= 3
+                ? pivot[0] : (element.From[0] + element.To[0]) * 0.5;
+            double pivotY = pivot != null && pivot.Length >= 3
+                ? pivot[1] : (element.From[1] + element.To[1]) * 0.5;
+            double pivotZ = pivot != null && pivot.Length >= 3
+                ? pivot[2] : (element.From[2] + element.To[2]) * 0.5;
 
             double scaleX = Math.Abs(element.ScaleX) < 0.0001 ? 1.0 : element.ScaleX;
             double scaleY = Math.Abs(element.ScaleY) < 0.0001 ? 1.0 : element.ScaleY;
             double scaleZ = Math.Abs(element.ScaleZ) < 0.0001 ? 1.0 : element.ScaleZ;
-            x = origin[0] + (x - origin[0]) * scaleX;
-            y = origin[1] + (y - origin[1]) * scaleY;
-            z = origin[2] + (z - origin[2]) * scaleZ;
+            x = pivotX + (x - pivotX) * scaleX;
+            y = pivotY + (y - pivotY) * scaleY;
+            z = pivotZ + (z - pivotZ) * scaleZ;
 
-            double dx = x - origin[0];
-            double dy = y - origin[1];
-            double dz = z - origin[2];
+            double dx = x - pivotX;
+            double dy = y - pivotY;
+            double dz = z - pivotZ;
             double rx = element.RotationX * Math.PI / 180.0;
             double ry = element.RotationY * Math.PI / 180.0;
             double rz = element.RotationZ * Math.PI / 180.0;
@@ -850,9 +855,9 @@ void main()
                 dy = nextY;
             }
 
-            x = origin[0] + dx;
-            y = origin[1] + dy;
-            z = origin[2] + dz;
+            x = pivotX + dx;
+            y = pivotY + dy;
+            z = pivotZ + dz;
         }
 
         private ShadowPolygon BuildCollisionBoxShadow(
