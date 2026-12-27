@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.4.0"
+    assert info["version"] == "0.4.1"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "terrain" in info["description"].lower()
     assert "native shadow-map pipeline" in info["description"].lower()
@@ -32,11 +32,13 @@ def main() -> None:
         "StoreModConfig", "carlshadows.json", "ShadowOpacity", "Enabled",
         "ReloadShader += OnReloadShader", "NotifyShaderReload",
         "System.Threading.Interlocked.Increment", "CollectEntityShadows",
-        "clientWorld.LoadedEntities.Values", "IsRendered",
+        "clientWorld.GetEntitiesAround", "new Vec3d(originX, originY, originZ)",
+        "Entity[] nearbyEntities", "IsRendered",
         "SoftenShadowMask", "EvaluateEntityShadow", "SmoothStep",
     ):
         assert token in source, f"missing simulated-shadow feature: {token}"
 
+    assert "LoadedEntities.Values" not in source, "avoid exposing Dictionary<> to Android mod compiler"
     register_pos = source.index("RegisterMemoryShaderProgram(shaderName, program)")
     compile_pos = source.index("program.Compile()")
     assert register_pos < compile_pos, "register the in-memory shader before compiling it"
@@ -67,7 +69,7 @@ def main() -> None:
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows 0.4.0 simulated renderer, validated private-branch updater and safe folder replacement")
+    print("PASS: CARL Shadows 0.4.1 renderer, public entity query, private updater and safe folder replacement")
 
 
 if __name__ == "__main__":
