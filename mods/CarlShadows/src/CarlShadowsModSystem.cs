@@ -267,7 +267,7 @@ namespace CarlShadows
     internal sealed class CarlShadowsSettingsDialog : GuiDialogGeneric
     {
         private readonly CarlShadowsConfig _config;
-        private readonly Func<CarlShadowsConfig, bool, bool> _onChanged;
+        private readonly System.Func<CarlShadowsConfig, bool, bool> _onChanged;
         private readonly bool _canPersist;
 
         public override string ToggleKeyCombinationCode => null;
@@ -276,7 +276,7 @@ namespace CarlShadows
         public CarlShadowsSettingsDialog(
             ICoreClientAPI capi,
             CarlShadowsConfig config,
-            Func<CarlShadowsConfig, bool, bool> onChanged,
+            System.Func<CarlShadowsConfig, bool, bool> onChanged,
             bool canPersist)
             : base("CARL Shadows - configurações", capi)
         {
