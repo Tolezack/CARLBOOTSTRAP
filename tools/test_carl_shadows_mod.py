@@ -17,9 +17,12 @@ def _round_away_from_zero(value: float) -> int:
 def _locked_light_coordinate(
     point: float, camera: float, stable_anchor: float, texel: float
 ) -> float:
-    # camera is the render origin; only stable_anchor chooses the snapped grid.
+    # Recreate the camera-relative vertex plus compensated light-view offset.
+    # Camera movement cancels out; stable_anchor alone chooses the texel grid.
     anchor_texel = _round_away_from_zero(stable_anchor / texel) * texel
-    return point - anchor_texel
+    camera_relative_point = point - camera
+    light_view_translation = camera - anchor_texel
+    return camera_relative_point + light_view_translation
 
 
 def test_camera_bob_does_not_reanchor_native_shadow_grid() -> None:
@@ -357,7 +360,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.24 independent voxel compositing, active-mask diagnostics, actual block draw counts and texel-locked native capture")
+    print("PASS: CARL Shadows 0.6.25 independent masks, caster diagnostics, stable texel anchor and anti-acne PCF")
 
 
 if __name__ == "__main__":
