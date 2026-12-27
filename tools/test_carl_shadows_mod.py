@@ -306,11 +306,12 @@ def main() -> None:
     assert "shadowMapQuality" not in source
 
     # When native is selected without Voxel, the voxel pass stays inactive.
-    native_draw_start = source.index("if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;")
+    native_draw_start = source.index("if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null\n                    && _entityShadowMesh == null) return;")
     native_draw_end = source.index("if (_useNativeSilhouetteShadows)\n                    LogNativeDiagnostics", native_draw_start)
     native_draw = source[native_draw_start:native_draw_end]
     assert "bool nativeReceiverDrawn = false;" in native_draw
-    assert "if (_useVoxelTerrainShadows && _terrainShadowMesh != null" in native_draw
+    assert "if (_useVoxelTerrainShadows" in native_draw
+    assert "(_terrainShadowMesh != null || _entityShadowMesh != null)" in native_draw
     assert "&& (!_useNativeSilhouetteShadows || !nativeReceiverDrawn)" in native_draw
     assert "&& !nativeDebugIsolationActive)" in native_draw
     assert "_program.Use();" in native_draw
