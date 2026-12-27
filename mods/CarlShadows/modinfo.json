@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Independent simulated terrain and creature shadows. Uses block-aligned surface quads, frame-budgeted voxel occlusion, single-pass animator-owned pose maps, forced calculation of deferred matrices, explicit first-person player inclusion, body-yaw alignment, height-aware terrain filtering and frame-efficient hierarchical model transforms. Does not use the Vintage Story native shadow-map pipeline.",
+  "description": "Hybrid terrain shadows. Uses Vintage Story's animated entity silhouette and alpha-tested block shadow shaders in a private depth framebuffer, with real renderer matrices, animation UBOs, tessellated block meshes, a PCF terrain receiver, OpenGL runtime diagnostics and voxel fallback for full cubes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.5.6",
+  "version": "0.6.0",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
