@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Native terrain shadow projection stabilized on a player-position texel grid while preserving CameraPos-relative rendering. Adds receiver-normal offset sampling, restrained depth bias and weighted 3x3 PCF to reduce shadow acne/flicker without washing out nearby silhouettes. Voxel/DDA shadows remain visible when native light-space projection coordinates are invalid or outside the depth map. Retains Chunkshadowmap uniform compatibility, 30 Hz animated entity capture, double-buffered 1024x1024 depth maps, alpha-tested block casters, SSBO-aware chunk shaders and disposed receiver shader recovery. No APK changes.",
+  "description": "Native terrain shadow projection stabilized on a player-position texel grid while preserving CameraPos-relative rendering. Adds receiver-normal offset sampling, restrained depth bias and weighted 3x3 PCF to reduce shadow acne/flicker without washing out nearby silhouettes. Keeps independent native/voxel shadow masks; Voxel/DDA shadows remain visible when native light-space projection coordinates are invalid or outside the depth map. Retains Chunkshadowmap uniform compatibility, 30 Hz refresh for animated entity capture, double-buffered 1024x1024 depth maps, alpha-tested block casters, SSBO-aware chunk shaders and disposed receiver shader recovery. No APK changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
