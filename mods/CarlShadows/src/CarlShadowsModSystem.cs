@@ -695,46 +695,53 @@ void main()
         private void LogGraphicsRuntime()
         {
             _loggedGraphicsRuntime = true;
+
+            // Query each string independently. Some GLES implementations reject the
+            // legacy Extensions token while still returning Version, Renderer and GLSL.
+            string version = ReadGlStringSafely("Version");
+            string shadingLanguage = ReadGlStringSafely("ShadingLanguageVersion");
+            string renderer = ReadGlStringSafely("Renderer");
+            string vendor = ReadGlStringSafely("Vendor");
+            string extensions = ReadGlStringSafely("Extensions");
+
+            string extensionSummary = "unavailable";
+            if (!string.IsNullOrEmpty(extensions) && extensions != "unavailable")
+            {
+                string[] known = new string[]
+                {
+                    "GL_OES_depth_texture",
+                    "GL_EXT_color_buffer_float",
+                    "GL_EXT_color_buffer_half_float",
+                    "GL_EXT_texture_format_BGRA8888",
+                    "GL_EXT_shader_texture_lod",
+                    "GL_OES_element_index_uint",
+                    "GL_ARB_depth_texture"
+                };
+                List<string> present = new List<string>();
+                for (int i = 0; i < known.Length; i++)
+                    if (extensions.IndexOf(known[i], StringComparison.Ordinal) >= 0)
+                        present.Add(known[i]);
+                extensionSummary = "count=" + CountExtensionTokens(extensions)
+                    + "; key=[" + string.Join(", ", present.ToArray()) + "]";
+            }
+
+            bool desktop43 = IsDesktopOpenGl43OrNewer(version);
+            _api.Logger.Notification(
+                "[CARL Shadows] GL runtime: version='{0}', GLSL='{1}', vendor='{2}', renderer='{3}', desktop-OpenGL-4.3-or-newer={4}, extensions={5}.",
+                SafeLogValue(version), SafeLogValue(shadingLanguage),
+                SafeLogValue(vendor), SafeLogValue(renderer), desktop43, extensionSummary);
+        }
+
+        private static string ReadGlStringSafely(string enumName)
+        {
             try
             {
-                string version = ReadGlString("Version");
-                string shadingLanguage = ReadGlString("ShadingLanguageVersion");
-                string renderer = ReadGlString("Renderer");
-                string vendor = ReadGlString("Vendor");
-                string extensions = ReadGlString("Extensions");
-
-                string extensionSummary = "unavailable";
-                if (!string.IsNullOrEmpty(extensions))
-                {
-                    string[] known = new string[]
-                    {
-                        "GL_OES_depth_texture",
-                        "GL_EXT_color_buffer_float",
-                        "GL_EXT_color_buffer_half_float",
-                        "GL_EXT_texture_format_BGRA8888",
-                        "GL_EXT_shader_texture_lod",
-                        "GL_OES_element_index_uint",
-                        "GL_ARB_depth_texture"
-                    };
-                    List<string> present = new List<string>();
-                    for (int i = 0; i < known.Length; i++)
-                        if (extensions.IndexOf(known[i], StringComparison.Ordinal) >= 0)
-                            present.Add(known[i]);
-                    extensionSummary = "count=" + CountExtensionTokens(extensions)
-                        + "; key=[" + string.Join(", ", present.ToArray()) + "]";
-                }
-
-                bool desktop43 = IsDesktopOpenGl43OrNewer(version);
-                _api.Logger.Notification(
-                    "[CARL Shadows] GL runtime: version='{0}', GLSL='{1}', vendor='{2}', renderer='{3}', desktop-OpenGL-4.3-or-newer={4}, extensions={5}.",
-                    SafeLogValue(version), SafeLogValue(shadingLanguage),
-                    SafeLogValue(vendor), SafeLogValue(renderer), desktop43, extensionSummary);
+                string value = ReadGlString(enumName);
+                return string.IsNullOrEmpty(value) ? "unavailable" : value;
             }
-            catch (Exception exception)
+            catch
             {
-                _api.Logger.Warning(
-                    "[CARL Shadows] GL runtime diagnostic could not query the current context: {0}",
-                    exception.Message);
+                return "unavailable";
             }
         }
 
