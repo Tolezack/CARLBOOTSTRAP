@@ -19,15 +19,11 @@ concurrency:
 
 jobs:
   package-mod:
-    runs-on: ubuntu-latest
+    # Reuse the known-good private CachyOS runner; no GitHub-hosted minutes required.
+    runs-on: [self-hosted, linux, x64, cachyos, carlbootstrap]
     steps:
       - name: Checkout CARLBOOTSTRAP
         uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.x'
 
       - name: Validate the standalone mod and the folder import route
         run: |
