@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -836,13 +837,17 @@ void main()
         {
             try
             {
-                AnimatorBase animator = entity.AnimManager?.Animator as AnimatorBase;
-                ElementPose pose = animator == null
-                    ? null : FindPoseForElement(animator.RootPoses, element);
-                if (pose != null && pose.AnimModelMatrix != null
-                    && pose.AnimModelMatrix.Length >= 16)
+                // Access these API collections through reflection. Their public signatures
+                // expose List<T> from System.Collections, which is not always included in
+                // the Android runtime mod compiler's reference set (CS0012).
+                object animator = entity.AnimManager == null
+                    ? null : entity.AnimManager.Animator;
+                object rootPoses = ReadReflectedProperty(animator, "RootPoses");
+                object pose = FindPoseForElement(rootPoses, element);
+                float[] animatedMatrix = ReadReflectedProperty(pose, "AnimModelMatrix") as float[];
+                if (animatedMatrix != null && animatedMatrix.Length >= 16)
                 {
-                    return pose.AnimModelMatrix;
+                    return animatedMatrix;
                 }
             }
             catch
@@ -853,34 +858,139 @@ void main()
             return BuildStaticElementModelMatrix(element);
         }
 
-        private static ElementPose FindPoseForElement(
-            List<ElementPose> poses,
-            ShapeElement element)
+        private static object FindPoseForElement(object poses, ShapeElement element)
         {
             if (poses == null || element == null) return null;
 
-            for (int i = 0; i < poses.Count; i++)
+            int count = GetReflectedCollectionCount(poses);
+            for (int i = 0; i < count; i++)
             {
-                ElementPose pose = poses[i];
+                object pose = GetReflectedCollectionItem(poses, i);
                 if (pose == null) continue;
-                if (ReferenceEquals(pose.ForElement, element)) return pose;
+                if (ReferenceEquals(ReadReflectedProperty(pose, "ForElement"), element))
+                {
+                    return pose;
+                }
 
-                ElementPose nested = FindPoseForElement(pose.ChildElementPoses, element);
+                object childPoses = ReadReflectedProperty(pose, "ChildElementPoses");
+                object nested = FindPoseForElement(childPoses, element);
                 if (nested != null) return nested;
             }
 
             return null;
         }
 
+        private static object ReadReflectedProperty(object target, string propertyName)
+        {
+            if (target == null) return null;
+
+            try
+            {
+                PropertyInfo property = target.GetType().GetProperty(
+                    propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                return property == null ? null : property.GetValue(target, null);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static int GetReflectedCollectionCount(object collection)
+        {
+            object count = ReadReflectedProperty(collection, "Count");
+            return count is int ? (int)count : 0;
+        }
+
+        private static object GetReflectedCollectionItem(object collection, int index)
+        {
+            if (collection == null) return null;
+
+            try
+            {
+                PropertyInfo itemProperty = collection.GetType().GetProperty(
+                    "Item", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                return itemProperty == null
+                    ? null : itemProperty.GetValue(collection, new object[] { index });
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static object InvokeParentPath(ShapeElement element)
+        {
+            if (element == null) return null;
+
+            try
+            {
+                MethodInfo method = element.GetType().GetMethod(
+                    "GetParentPath",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                    null, Type.EmptyTypes, null);
+                return method == null ? null : method.Invoke(element, null);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static object ReadReflectedMember(object target, string memberName)
+        {
+            if (target == null) return null;
+
+            try
+            {
+                Type targetType = target.GetType();
+                PropertyInfo property = targetType.GetProperty(
+                    memberName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (property != null) return property.GetValue(target, null);
+
+                FieldInfo field = targetType.GetField(
+                    memberName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                return field == null ? null : field.GetValue(target);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         private static float[] BuildStaticElementModelMatrix(ShapeElement element)
         {
             float[] modelMatrix = IdentityMatrix();
-            List<ShapeElement> parents = element.GetParentPath();
+            object parents = InvokeParentPath(element);
+            int parentCount = GetReflectedCollectionCount(parents);
 
-            for (int i = 0; i < parents.Count; i++)
+            if (parents == null)
             {
-                float[] localTransform = parents[i].GetLocalTransformMatrix(0);
-                Mat4f.Mul(modelMatrix, modelMatrix, localTransform);
+                // Fallback for API variants where GetParentPath is not exposed publicly.
+                List<ShapeElement> reversedParents = new List<ShapeElement>(16);
+                object parent = ReadReflectedMember(element, "Parent");
+                while (parent is ShapeElement && reversedParents.Count < 128)
+                {
+                    ShapeElement parentElement = (ShapeElement)parent;
+                    reversedParents.Add(parentElement);
+                    parent = ReadReflectedMember(parentElement, "Parent");
+                }
+
+                for (int i = reversedParents.Count - 1; i >= 0; i--)
+                {
+                    float[] localTransform = reversedParents[i].GetLocalTransformMatrix(0);
+                    Mat4f.Mul(modelMatrix, modelMatrix, localTransform);
+                }
+            }
+            else
+            {
+                for (int i = 0; i < parentCount; i++)
+                {
+                    ShapeElement parent = GetReflectedCollectionItem(parents, i) as ShapeElement;
+                    if (parent == null) continue;
+                    float[] localTransform = parent.GetLocalTransformMatrix(0);
+                    Mat4f.Mul(modelMatrix, modelMatrix, localTransform);
+                }
             }
 
             float[] ownTransform = element.GetLocalTransformMatrix(0);
