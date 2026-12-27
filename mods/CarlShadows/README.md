@@ -1,4 +1,12 @@
-# CARL Shadows 0.6.10
+# CARL Shadows 0.6.11
+
+## 0.6.11 — Estabiliza a projeção Native Silhouette
+
+- Alinha a origem da projeção ortográfica nativa à grade de texels no espaço da luz. A câmera pode se mover dentro do mesmo texel sem deslocar continuamente a grade do mapa de profundidade.
+- Uma captura não é publicada quando a silhueta do jogador local falha ou quando algum caster de entidade falha; o último framebuffer válido continua ativo.
+- O mapa continua sendo próprio do CARL Shadows: uma projeção ortográfica única, sem alterar as cascatas CSM internas do Vintage Story.
+- Não altera a iluminação pré-calculada dos chunks, a configuração global de SSBO, o fallback voxel/DDA nem o APK.
+- O log confirma a ativação com `Native shadow texel snapping active`.
 
 ## 0.6.10 — Corrige artefatos do Native Silhouette e evita flicker por falha de captura
 
