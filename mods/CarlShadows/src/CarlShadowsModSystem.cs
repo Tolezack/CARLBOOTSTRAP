@@ -123,7 +123,11 @@ namespace CarlShadows
         private const int GridSize = 36;
         private const float GridRadius = 18f;
         private const float RayLength = 36f;
-        private const float RefreshIntervalMs = 650f;
+        private const float RefreshIntervalMs = 500f;
+        // Smooth tiny calendar-vector changes so the shadow projection does not crawl.
+        private const float SunDirectionSmoothingRate = 5f;
+        // Squared unit-vector delta ~= 0.26 degrees; the old 0.0008 threshold snapped ~1.62 degrees.
+        private const float TerrainSunDirectionThresholdSquared = 0.00002f;
         private const float MaxPlayerDrift = 7.5f;
         private const int TerrainRowsPerFrame = 1;
         private const float EntityRefreshIntervalMs = 33f;
@@ -268,6 +272,10 @@ void main()
         private long _nextReceiverShaderRetryMs;
         private long _lastNativeShadowRefreshMs;
         private long _lastEntityRasterFailureMs;
+        private float _smoothedSunX;
+        private float _smoothedSunY;
+        private float _smoothedSunZ;
+        private bool _hasSmoothedSunDirection;
 
         public double RenderOrder => 0.48;
         public int RenderRange => 48;
@@ -341,6 +349,44 @@ void main()
             _silhouetteReceiverProgram = null;
             _receiverShaderRebuildPending = true;
             _nextReceiverShaderRetryMs = 0;
+        }
+
+        private void SmoothSunDirection(
+            float targetX, float targetY, float targetZ,
+            float deltaTime,
+            out float sunX, out float sunY, out float sunZ)
+        {
+            if (!_hasSmoothedSunDirection)
+            {
+                _smoothedSunX = targetX;
+                _smoothedSunY = targetY;
+                _smoothedSunZ = targetZ;
+                _hasSmoothedSunDirection = true;
+            }
+            else
+            {
+                float frameSeconds = Math.Max(0.001f, Math.Min(0.1f, deltaTime));
+                float blend = 1f - (float)Math.Exp(-frameSeconds * SunDirectionSmoothingRate);
+                _smoothedSunX += (targetX - _smoothedSunX) * blend;
+                _smoothedSunY += (targetY - _smoothedSunY) * blend;
+                _smoothedSunZ += (targetZ - _smoothedSunZ) * blend;
+
+                float length = (float)Math.Sqrt(
+                    _smoothedSunX * _smoothedSunX +
+                    _smoothedSunY * _smoothedSunY +
+                    _smoothedSunZ * _smoothedSunZ);
+                if (length > 0.0001f)
+                {
+                    float inverseLength = 1f / length;
+                    _smoothedSunX *= inverseLength;
+                    _smoothedSunY *= inverseLength;
+                    _smoothedSunZ *= inverseLength;
+                }
+            }
+
+            sunX = _smoothedSunX;
+            sunY = _smoothedSunY;
+            sunZ = _smoothedSunZ;
         }
 
         public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
@@ -454,9 +500,15 @@ void main()
                     return;
                 }
 
-                float sunX = sunDirection.X / sunLength;
-                float sunY = sunDirection.Y / sunLength;
-                float sunZ = sunDirection.Z / sunLength;
+                float targetSunX = sunDirection.X / sunLength;
+                float targetSunY = sunDirection.Y / sunLength;
+                float targetSunZ = sunDirection.Z / sunLength;
+                float sunX;
+                float sunY;
+                float sunZ;
+                SmoothSunDirection(
+                    targetSunX, targetSunY, targetSunZ, deltaTime,
+                    out sunX, out sunY, out sunZ);
                 float daylight = calendar.DayLightStrength;
                 long now = _api.ElapsedMilliseconds;
 
@@ -487,7 +539,8 @@ void main()
                 float sunDeltaY = sunY - _lastSunY;
                 float sunDeltaZ = sunZ - _lastSunZ;
                 bool sunMoved = float.IsNaN(_lastSunX)
-                    || sunDeltaX * sunDeltaX + sunDeltaY * sunDeltaY + sunDeltaZ * sunDeltaZ > 0.0008f;
+                    || sunDeltaX * sunDeltaX + sunDeltaY * sunDeltaY + sunDeltaZ * sunDeltaZ
+                        > TerrainSunDirectionThresholdSquared;
 
                 // DDA sampling is deliberately spread over frames. The old 64x64
                 // build queried thousands of voxel cells synchronously in one frame.
