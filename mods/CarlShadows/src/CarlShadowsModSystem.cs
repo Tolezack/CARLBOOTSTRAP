@@ -565,8 +565,10 @@ void main()
                     vertexColor[3] = (byte)Math.Max(0, Math.Min(255,
                         (int)Math.Round(alpha * 255f)));
 
-                    float x0 = x - GridRadius;
-                    float z0 = z - GridRadius;
+                    // The mesh origin is the lower-left world block corner,
+                    // so cell coordinates are local 0..GridSize, not centered.
+                    float x0 = x;
+                    float z0 = z;
                     float surfaceY = build.SurfaceHeights[cellIndex] + 0.045f
                         - (float)build.OriginY;
 
