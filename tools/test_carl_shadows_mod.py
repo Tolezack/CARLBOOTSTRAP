@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.15 block capture fallback and reflection-only entity atlas access."""
+"""Validate CARL Shadows 0.6.16 block capture fallback and reflection-only entity atlas access."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.15"
+    assert info["version"] == "0.6.16"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -60,7 +60,7 @@ def main() -> None:
         "AtlasTextures collection is null", "entityCaptureEnabled",
         "Entity silhouettes skipped", "continuing native capture with {1} cached block casters.",
         "_loggedNativeEntityUnavailable", "block-only entity-atlas fallback",
-        'GetProperty("AtlasTextures")',
+        'typeof(ITextureAtlasAPI).GetProperty("AtlasTextures")',
         'GetProperty("EntityTextureAtlas")',
         'GetProperty("TextureId")',
         'GetField("TextureId")',
@@ -97,13 +97,17 @@ def main() -> None:
         "storedDepth", "shadowTexelSize", "depthBias",
         "depthBias = 0.00025f", "EntityRefreshIntervalMs = 33f",
         "EnumDrawType.Cross", "EnumDrawType.CrossAndSnowlayer",
+        "typeof(ITextureAtlasAPI).GetProperty(\"AtlasTextures\")",
+        "EnumTextureWrap.ClampToEdge", "any(isnan(projected))",
+        "any(isinf(projected))", "vec2 sampleUv = clamp(",
+        "new Vec3d(player.Pos.X, player.Pos.Y, player.Pos.Z)",
         "EnumBlockMaterial.Leaves", "EnumBlockMaterial.Plant",
         "IsMeshSilhouetteBlock(block)", "CollectBlockShadowCasters",
         "GL runtime:", 'ReadGlStringSafely("Version")',
         'ReadGlStringSafely("ShadingLanguageVersion")',
         'ReadGlStringSafely("Renderer")', 'ReadGlStringSafely("Vendor")',
         "IsDesktopOpenGl43OrNewer", "GLDepthMask(true)",
-        "player.CameraPos", "ShadowMapResolution = 1024",
+        "player.Pos", "ShadowMapResolution = 1024",
         "SilhouetteReceiverHeightOffset = 0.035f",
         "TryGetScissorStackState(render, out scissorWasActive)",
         'GetProperty("ScissorStack")',
@@ -116,14 +120,14 @@ def main() -> None:
     # Camera-relative model geometry and receiver geometry must use the same
     # light-space origin even while the player moves between map updates.
     for token in (
-        "_shadowMapCameraX = camera.X",
-        "_shadowMapCameraY = camera.Y",
-        "_shadowMapCameraZ = camera.Z",
+        "_shadowMapOriginX = renderOrigin.X",
+        "_shadowMapOriginY = renderOrigin.Y",
+        "_shadowMapOriginZ = renderOrigin.Z",
         "uniform vec3 shadowOriginOffset",
         "worldPosition.xyz + shadowOriginOffset",
-        "player.CameraPos.X - _shadowMapCameraX",
-        "player.CameraPos.Y - _shadowMapCameraY",
-        "player.CameraPos.Z - _shadowMapCameraZ",
+        "player.Pos.X - _shadowMapOriginX",
+        "player.Pos.Y - _shadowMapOriginY",
+        "player.Pos.Z - _shadowMapOriginZ",
     ):
         assert token in source, f"missing camera-origin compensation: {token}"
 
@@ -265,7 +269,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.15 block-only atlas fallback, reflection-only entity atlas access, SSBO-aware shaders and stable depth capture")
+    print("PASS: CARL Shadows 0.6.16 interface atlas lookup, player-origin projection, clamped PCF sampling and double-buffered depth capture")
 
 
 if __name__ == "__main__":
