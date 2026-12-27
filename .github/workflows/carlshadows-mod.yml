@@ -96,7 +96,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Adds independently switchable UseNativeSilhouetteShadows and UseVoxelTerrainShadows settings so the entity depth-map pass and voxel DDA fallback can be isolated without rebuilding the APK. Both layers stay enabled by default. Retains all 0.6.2-0.6.7 fixes.",
+              "notes": "Fixes Native Silhouette artifacts by excluding camera-attached local-player geometry from depth writes, using the current frame delta for entity interpolation and double-buffering native depth maps so failed captures preserve the last valid shadow. Voxel/DDA and APK unchanged.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
