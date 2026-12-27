@@ -92,6 +92,11 @@ namespace CarlShadows
                 api.Logger.Notification(
                     "[CARL Shadows] Layer selection: native silhouettes={0}, voxel terrain fallback={1}; options are independent.",
                     useNativeSilhouetteShadows, useVoxelTerrainShadows);
+                if (useNativeSilhouetteShadows && useVoxelTerrainShadows)
+                {
+                    api.Logger.Notification(
+                        "[CARL Shadows] Both masks will be composited on one native receiver mesh; no duplicate terrain overlay.");
+                }
                 api.Logger.Notification("[CARL Shadows] Shadow renderer active; opacity {0:F2}.", opacity);
             }
             catch (Exception exception)
@@ -330,7 +335,7 @@ void main()
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
             _useNativeSilhouetteShadows = useNativeSilhouetteShadows;
             _useVoxelTerrainShadows = useVoxelTerrainShadows;
-            if (_useVoxelTerrainShadows) CreateShader();
+            if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows) CreateShader();
 
             if (_useNativeSilhouetteShadows)
             {
@@ -393,7 +398,7 @@ void main()
             // The engine may already have disposed registered shader programs.
             // Keep the framebuffer and uploaded meshes, but rebuild our receiver shader.
             _program = null;
-            _shaderRebuildPending = _useVoxelTerrainShadows;
+            _shaderRebuildPending = _useVoxelTerrainShadows && !_useNativeSilhouetteShadows;
             _nextShaderRetryMs = 0;
             _silhouetteReceiverProgram = null;
             _receiverShaderRebuildPending = true;
@@ -443,7 +448,8 @@ void main()
             if (_disposed || stage != EnumRenderStage.Opaque) return;
 
             long frameNow = _api.ElapsedMilliseconds;
-            if (_useVoxelTerrainShadows && (_program == null || _shaderRebuildPending))
+            if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows
+                && (_program == null || _shaderRebuildPending))
             {
                 if (frameNow < _nextShaderRetryMs) return;
                 _shaderRebuildPending = false;
@@ -466,7 +472,7 @@ void main()
                 }
             }
 
-            if (_useVoxelTerrainShadows && _program == null) return;
+            if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows && _program == null) return;
 
             try
             {
@@ -616,7 +622,8 @@ void main()
                 if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;
 
                 IRenderAPI render = _api.Render;
-                if (_useVoxelTerrainShadows && _terrainShadowMesh != null)
+                if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows
+                    && _terrainShadowMesh != null)
                 {
                     if (_program == null) return;
 
@@ -683,6 +690,7 @@ uniform vec3 shadowOriginOffset;
 
 out vec4 shadowPosition;
 out float receiverAlpha;
+out float voxelShadowAmount;
 
 void main()
 {
@@ -690,16 +698,19 @@ void main()
     shadowPosition = lightViewProjection
         * vec4(worldPosition.xyz + shadowOriginOffset, worldPosition.w);
     receiverAlpha = vertexColor.a;
+    voxelShadowAmount = vertexColor.r;
     gl_Position = projectionMatrix * viewMatrix * worldPosition;
 }";
 
         private const string SilhouetteReceiverFragmentShader = @"#version 330 core
 in vec4 shadowPosition;
 in float receiverAlpha;
+in float voxelShadowAmount;
 
 uniform sampler2D shadowMap;
 uniform vec2 shadowTexelSize;
 uniform float shadowOpacity;
+uniform float voxelShadowOpacity;
 uniform float depthBias;
 
 out vec4 fragColor;
@@ -733,7 +744,11 @@ void main()
     }
 
     shadowAmount /= 9.0;
-    float alpha = clamp(shadowAmount * receiverAlpha * shadowOpacity, 0.0, 0.85);
+    // Both masks share one receiver plane when the two user options are selected.
+    float nativeAlpha = shadowAmount * receiverAlpha * shadowOpacity;
+    float voxelAlpha = clamp(voxelShadowAmount, 0.0, 1.0)
+        * receiverAlpha * voxelShadowOpacity;
+    float alpha = clamp(max(nativeAlpha, voxelAlpha), 0.0, 0.85);
     if (alpha < 0.004) discard;
     fragColor = vec4(0.012, 0.016, 0.012, alpha);
 }";
@@ -1311,7 +1326,7 @@ void main()
                     buildFramebuffer,
                     new float[] { 1f, 1f, 1f, 1f },
                     true,
-                    false);
+                    true);
 
                 render.GLEnableDepthTest();
                 render.GlToggleBlend(false, EnumBlendMode.Standard);
@@ -1340,7 +1355,9 @@ void main()
                 string entityAtlasFailure;
                 bool entityAtlasReady = TryGetEntityAtlasTextureInfo(
                     out entityAtlasTextureId, out entityAtlasPageCount, out entityAtlasFailure);
-                bool entityCaptureEnabled = entityAtlasReady && entityProgram != null;
+                // Keep the engine's existing entity-atlas binding, as in 0.6.10.
+                // The lookup remains diagnostic only; do not replace entityTex here.
+                bool entityCaptureEnabled = entityProgram != null;
 
                 if (entityCaptureEnabled)
                 {
@@ -1350,11 +1367,8 @@ void main()
                     // activating Shadowmapentityanimated for the skinned entity pass.
                     blockProgram.Stop();
                     entityProgram.Use();
-                    // The vanilla shadow stage binds this atlas explicitly before the
-                    // animated entity draw; do not rely on whichever texture a previous
-                    // render pass happened to leave on texture unit zero.
-                    entityProgram.BindTexture2D(
-                        "entityTex", entityAtlasTextureId, 0);
+                    // Preserve the texture state used by the known-visible 0.6.10
+                    // renderer path. Do not overwrite entityTex during this capture.
                     entityProgram.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
                     entityProgram.Uniform("addRenderFlags", 0);
                     // RenderEntitySilhouettes starts with Chunkshadowmap for attachments.
@@ -1376,17 +1390,15 @@ void main()
                     if (!_loggedNativeEntityCount)
                     {
                         _api.Logger.Notification(
-                            "[CARL Shadows] Animated entity silhouette casters rendered: {0} (limit {1}); attachment shader={2}, UseSSBOs={3}, entity atlas pages={4}.",
+                            "[CARL Shadows] Animated entity silhouette casters rendered: {0} (limit {1}); attachment shader={2}, UseSSBOs={3}, engine atlas lookup ready={4}, pages={5}, textureId={6}.",
                             renderedEntities, MaxEntityShadows, chunkShadowProgram,
-                            render.UseSSBOs, entityAtlasPageCount);
+                            render.UseSSBOs, entityAtlasReady, entityAtlasPageCount, entityAtlasTextureId);
                         _loggedNativeEntityCount = true;
                     }
                 }
                 else if (!_loggedNativeEntityUnavailable)
                 {
-                    string skipReason = entityAtlasReady
-                        ? "Shadowmapentityanimated shader is unavailable."
-                        : entityAtlasFailure;
+                    string skipReason = "Shadowmapentityanimated shader is unavailable.";
                     _api.Logger.Warning(
                         "[CARL Shadows] Entity silhouettes skipped ({0}); continuing native capture with {1} cached block casters.",
                         skipReason, _blockShadowCasters.Count);
@@ -1540,7 +1552,8 @@ void main()
             IClientWorldAccessor clientWorld = _api.World as IClientWorldAccessor;
             if (clientWorld == null || localPlayer == null) return 0;
 
-            Vec3d renderOrigin = new Vec3d(localPlayer.Pos.X, localPlayer.Pos.Y, localPlayer.Pos.Z);
+            Vec3d renderOrigin = new Vec3d(
+                localPlayer.CameraPos.X, localPlayer.CameraPos.Y, localPlayer.CameraPos.Z);
             double searchRadius = GridRadius + 12.0;
             Entity[] nearby = clientWorld.GetEntitiesAround(
                 renderOrigin,
@@ -1689,6 +1702,7 @@ void main()
                     (float)(player.CameraPos.Y - _shadowMapOriginY),
                     (float)(player.CameraPos.Z - _shadowMapOriginZ));
                 program.Uniform("shadowOpacity", Math.Min(0.80f, _shadowOpacity * 1.35f));
+                program.Uniform("voxelShadowOpacity", _shadowOpacity);
                 program.Uniform("shadowTexelSize",
                     1f / ShadowMapResolution, 1f / ShadowMapResolution);
                 // Smaller bias keeps the projected silhouette attached to the
@@ -1796,7 +1810,7 @@ void main()
         private void FinishTerrainShadowBuild(TerrainBuildState build)
         {
             long meshStart = Stopwatch.GetTimestamp();
-            MeshData meshData = _useVoxelTerrainShadows
+            MeshData meshData = _useVoxelTerrainShadows && !_useNativeSilhouetteShadows
                 ? BuildTerrainMesh(build) : null;
             MeshData receiverData = _useNativeSilhouetteShadows
                 ? BuildSilhouetteReceiverMesh(build) : null;
@@ -1900,7 +1914,10 @@ void main()
             data.RgbaStatic = true;
             data.IndicesStatic = true;
 
-            byte[] color = new byte[] { 2, 3, 2, 255 };
+            float[] voxelMask = _useVoxelTerrainShadows
+                ? SoftenShadowMask(build.RawShadowMask, build.SurfaceHeights)
+                : null;
+            byte[] color = new byte[] { 0, 3, 2, 255 };
             for (int z = 0; z < GridSize; z++)
             {
                 for (int x = 0; x < GridSize; x++)
@@ -1910,8 +1927,11 @@ void main()
                     float edgeDistance = Math.Min(
                         Math.Min(x, GridSize - 1 - x),
                         Math.Min(z, GridSize - 1 - z));
+                    float edgeFade = SmoothStep(0f, 3f, edgeDistance);
+                    color[0] = voxelMask == null ? (byte)0 : (byte)Math.Max(0, Math.Min(255,
+                        (int)Math.Round(voxelMask[index] * 255f)));
                     color[3] = (byte)Math.Max(0, Math.Min(255,
-                        (int)Math.Round(SmoothStep(0f, 3f, edgeDistance) * 255f)));
+                        (int)Math.Round(edgeFade * 255f)));
 
                     float x0 = x;
                     float z0 = z;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.21 texel-locked native projection and independent layer settings."""
+"""Validate CARL Shadows 0.6.22 native capture restoration and combined receiver layers."""
 from pathlib import Path
 import ast
 import json
@@ -39,10 +39,10 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.21"
+    assert info["version"] == "0.6.22"
     assert info["dependencies"]["game"] == "1.22.8"
-    assert "locks its light-space translation to whole texels" in info["description"].lower()
-    assert "saved layer selections are respected" in info["description"].lower()
+    assert "visible 0.6.10 entity-atlas binding behavior" in info["description"].lower()
+    assert "masks are combined on one receiver mesh" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
     assert "30 hz refresh" in info["description"].lower()
 
@@ -63,8 +63,16 @@ def main() -> None:
         "UseNativeSilhouetteShadows", "UseVoxelTerrainShadows",
         "_useNativeSilhouetteShadows", "_useVoxelTerrainShadows",
         "Layer selection: native silhouettes={0}, voxel terrain fallback={1}; options are independent.",
+        "Both masks will be composited on one native receiver mesh; no duplicate terrain overlay.",
+        "voxelShadowAmount = vertexColor.r;",
+        "max(nativeAlpha, voxelAlpha)",
+        "MeshData meshData = _useVoxelTerrainShadows && !_useNativeSilhouetteShadows",
+        "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows",
+        "Preserve the texture state used by the known-visible 0.6.10",
+        "localPlayer.CameraPos.X, localPlayer.CameraPos.Y, localPlayer.CameraPos.Z",
+        "voxelShadowOpacity",
         "if (_useNativeSilhouetteShadows)",
-        "if (_useVoxelTerrainShadows && (_program == null || _shaderRebuildPending))",
+        "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows" ,
         "_shadowMapSunY = sunY;",
         "float mapSunY = float.IsNaN(_shadowMapSunY) ? 0.5f : _shadowMapSunY;",
         "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);",
@@ -87,7 +95,7 @@ def main() -> None:
         'GetField("TextureId")',
         'GetProperty("Item", new Type[] { typeof(int) })',
         "entityAtlasTextureId", "entityAtlasPageCount",
-        "BindTexture2D(", '"entityTex", entityAtlasTextureId, 0',
+        "BindTexture2D(",
         "preparationProgram.Use()", "renderer.DoRender3DOpaque(renderDelta, true)",
         "renderer.DoRender3DOpaqueBatched(renderDelta, true)",
         "int renderedEntities = RenderEntitySilhouettes(",
@@ -170,13 +178,14 @@ def main() -> None:
     ):
         assert token in source, f"missing camera-origin compensation: {token}"
 
-    # Entity silhouettes are conditional on the atlas, but cached block casters
-    # must still be drawn when that optional entity path is unavailable.
-    capture_start = source.index("bool entityCaptureEnabled = entityAtlasReady && entityProgram != null;")
+    # The engine's existing atlas binding is preserved; atlas lookup is diagnostic.
+    # Cached block casters still render when the animated entity shader is unavailable.
+    capture_start = source.index("bool entityCaptureEnabled = entityProgram != null;")
     entity_branch = source.index("if (entityCaptureEnabled)", capture_start)
     block_draw = source.index("DrawBlockShadowCasters(blockProgram, renderOrigin, render);", entity_branch)
     assert "else if (!_loggedNativeEntityUnavailable)" in source[entity_branch:block_draw]
     assert "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);" in source[block_draw - 500:block_draw]
+    assert 'entityProgram.BindTexture2D("entityTex"' not in source
     assert "CreateTexelSnappedLightCamera(" not in source
     assert "LayerSelectionVersion" not in source
     assert "config.UseNativeSilhouetteShadows = true;" not in source
@@ -218,10 +227,10 @@ def main() -> None:
     native_draw_start = source.index("if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;")
     native_draw_end = source.index("if (_useNativeSilhouetteShadows)\n                    DrawNativeShadowReceiver(player, render);", native_draw_start)
     native_draw = source[native_draw_start:native_draw_end]
-    assert "if (_useVoxelTerrainShadows && _terrainShadowMesh != null)" in native_draw
+    assert "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows\n                    && _terrainShadowMesh != null)" in native_draw
     assert "_program.Use();" in native_draw
-    assert "if (_useVoxelTerrainShadows && _program == null) return;" in source
-    assert "_shaderRebuildPending = _useVoxelTerrainShadows;" in source
+    assert "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows && _program == null) return;" in source
+    assert "_shaderRebuildPending = _useVoxelTerrainShadows && !_useNativeSilhouetteShadows;" in source
 
     # Prefer the GLES 3.x mandatory depth format before the compatibility fallback.
     depth_format_start = source.index("EnumTextureInternalFormat[] depthFormats")
@@ -253,7 +262,7 @@ def main() -> None:
     scissor_disable_index = source.rindex("render.GlScissorFlag(false);", clear_method, clear_index)
     assert depth_mask_index < clear_index
     assert scissor_disable_index < clear_index
-    assert "true,\n                    false);" in source[clear_index:clear_index + 300]
+    assert "true,\n                    true);" in source[clear_index:clear_index + 300]
     assert "if (scissorAdjusted) render.GlScissorFlag(restoreScissor);" in source
     assert "render.ScissorStack" not in source
     assert 'PropertyInfo stackProperty = render.GetType().GetProperty("ScissorStack");' in source
@@ -316,7 +325,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.21 matrix-derived texel lock, no sub-texel camera swim, independent saved layer options")
+    print("PASS: CARL Shadows 0.6.22 texel lock, 0.6.10 entity texture behavior, independent layer options and combined receiver")
 
 
 if __name__ == "__main__":
