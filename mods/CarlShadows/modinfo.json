@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Fixes the independent Voxel/DDA terrain shadow fallback: it now builds its own receiver mesh whenever Voxel is enabled and draws it whenever the Native receiver cannot complete a draw. Uses independent voxel shadow masks; Voxel/DDA shadows remain visible when native light-space coordinates are invalid or outside the depth map. When Native succeeds, Native and Voxel masks remain composited on a single receiver without duplicate overlays. Keeps the Native-only magenta debug view, GLES 3.0 shaders, Vintage Story Chunkshadowmap uniform compatibility, stable texel anchor, weighted 3x3 PCF, diagnostics, 30 Hz refresh for animated entity capture and double-buffered 1024x1024 depth maps. No APK changes.",
+  "description": "Adds Voxel fallback casting for nearby entities and non-cubic/partial blocks. Restores the existing shape-projected player/creature shadow mesh at a mobile-friendly refresh rate, removes camera-frustum filtering from nearby creature casters, and evaluates DDA rays against block collision volumes plus cross-shaped plant planes so leaves, plants, JSON blocks, fences and partial collision shapes are not all silently skipped. Keeps Native mode independent, the independent terrain Voxel mask, GLES 3.0 shaders, stable texel anchor, weighted 3x3 PCF, Native diagnostics, 30 Hz refresh for animated entity capture and double-buffered 1024x1024 depth maps. Voxel projections are geometric approximations; exact textured mesh silhouettes still use Native. No APK changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.28",
+  "version": "0.6.29",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
