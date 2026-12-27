@@ -105,7 +105,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Anchors native light-space texel snapping to stable player.Pos while retaining CameraPos as the render origin, excluding camera bob from the shadow grid. Adds receiver-normal offset sampling, a restrained depth bias and weighted 3x3 PCF to reduce shadow acne without washing out small silhouettes. Keeps Native/Voxel masks independent, double-buffered depth capture and disposed-shader recovery. No APK changes.",
+              "notes": "Uses Vintage Story's native Chunkshadowmap and Shadowmapentityanimated programs from the repository. Converts CARL Shadows receiver/voxel shaders to GLSL ES 3.0 with explicit high precision and defers program creation until the first active Opaque render callback, avoiding OpenGL compilation during StartClientSide. Preserves the stable player.Pos texel anchor, CameraPos render origin, receiver-normal bias, weighted 3x3 PCF, independent Native/Voxel masks and double-buffered 1024x1024 depth capture. No APK changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
