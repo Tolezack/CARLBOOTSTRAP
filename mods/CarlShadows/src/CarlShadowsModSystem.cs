@@ -126,7 +126,7 @@ namespace CarlShadows
         private const float RefreshIntervalMs = 650f;
         private const float MaxPlayerDrift = 7.5f;
         private const int TerrainRowsPerFrame = 1;
-        private const float EntityRefreshIntervalMs = 66f;
+        private const float EntityRefreshIntervalMs = 33f;
         private const int MaxEntityShadows = 8;
         private const int MaxShapePartsPerEntity = 48;
         private const int MaxShadowPolygons = 320;
@@ -890,7 +890,12 @@ void main()
             float deltaTime,
             long now)
         {
+            long previousNativeRefreshMs = _lastNativeShadowRefreshMs;
             _lastNativeShadowRefreshMs = now;
+            float elapsedShadowSeconds = previousNativeRefreshMs <= 0
+                ? Math.Max(0f, deltaTime)
+                : Math.Max(0f, (now - previousNativeRefreshMs) / 1000f);
+            float renderDeltaTime = Math.Min(0.1f, elapsedShadowSeconds);
             if (_nativeShadowMapUnavailable || _silhouetteFramebuffer == null
                 || player == null || sunY <= 0.015f) return;
 
@@ -962,7 +967,7 @@ void main()
                 entityProgram.Uniform("addRenderFlags", 0);
 
                 int renderedEntities = RenderEntitySilhouettes(
-                    player, entityProgram, blockProgram, deltaTime);
+                    player, entityProgram, blockProgram, renderDeltaTime);
                 if (!_loggedNativeEntityCount)
                 {
                     _api.Logger.Notification(
