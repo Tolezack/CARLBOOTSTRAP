@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.17 block capture fallback and reflection-only entity atlas access."""
+"""Validate CARL Shadows 0.6.18 block capture fallback and reflection-only entity atlas access."""
 from pathlib import Path
 import ast
 import json
@@ -19,9 +19,9 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.17"
+    assert info["version"] == "0.6.18"
     assert info["dependencies"]["game"] == "1.22.8"
-    assert "camera-origin-stable" in info["description"].lower()
+    assert "visible camera-relative projection restored" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
     assert "30 hz refresh" in info["description"].lower()
 
@@ -80,10 +80,12 @@ def main() -> None:
         "_silhouetteFramebuffer = buildFramebuffer;",
         "_silhouetteFramebufferBuild = previousActiveMap;",
         "preserving previous valid map",
-        "CreateTexelSnappedLightCamera(",
-        "Math.Round(", "originLightX / texelWorldSize",
-        "originLightY / texelWorldSize",
-        "Native shadow texel snapping active",
+        "float[] eye = new float[] { sunX * 72f, sunY * 72f, sunZ * 72f };",
+        "float[] target = new float[] { 0f, 0f, 0f };",
+        "Native shadow projection restored to 0.6.10 camera-relative baseline.",
+        "Native receiver mesh uploaded: available={0}, cells={1}, receiver height offset={2:F3}.",
+        "Native receiver skipped: shader={0}, mesh={1}, framebuffer={2}, mapValid={3}.",
+        "Native receiver mesh submitted to the camera-relative world pass.",
         "out bool localPlayerRendered",
         "out bool allCastersSucceeded",
         "localPlayerRendered = true",
@@ -141,6 +143,8 @@ def main() -> None:
     block_draw = source.index("DrawBlockShadowCasters(blockProgram, renderOrigin, render);", entity_branch)
     assert "else if (!_loggedNativeEntityUnavailable)" in source[entity_branch:block_draw]
     assert "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);" in source[block_draw - 500:block_draw]
+    assert "CreateTexelSnappedLightCamera(" not in source
+    assert "_loggedShadowTexelSnapping" not in source
     # The renderer's preparation pass uses the chunk shader for attachments;
     # the skinned body pass uses the animated entity shader.
     assert "preparationProgram.Use()" in source
@@ -272,7 +276,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.17 interface atlas lookup, player-origin projection, clamped PCF sampling and double-buffered depth capture")
+    print("PASS: CARL Shadows 0.6.18 interface atlas lookup, player-origin projection, clamped PCF sampling and double-buffered depth capture")
 
 
 if __name__ == "__main__":
