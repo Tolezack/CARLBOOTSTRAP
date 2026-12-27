@@ -740,17 +740,64 @@ void main()
             List<ShadowPoint> projected = new List<ShadowPoint>(8);
             double[] from = element.From;
             double[] to = element.To;
+            float[] animationMatrix = null;
+
+            // Use the current hierarchical animation pose when the entity has one.
+            // AnimModelMatrix carries this element and its parent transforms for the
+            // current frame, rather than the unanimated JSON rotation alone.
+            try
+            {
+                if (!string.IsNullOrEmpty(element.Name))
+                {
+                    ElementPose pose = entity.AnimManager?.Animator?.GetPosebyName(element.Name);
+                    if (pose != null && pose.AnimModelMatrix != null
+                        && pose.AnimModelMatrix.Length >= 16)
+                    {
+                        animationMatrix = pose.AnimModelMatrix;
+                    }
+                }
+            }
+            catch
+            {
+                // Static shape fallback below is used for elements without a pose.
+            }
 
             for (int corner = 0; corner < 8; corner++)
             {
                 double px = (corner & 1) == 0 ? from[0] : to[0];
                 double py = (corner & 2) == 0 ? from[1] : to[1];
                 double pz = (corner & 4) == 0 ? from[2] : to[2];
-                RotateShapeCorner(element, ref px, ref py, ref pz);
+                double localX;
+                double localY;
+                double localZ;
 
-                double localX = (px - centerX) / 16.0;
-                double localY = (py - minY) / 16.0;
-                double localZ = (pz - centerZ) / 16.0;
+                if (animationMatrix != null)
+                {
+                    // Shape coordinates are authored in sixteenths of a block.
+                    double modelX = px / 16.0;
+                    double modelY = py / 16.0;
+                    double modelZ = pz / 16.0;
+                    localX = animationMatrix[0] * modelX
+                        + animationMatrix[4] * modelY
+                        + animationMatrix[8] * modelZ
+                        + animationMatrix[12];
+                    localY = animationMatrix[1] * modelX
+                        + animationMatrix[5] * modelY
+                        + animationMatrix[9] * modelZ
+                        + animationMatrix[13];
+                    localZ = animationMatrix[2] * modelX
+                        + animationMatrix[6] * modelY
+                        + animationMatrix[10] * modelZ
+                        + animationMatrix[14];
+                }
+                else
+                {
+                    RotateShapeCorner(element, ref px, ref py, ref pz);
+                    localX = (px - centerX) / 16.0;
+                    localY = (py - minY) / 16.0;
+                    localZ = (pz - centerZ) / 16.0;
+                }
+
                 double worldX = entity.Pos.X + localX * cosYaw - localZ * sinYaw;
                 double worldZ = entity.Pos.Z + localX * sinYaw + localZ * cosYaw;
                 double worldY = entity.Pos.Y + localY;
@@ -767,6 +814,13 @@ void main()
         {
             double[] origin = element.RotationOrigin;
             if (origin == null || origin.Length < 3) return;
+
+            double scaleX = Math.Abs(element.ScaleX) < 0.0001 ? 1.0 : element.ScaleX;
+            double scaleY = Math.Abs(element.ScaleY) < 0.0001 ? 1.0 : element.ScaleY;
+            double scaleZ = Math.Abs(element.ScaleZ) < 0.0001 ? 1.0 : element.ScaleZ;
+            x = origin[0] + (x - origin[0]) * scaleX;
+            y = origin[1] + (y - origin[1]) * scaleY;
+            z = origin[2] + (z - origin[2]) * scaleZ;
 
             double dx = x - origin[0];
             double dy = y - origin[1];
