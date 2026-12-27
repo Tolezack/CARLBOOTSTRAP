@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.16 block capture fallback and reflection-only entity atlas access."""
+"""Validate CARL Shadows 0.6.17 block capture fallback and reflection-only entity atlas access."""
 from pathlib import Path
 import ast
 import json
@@ -19,9 +19,9 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.16"
+    assert info["version"] == "0.6.17"
     assert info["dependencies"]["game"] == "1.22.8"
-    assert "player-origin-stable" in info["description"].lower()
+    assert "camera-origin-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
     assert "30 hz refresh" in info["description"].lower()
 
@@ -100,14 +100,14 @@ def main() -> None:
         "typeof(ITextureAtlasAPI).GetProperty(\"AtlasTextures\")",
         "EnumTextureWrap.ClampToEdge", "any(isnan(projected))",
         "any(isinf(projected))", "vec2 sampleUv = clamp(",
-        "new Vec3d(player.Pos.X, player.Pos.Y, player.Pos.Z)",
+        "new Vec3d(player.CameraPos.X, player.CameraPos.Y, player.CameraPos.Z)",
         "EnumBlockMaterial.Leaves", "EnumBlockMaterial.Plant",
         "IsMeshSilhouetteBlock(block)", "CollectBlockShadowCasters",
         "GL runtime:", 'ReadGlStringSafely("Version")',
         'ReadGlStringSafely("ShadingLanguageVersion")',
         'ReadGlStringSafely("Renderer")', 'ReadGlStringSafely("Vendor")',
         "IsDesktopOpenGl43OrNewer", "GLDepthMask(true)",
-        "player.Pos", "ShadowMapResolution = 1024",
+        "player.CameraPos", "ShadowMapResolution = 1024",
         "SilhouetteReceiverHeightOffset = 0.035f",
         "TryGetScissorStackState(render, out scissorWasActive)",
         'GetProperty("ScissorStack")',
@@ -117,17 +117,20 @@ def main() -> None:
     ):
         assert token in source, f"missing native silhouette/fix behavior: {token}"
 
-    # Player-origin-relative model geometry and receiver geometry must use the
-    # same light-space origin even while the player moves between map updates.
+    # CameraMatrixOriginf is player-camera-relative. Rendered geometry and the
+    # stored light-space map origin must therefore use CameraPos, not feet Pos.
     for token in (
         "_shadowMapOriginX = renderOrigin.X",
         "_shadowMapOriginY = renderOrigin.Y",
         "_shadowMapOriginZ = renderOrigin.Z",
         "uniform vec3 shadowOriginOffset",
         "worldPosition.xyz + shadowOriginOffset",
-        "player.Pos.X - _shadowMapOriginX",
-        "player.Pos.Y - _shadowMapOriginY",
-        "player.Pos.Z - _shadowMapOriginZ",
+        "terrainModel[12] = (float)(_meshOriginX - player.CameraPos.X)",
+        "model[12] = (float)(_meshOriginX - player.CameraPos.X)",
+        "Native capture origin uses CameraPos",
+        "player.CameraPos.X - _shadowMapOriginX",
+        "player.CameraPos.Y - _shadowMapOriginY",
+        "player.CameraPos.Z - _shadowMapOriginZ",
     ):
         assert token in source, f"missing camera-origin compensation: {token}"
 
@@ -269,7 +272,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.16 interface atlas lookup, player-origin projection, clamped PCF sampling and double-buffered depth capture")
+    print("PASS: CARL Shadows 0.6.17 interface atlas lookup, player-origin projection, clamped PCF sampling and double-buffered depth capture")
 
 
 if __name__ == "__main__":

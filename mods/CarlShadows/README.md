@@ -1,4 +1,12 @@
-# CARL Shadows 0.6.16
+# CARL Shadows 0.6.17
+
+## 0.6.17 — Corrige a origem da matriz da câmera
+
+- Reverte a origem geométrica do receptor, da captura nativa e dos casters para `player.CameraPos`. A API define `CameraMatrixOriginf` com a câmera (dentro da cabeça do jogador) no ponto zero; usar `player.Pos` mistura a origem dos pés com a origem da câmera e desloca o receptor em relação ao framebuffer.
+- Mantém `player.Pos` somente para centralizar a busca de terreno e de entidades no mundo; usa `CameraPos` nas transformações de malhas e no deslocamento de compensação do mapa.
+- O log agora confirma explicitamente que o passe usa `CameraPos` como origem local.
+- Mantém a correção da interface `ITextureAtlasAPI`, o framebuffer duplo e o clamp do PCF.
+
 
 ## 0.6.16 — Corrige atlas de entidades e origem da projeção
 

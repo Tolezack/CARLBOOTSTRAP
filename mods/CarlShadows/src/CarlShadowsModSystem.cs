@@ -623,9 +623,9 @@ void main()
                     render.GlToggleBlend(true, EnumBlendMode.Standard);
 
                     float[] terrainModel = IdentityMatrix();
-                    terrainModel[12] = (float)(_meshOriginX - player.Pos.X);
-                    terrainModel[13] = (float)(_meshOriginY - player.Pos.Y);
-                    terrainModel[14] = (float)(_meshOriginZ - player.Pos.Z);
+                    terrainModel[12] = (float)(_meshOriginX - player.CameraPos.X);
+                    terrainModel[13] = (float)(_meshOriginY - player.CameraPos.Y);
+                    terrainModel[14] = (float)(_meshOriginZ - player.CameraPos.Z);
                     _program.UniformMatrix("modelMatrix", terrainModel);
                     render.RenderMesh(_terrainShadowMesh);
 
@@ -1197,8 +1197,8 @@ void main()
             out float[] up,
             out float worldUnitsPerTexel)
         {
-            // The map is player-origin-relative, but its world-space sampling grid must not
-            // slide by fractional texels as the camera moves. Snap the player render origin
+            // The map is camera-origin-relative, but its world-space sampling grid must not
+            // slide by fractional texels as the camera moves. Snap the camera origin
             // in the light's XY plane, then use the residual as the light-view offset.
             up = Math.Abs(sunY) > 0.95f
                 ? new float[] { 0f, 0f, 1f }
@@ -1249,8 +1249,8 @@ void main()
             double snappedLightY = Math.Round(
                 originLightY / texelWorldSize, MidpointRounding.AwayFromZero) * texelWorldSize;
 
-            // EntityRenderer.ModelMat, Chunkshadowmap origins and CameraMatrixOriginf use the player world origin.
-            // A LookAt target offset of (snapped - render origin) makes their projected
+            // EntityRenderer.ModelMat, Chunkshadowmap origins and CameraMatrixOriginf use the camera position as their local origin.
+            // A LookAt target offset of (snapped - camera origin) makes their projected
             // world-space texel grid remain fixed until the camera crosses a texel.
             double offsetX = snappedLightX - originLightX;
             double offsetY = snappedLightY - originLightY;
@@ -1300,7 +1300,7 @@ void main()
 
             try
             {
-                Vec3d renderOrigin = new Vec3d(player.Pos.X, player.Pos.Y, player.Pos.Z);
+                Vec3d renderOrigin = new Vec3d(player.CameraPos.X, player.CameraPos.Y, player.CameraPos.Z);
                 FrameBufferRef buildFramebuffer = _silhouetteFramebufferBuild;
                 float[] lightView = Mat4f.Create();
                 float[] lightProjection = Mat4f.Create();
@@ -1313,7 +1313,7 @@ void main()
                     renderOrigin, sunX, sunY, sunZ,
                     out eye, out target, out up, out worldUnitsPerTexel);
 
-                // EntityRenderer.ModelMat is player-origin-relative. The snapped light-view
+                // EntityRenderer.ModelMat is camera-origin-relative. The snapped light-view
                 // offset converts it back to a stable world-space texel grid.
                 Mat4f.LookAt(lightView, eye, target, up);
                 if (!_loggedShadowTexelSnapping)
@@ -1439,11 +1439,16 @@ void main()
                 DrawBlockShadowCasters(blockProgram, renderOrigin, render);
                 blockProgram.Stop();
 
-                // Save the exact player render origin paired with this map. The player/camera
+                // Save the exact camera origin paired with this map. The player/camera
                 // can move before the next 33 ms map refresh; the receiver shader compensates.
                 _shadowMapOriginX = renderOrigin.X;
                 _shadowMapOriginY = renderOrigin.Y;
                 _shadowMapOriginZ = renderOrigin.Z;
+                if (!_loggedNativeShadowReady)
+                {
+                    _api.Logger.Notification(
+                        "[CARL Shadows] Native capture origin uses CameraPos (CameraMatrixOriginf local origin).");
+                }
                 for (int i = 0; i < 16; i++)
                     _lastLightViewProjection[i] = lightViewProjection[i];
                 // Publish only after a complete capture. A failed refresh keeps
@@ -1702,15 +1707,15 @@ void main()
                 program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
 
                 float[] model = IdentityMatrix();
-                model[12] = (float)(_meshOriginX - player.Pos.X);
-                model[13] = (float)(_meshOriginY - player.Pos.Y);
-                model[14] = (float)(_meshOriginZ - player.Pos.Z);
+                model[12] = (float)(_meshOriginX - player.CameraPos.X);
+                model[13] = (float)(_meshOriginY - player.CameraPos.Y);
+                model[14] = (float)(_meshOriginZ - player.CameraPos.Z);
                 program.UniformMatrix("modelMatrix", model);
                 program.UniformMatrix("lightViewProjection", _lastLightViewProjection);
                 program.Uniform("shadowOriginOffset",
-                    (float)(player.Pos.X - _shadowMapOriginX),
-                    (float)(player.Pos.Y - _shadowMapOriginY),
-                    (float)(player.Pos.Z - _shadowMapOriginZ));
+                    (float)(player.CameraPos.X - _shadowMapOriginX),
+                    (float)(player.CameraPos.Y - _shadowMapOriginY),
+                    (float)(player.CameraPos.Z - _shadowMapOriginZ));
                 program.Uniform("shadowOpacity", Math.Min(0.80f, _shadowOpacity * 1.35f));
                 program.Uniform("shadowTexelSize",
                     1f / ShadowMapResolution, 1f / ShadowMapResolution);
