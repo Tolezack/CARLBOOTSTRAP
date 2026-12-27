@@ -96,7 +96,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Adds independently switchable UseNativeSilhouetteShadows and UseVoxelTerrainShadows settings so the entity depth-map pass and voxel DDA fallback can be isolated without rebuilding the APK. Both layers stay enabled by default. Retains all 0.6.2-0.6.7 fixes.",
+              "notes": "Isolates the native-only render path from the disabled voxel shader, synchronizes the native receiver depth bias with the sampled sun vector, restores Chunkshadowmap uniforms before block casters and prefers the GLES 3.x DepthComponent24 framebuffer format. No APK rebuild.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
