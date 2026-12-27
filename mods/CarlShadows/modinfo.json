@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Hybrid terrain shadows for Vintage Story 1.22.8. Defaults to the voxel/DDA terrain layer on mobile to avoid flicker from overlapping native and voxel receiver planes; if both switches are enabled, voxel-only mode is selected and saved. The DDA shadow grid refreshes no more often than every 2.5 seconds unless the player recenters or the sun direction changes beyond the stability threshold; its receiver plane is raised to 0.075 blocks to reduce depth-buffer shimmer. Native animated entity and alpha-tested block silhouettes remain available as an isolated native-only mode using a private 1024x1024 depth framebuffer, double buffering, SSBO-aware shaders, ITextureAtlasAPI atlas lookup, CameraMatrixOriginf-safe translation, clamped depth sampling, Chunkshadowmap uniform compatibility, and 30 Hz refresh. Its visible camera-relative projection restored to the 0.6.10 baseline; movement jitter still requires device-side validation. No APK changes.",
+  "description": "Native silhouette shadows are enabled by default for Vintage Story 1.22.8 testing; Voxel/DDA terrain shadows are off by default. Existing 0.6.19 configurations are migrated once from voxel-only to native-only, and when both layer switches are enabled native silhouettes take priority to prevent overlapping receiver-plane flicker. The separate Voxel/DDA fallback remains available when native silhouettes are disabled. Retains the private 1024x1024 depth framebuffer, animated entity and alpha-tested block casters, SSBO-aware shaders, ITextureAtlasAPI atlas lookup, CameraMatrixOriginf-safe translation, clamped depth sampling, Chunkshadowmap uniform compatibility, 30 Hz refresh, and the visible camera-relative projection restored from 0.6.10. Native movement jitter still requires device-side validation. No APK changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.19",
+  "version": "0.6.20",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
