@@ -66,7 +66,7 @@ def main() -> None:
         'GetField("TextureId")',
         'GetProperty("Item", new Type[] { typeof(int) })',
         "entityAtlasTextureId", "entityAtlasPageCount",
-        'BindTexture2D(\n                    "entityTex", entityAtlasTextureId, 0)',
+        "BindTexture2D(", '"entityTex", entityAtlasTextureId, 0',
         "preparationProgram.Use()", "renderer.DoRender3DOpaque(renderDelta, true)",
         "renderer.DoRender3DOpaqueBatched(renderDelta, true)",
         "int renderedEntities = RenderEntitySilhouettes(",
