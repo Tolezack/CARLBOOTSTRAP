@@ -10,7 +10,7 @@ Mod client-side de sombras híbridas para Vintage Story 1.22.8.
 - Junta as silhuetas de entidades e blocos em um mapa de profundidade privado de 512×512 e aplica filtragem PCF 3×3 na malha de recepção do terreno.
 - Mantém a amostragem DDA como fallback para blocos sólidos cúbicos comuns. Blocos com geometria própria são removidos desse teste de ocupação para não serem tratados como cubos.
 - Registra no log `GL_VERSION`, `GL_SHADING_LANGUAGE_VERSION`, vendor, renderer e extensões selecionadas, consultando o contexto OpenGL durante a etapa de renderização.
-- O framebuffer é criado somente quando o contexto gráfico já está ativo. Se a criação do mapa privado falhar, o fallback de terreno continua disponível.
+- O framebuffer é criado somente quando o contexto gráfico já está ativo. O formato de profundidade tenta DepthComponent32, depois DepthComponent24 e DepthComponent16 para acomodar drivers GLES; se nenhum funcionar, o fallback de terreno continua disponível.
 - Não altera `shadowMapQuality`, não força uma versão OpenGL falsa e não exige ativar as sombras globais do Vintage Story. O APK do CARLBOOTSTRAP não é reconstruído por esta atualização.
 
 ## Limites e comportamento
