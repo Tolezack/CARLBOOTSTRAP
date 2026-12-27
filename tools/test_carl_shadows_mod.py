@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.5 solar motion stability and GLES compatibility."""
+"""Validate CARL Shadows 0.6.6 collision-based receiver surfaces and GLES compatibility."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.5"
+    assert info["version"] == "0.6.6"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -27,7 +27,10 @@ def main() -> None:
 
     for token in (
         "RegisterRenderer", "EnumRenderStage.Opaque", "RegisterMemoryShaderProgram",
-        "UploadMesh", "UploadMultiTextureMesh", "GetRainMapHeightAt", "IsPointOccluded",
+        "UploadMesh", "UploadMultiTextureMesh", "GetRainMapHeightAt", "GetMostSolidBlock",
+        "GetCollisionBoxes", "GetTerrainMapheightAt", "GetShadowReceiverSurfaceHeight",
+        "MaxShadowSurfaceScanDepth = 96", "CorrectedSurfaceColumns",
+        "Solid receiver surface probe", "IsPointOccluded",
         "CameraMatrixOriginf", "GLDepthMask(false)", "IClientGameCalendar",
         "SunPositionNormalized", "DayLightStrength", "SmoothSunDirection(",
         "SunDirectionSmoothingRate = 5f",
@@ -157,12 +160,16 @@ def main() -> None:
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
     # Both shadow paths consume the filtered solar direction, and terrain rebuilds
     # use the small angular threshold rather than the old ~1.62-degree snap.
+    assert "float[] SurfaceHeights" in source
+    assert "surfaceY = GetShadowReceiverSurfaceHeight(" in source
+    assert "int receiverBlockY = (int)Math.Floor(surfaceY - 0.0001f);" in source
+    assert "Math.Abs(surfaceHeights[sampleIndex] - centerHeight) > 0.01f" in source
     smooth_call = source.index("SmoothSunDirection(")
     fallback_start = source.index("StartTerrainShadowBuild(originX, player.Pos.Y, originZ, sunX, sunY, sunZ)")
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.5 smoothed solar direction, sub-degree fallback updates, 1024px player silhouettes and GLES-safe shader sequence")
+    print("PASS: CARL Shadows 0.6.6 collision-based receiver heights, partial-block DDA handling, smoothed solar direction and GLES-safe shader sequence")
 
 
 if __name__ == "__main__":

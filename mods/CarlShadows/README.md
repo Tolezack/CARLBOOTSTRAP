@@ -1,6 +1,14 @@
-# CARL Shadows 0.6.5
+# CARL Shadows 0.6.6
 
 Mod client-side de sombras híbridas para Vintage Story 1.22.8.
+
+## 0.6.6 — Corrige superfícies receptoras deslocadas
+
+- Deixa de tratar o mapa de chuva como altura real do chão. Para cada coluna, procura a superfície superior da caixa de colisão que cruza o centro da célula, evitando que o receptor seja criado sobre blocos decorativos sem colisão ou sobre partes vazias de blocos parciais.
+- Usa a altura fracionária da colisão para o receptor nativo e para a grade DDA; quando não encontra uma superfície válida no intervalo de busca, usa o mapa de altura do terreno gerado como fallback.
+- A consulta DDA ignora somente o próprio bloco receptor quando o topo da colisão fica dentro da mesma célula, evitando que slabs e superfícies parciais sombreiem a si mesmas.
+- Registra no log quantas colunas foram corrigidas em relação ao RainHeightMap e a maior diferença vertical observada.
+- Mantém o suavizamento solar, o mapa 1024×1024, atualização das entidades em 30 Hz, PCF 3×3 e compatibilidade GLES. Não altera o APK nem as opções GLSL.
 
 ## 0.6.5 — Estabiliza as sombras conforme o sol se move
 
@@ -58,7 +66,7 @@ Procure no log por:
 - `[CARL Shadows] Native silhouette pass active:` — confirma os passes de silhueta.
 - `Native silhouette pass failed` ou `Could not composite` — indica em qual etapa o mapa falhou.
 
-A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.5, o log deve continuar mostrando `Animated entity silhouette casters rendered: 1` ou mais e `Native silhouette pass active`, sem `Already a different shader`. A CI não substitui o teste visual no Galaxy A16.
+A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.6, o log deve mostrar `Solid receiver surface probe` e continuar mostrando `Animated entity silhouette casters rendered: 1` ou mais e `Native silhouette pass active`, sem `Already a different shader`. A CI não substitui o teste visual no Galaxy A16.
 
 ## Configuração
 
