@@ -22,13 +22,22 @@ namespace CarlShadows
         public bool UseVoxelTerrainShadows = false;
         public bool EnableNativeDiagnostics = true;
         public bool NativeDebugView = false;
+        public bool EnableInGameGui = true;
+        public int NativeShadowRefreshMs = 33;
+        public bool SyncNativeShadowToCamera = false;
+        public int VoxelEntityRefreshMs = 150;
+        public int TerrainRefreshMs = 2500;
     }
 
     public sealed class CarlShadowsModSystem : ModSystem
     {
         private const string ConfigFileName = "carlshadows.json";
+        private const string SettingsHotkeyCode = "carlshadows-settings";
         private ICoreClientAPI _api;
         private CarlShadowsRenderer _renderer;
+        private CarlShadowsConfig _config;
+        private CarlShadowsSettingsDialog _settingsDialog;
+        private bool _configWritable;
 
         public override bool ShouldLoad(EnumAppSide forSide)
         {
@@ -57,6 +66,9 @@ namespace CarlShadows
                         ConfigFileName, configError);
                     config = new CarlShadowsConfig();
                 }
+
+                _config = config;
+                _configWritable = configLoadedSafely;
 
                 if (configLoadedSafely)
                 {
@@ -90,9 +102,25 @@ namespace CarlShadows
                     useNativeSilhouetteShadows,
                     useVoxelTerrainShadows,
                     config.EnableNativeDiagnostics,
-                    config.NativeDebugView);
+                    config.NativeDebugView,
+                    config.NativeShadowRefreshMs,
+                    config.SyncNativeShadowToCamera,
+                    config.VoxelEntityRefreshMs,
+                    config.TerrainRefreshMs);
                 api.Event.ReloadShader += OnReloadShader;
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
+                if (config.EnableInGameGui)
+                {
+                    _settingsDialog = new CarlShadowsSettingsDialog(api, config, OnSettingsChanged, configLoadedSafely);
+                    api.Gui.RegisterDialog(_settingsDialog);
+                    api.Input.RegisterHotKey(
+                        SettingsHotkeyCode,
+                        "CARL Shadows - abrir configurador",
+                        GlKeys.F7,
+                        HotkeyType.GUIOrOtherControls);
+                    api.Input.SetHotKeyHandler(SettingsHotkeyCode, OnSettingsHotkey);
+                    api.Logger.Notification("[CARL Shadows] In-game settings GUI enabled; default hotkey F7 (editable in Controls).");
+                }
                 api.Logger.Notification(
                     "[CARL Shadows] Layer selection: native silhouettes={0}, voxel terrain fallback={1}; options are independent.",
                     useNativeSilhouetteShadows, useVoxelTerrainShadows);
@@ -114,6 +142,36 @@ namespace CarlShadows
             }
         }
 
+
+        private bool OnSettingsHotkey(KeyCombination keyCombination)
+        {
+            if (_settingsDialog == null) return false;
+            if (_settingsDialog.IsOpened()) _settingsDialog.TryClose();
+            else _settingsDialog.TryOpen();
+            return true;
+        }
+
+        private void OnSettingsChanged(CarlShadowsConfig config, bool saveToDisk)
+        {
+            if (config == null) return;
+            _config = config;
+            if (_renderer != null) _renderer.ApplyRuntimeSettings(config);
+            if (!saveToDisk) return;
+            if (!_configWritable)
+            {
+                _api?.Logger.Warning("[CARL Shadows] Settings changed for this session, but the original config could not be parsed; refusing to overwrite it.");
+                return;
+            }
+            try
+            {
+                _api?.StoreModConfig(config, ConfigFileName);
+                _api?.Logger.Notification("[CARL Shadows] In-game settings saved to {0}.", ConfigFileName);
+            }
+            catch (Exception exception)
+            {
+                _api?.Logger.Warning("[CARL Shadows] Could not save in-game settings: {0}", exception.Message);
+            }
+        }
 
         private bool OnReloadShader()
         {
@@ -138,7 +196,14 @@ namespace CarlShadows
 
         public override void Dispose()
         {
-            if (_api != null) _api.Event.ReloadShader -= OnReloadShader;
+            if (_api != null)
+            {
+                _api.Event.ReloadShader -= OnReloadShader;
+                try { _api.Input.SetHotKeyHandler(SettingsHotkeyCode, null); } catch { }
+            }
+            try { _settingsDialog?.TryClose(); } catch { }
+            try { _settingsDialog?.Dispose(); } catch { }
+            _settingsDialog = null;
             if (_api != null && _renderer != null)
             {
                 _api.Event.UnregisterRenderer(_renderer, EnumRenderStage.Opaque);
@@ -148,6 +213,257 @@ namespace CarlShadows
             _renderer = null;
             _api = null;
             base.Dispose();
+        }
+    }
+
+    internal sealed class CarlShadowsSettingsDialog : GuiDialogGeneric
+    {
+        private readonly CarlShadowsConfig _config;
+        private readonly Action<CarlShadowsConfig, bool> _onChanged;
+        private readonly bool _canPersist;
+
+        public override string ToggleKeyCombinationCode => null;
+        public override bool DisableMouseGrab => true;
+
+        public CarlShadowsSettingsDialog(
+            ICoreClientAPI capi,
+            CarlShadowsConfig config,
+            Action<CarlShadowsConfig, bool> onChanged,
+            bool canPersist)
+            : base("CARL Shadows - configurações", capi)
+        {
+            _config = config ?? new CarlShadowsConfig();
+            _onChanged = onChanged;
+            _canPersist = canPersist;
+            SetupDialog();
+        }
+
+        private void SetupDialog()
+        {
+            ElementBounds dialogBounds = ElementBounds.Fixed(0, 0, 590, 535)
+                .WithAlignment(EnumDialogArea.CenterMiddle);
+            ElementBounds backgroundBounds = ElementBounds.Fill.WithFixedPadding(8);
+
+            SingleComposer = capi.Gui.CreateCompo("carlshadows-settings", dialogBounds)
+                .AddShadedDialogBG(backgroundBounds, true)
+                .AddDialogTitleBar(
+                    "CARL Shadows - configurações em tempo real",
+                    () => { TryClose(); },
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(0, 0, 590, 30))
+
+                .AddStaticText(
+                    "CAPTURA NATIVA",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(18, 44, 260, 24))
+                .AddStaticText(
+                    "Intervalo entre mapas Native",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(18, 72, 340, 22))
+                .AddSlider(
+                    OnNativeRefreshChanged,
+                    ElementBounds.Fixed(18, 96, 420, 26),
+                    "nativeRefresh")
+                .AddDynamicText(
+                    _config.NativeShadowRefreshMs + " ms",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(448, 96, 112, 26),
+                    "nativeRefreshValue")
+                .AddSwitch(
+                    OnSyncNativeChanged,
+                    ElementBounds.Fixed(18, 132, 42, 28),
+                    "syncNative")
+                .AddStaticText(
+                    "Sincronizar com a câmera (capturar em todo quadro)",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(70, 134, 470, 24))
+                .AddDynamicText(
+                    "Quando ativado, o intervalo Native é ignorado e a captura roda a cada quadro Opaque. É mais pesado, principalmente no celular.",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(18, 166, 540, 42),
+                    "nativeSyncInfo")
+
+                .AddStaticText(
+                    "ATUALIZAÇÃO DAS ENTIDADES VOXEL",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(18, 218, 420, 24))
+                .AddStaticText(
+                    "Intervalo de reconstrução das sombras de entidades",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(18, 245, 430, 22))
+                .AddSlider(
+                    OnVoxelRefreshChanged,
+                    ElementBounds.Fixed(18, 269, 420, 26),
+                    "voxelRefresh")
+                .AddDynamicText(
+                    _config.VoxelEntityRefreshMs + " ms",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(448, 269, 112, 26),
+                    "voxelRefreshValue")
+
+                .AddStaticText(
+                    "ATUALIZAÇÃO DO TERRENO",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(18, 311, 320, 24))
+                .AddStaticText(
+                    "Intervalo para reconstruir a máscara DDA/terreno",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(18, 338, 430, 22))
+                .AddSlider(
+                    OnTerrainRefreshChanged,
+                    ElementBounds.Fixed(18, 362, 420, 26),
+                    "terrainRefresh")
+                .AddDynamicText(
+                    _config.TerrainRefreshMs + " ms",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(448, 362, 112, 26),
+                    "terrainRefreshValue")
+
+                .AddSwitch(
+                    OnDiagnosticsChanged,
+                    ElementBounds.Fixed(18, 405, 42, 28),
+                    "diagnostics")
+                .AddStaticText(
+                    "Diagnóstico Native (logs periódicos)",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(70, 407, 430, 24))
+                .AddSwitch(
+                    OnNativeDebugChanged,
+                    ElementBounds.Fixed(18, 438, 42, 28),
+                    "nativeDebug")
+                .AddStaticText(
+                    "Visualização isolada Native em magenta",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(70, 440, 430, 24))
+
+                .AddButton(
+                    "Restaurar padrões",
+                    OnResetDefaults,
+                    ElementBounds.Fixed(18, 480, 165, 34),
+                    EnumButtonStyle.Normal,
+                    "resetDefaults")
+                .AddButton(
+                    "Salvar configurações",
+                    OnSaveSettings,
+                    ElementBounds.Fixed(194, 480, 190, 34),
+                    EnumButtonStyle.Normal,
+                    "saveSettings")
+                .AddDynamicText(
+                    _canPersist ? "As alterações entram em vigor imediatamente. Salve para manter após reiniciar."
+                        : "Configuração original inválida: alterações funcionam nesta sessão, mas não podem ser salvas sem sobrescrever o arquivo.",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(18, 516, 545, 34),
+                    "saveStatus")
+                .Compose();
+
+            SingleComposer.GetSlider("nativeRefresh").SetValues(
+                Clamp(_config.NativeShadowRefreshMs, 16, 250), 16, 250, 1, "ms");
+            SingleComposer.GetSlider("nativeRefresh").Enabled = !_config.SyncNativeShadowToCamera;
+
+            SingleComposer.GetSlider("voxelRefresh").SetValues(
+                Clamp(_config.VoxelEntityRefreshMs, 33, 1000), 33, 1000, 1, "ms");
+            SingleComposer.GetSlider("terrainRefresh").SetValues(
+                Clamp(_config.TerrainRefreshMs, 500, 10000), 500, 10000, 100, "ms");
+
+            SingleComposer.GetSwitch("syncNative").SetValue(_config.SyncNativeShadowToCamera);
+            SingleComposer.GetSwitch("diagnostics").SetValue(_config.EnableNativeDiagnostics);
+            SingleComposer.GetSwitch("nativeDebug").SetValue(_config.NativeDebugView);
+        }
+
+        private static int Clamp(int value, int minimum, int maximum)
+        {
+            return Math.Max(minimum, Math.Min(maximum, value));
+        }
+
+        private void MarkChanged()
+        {
+            if (_onChanged != null) _onChanged(_config, false);
+            SingleComposer.GetDynamicText("saveStatus").SetNewText(
+                _canPersist
+                    ? "Alterações aplicadas em tempo real. Clique em Salvar configurações para persistir."
+                    : "Alterações aplicadas somente nesta sessão: o arquivo original não pôde ser lido.");
+        }
+
+        private bool OnNativeRefreshChanged(int value)
+        {
+            _config.NativeShadowRefreshMs = Clamp(value, 16, 250);
+            SingleComposer.GetDynamicText("nativeRefreshValue").SetNewText(
+                _config.NativeShadowRefreshMs + " ms");
+            MarkChanged();
+            return true;
+        }
+
+        private bool OnVoxelRefreshChanged(int value)
+        {
+            _config.VoxelEntityRefreshMs = Clamp(value, 33, 1000);
+            SingleComposer.GetDynamicText("voxelRefreshValue").SetNewText(
+                _config.VoxelEntityRefreshMs + " ms");
+            MarkChanged();
+            return true;
+        }
+
+        private bool OnTerrainRefreshChanged(int value)
+        {
+            _config.TerrainRefreshMs = Clamp(value, 500, 10000);
+            SingleComposer.GetDynamicText("terrainRefreshValue").SetNewText(
+                _config.TerrainRefreshMs + " ms");
+            MarkChanged();
+            return true;
+        }
+
+        private void OnSyncNativeChanged(bool enabled)
+        {
+            _config.SyncNativeShadowToCamera = enabled;
+            SingleComposer.GetSlider("nativeRefresh").Enabled = !enabled;
+            SingleComposer.GetDynamicText("nativeSyncInfo").SetNewText(
+                enabled
+                    ? "Ativo: o mapa Native será reconstruído em cada quadro Opaque da câmera. Pode reduzir bastante o FPS."
+                    : "Desativado: a captura Native usa o intervalo em milissegundos definido acima.");
+            MarkChanged();
+        }
+
+        private void OnDiagnosticsChanged(bool enabled)
+        {
+            _config.EnableNativeDiagnostics = enabled;
+            MarkChanged();
+        }
+
+        private void OnNativeDebugChanged(bool enabled)
+        {
+            _config.NativeDebugView = enabled;
+            MarkChanged();
+        }
+
+        private bool OnSaveSettings()
+        {
+            if (!_canPersist)
+            {
+                SingleComposer.GetDynamicText("saveStatus").SetNewText(
+                    "Não foi salvo: o arquivo anterior estava inválido e foi preservado para evitar perda de dados.");
+                return true;
+            }
+
+            if (_onChanged != null) _onChanged(_config, true);
+            SingleComposer.GetDynamicText("saveStatus").SetNewText(
+                "Configurações salvas em Mods/CarlShadows/carlshadows.json.");
+            return true;
+        }
+
+        private bool OnResetDefaults()
+        {
+            _config.NativeShadowRefreshMs = 33;
+            _config.SyncNativeShadowToCamera = false;
+            _config.VoxelEntityRefreshMs = 150;
+            _config.TerrainRefreshMs = 2500;
+            _config.EnableNativeDiagnostics = true;
+            _config.NativeDebugView = false;
+            if (_onChanged != null) _onChanged(_config, false);
+
+            ClearComposers();
+            SetupDialog();
+            SingleComposer.GetDynamicText("saveStatus").SetNewText(
+                "Padrões restaurados nesta sessão. Salve para manter após reiniciar.");
+            return true;
         }
     }
 
@@ -341,8 +657,12 @@ void main()
         private float _smoothedSunZ;
         private bool _hasSmoothedSunDirection;
 
-        private readonly bool _enableNativeDiagnostics;
-        private readonly bool _nativeDebugView;
+        private bool _enableNativeDiagnostics;
+        private bool _nativeDebugView;
+        private int _nativeShadowRefreshMs = (int)EntityRefreshIntervalMs;
+        private bool _syncNativeShadowToCamera;
+        private int _voxelEntityRefreshMs = (int)VoxelEntityRefreshIntervalMs;
+        private int _terrainRefreshMs = (int)RefreshIntervalMs;
         private long _nativeDiagLastReportMs;
         private long _nativeDiagCaptureAttempts;
         private long _nativeDiagCaptureSuccesses;
@@ -388,7 +708,11 @@ void main()
             bool useNativeSilhouetteShadows,
             bool useVoxelTerrainShadows,
             bool enableNativeDiagnostics,
-            bool nativeDebugView)
+            bool nativeDebugView,
+            int nativeShadowRefreshMs,
+            bool syncNativeShadowToCamera,
+            int voxelEntityRefreshMs,
+            int terrainRefreshMs)
         {
             _api = api ?? throw new ArgumentNullException(nameof(api));
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
@@ -396,6 +720,10 @@ void main()
             _useVoxelTerrainShadows = useVoxelTerrainShadows;
             _enableNativeDiagnostics = enableNativeDiagnostics;
             _nativeDebugView = nativeDebugView;
+            _nativeShadowRefreshMs = Math.Max(16, Math.Min(250, nativeShadowRefreshMs));
+            _syncNativeShadowToCamera = syncNativeShadowToCamera;
+            _voxelEntityRefreshMs = Math.Max(33, Math.Min(1000, voxelEntityRefreshMs));
+            _terrainRefreshMs = Math.Max(500, Math.Min(10000, terrainRefreshMs));
             // Do not compile or touch OpenGL during StartClientSide. The renderer
             // first creates its programs from the active render callback, where the
             // GLES context is guaranteed to be current.
@@ -409,6 +737,25 @@ void main()
             {
                 _receiverShaderRebuildPending = true;
                 _nextReceiverShaderRetryMs = 0;
+            }
+        }
+
+        public void ApplyRuntimeSettings(CarlShadowsConfig config)
+        {
+            if (config == null) return;
+            int previousNativeInterval = _nativeShadowRefreshMs;
+            bool previousCameraSync = _syncNativeShadowToCamera;
+            _nativeShadowRefreshMs = Math.Max(16, Math.Min(250, config.NativeShadowRefreshMs));
+            _syncNativeShadowToCamera = config.SyncNativeShadowToCamera;
+            _voxelEntityRefreshMs = Math.Max(33, Math.Min(1000, config.VoxelEntityRefreshMs));
+            _terrainRefreshMs = Math.Max(500, Math.Min(10000, config.TerrainRefreshMs));
+            _enableNativeDiagnostics = config.EnableNativeDiagnostics;
+            _nativeDebugView = config.NativeDebugView;
+            if (previousNativeInterval != _nativeShadowRefreshMs
+                || previousCameraSync != _syncNativeShadowToCamera)
+            {
+                // Force the next Opaque callback to publish a map using the new mode.
+                _lastNativeShadowRefreshMs = 0;
             }
         }
 
@@ -662,7 +1009,7 @@ void main()
                 // DDA sampling is deliberately spread over frames. The old 64x64
                 // build queried thousands of voxel cells synchronously in one frame.
                 if (_terrainBuild == null
-                    && (recenter || sunMoved || now - _lastRefreshMs >= (long)RefreshIntervalMs))
+                    && (recenter || sunMoved || now - _lastRefreshMs >= (long)_terrainRefreshMs))
                 {
                     double originX = Math.Floor(player.Pos.X - GridRadius);
                     double originZ = Math.Floor(player.Pos.Z - GridRadius);
@@ -678,13 +1025,14 @@ void main()
                     || _silhouetteFramebuffer == null
                     || !_nativeShadowMapValid;
                 if (_useVoxelTerrainShadows && voxelEntityFallbackNeeded
-                    && now - _lastEntityRefreshMs >= (long)VoxelEntityRefreshIntervalMs)
+                    && now - _lastEntityRefreshMs >= (long)_voxelEntityRefreshMs)
                 {
                     RebuildEntityShadowMesh(player, sunX, sunY, sunZ, now);
                 }
 
                 if (_useNativeSilhouetteShadows
-                    && now - _lastNativeShadowRefreshMs >= (long)EntityRefreshIntervalMs)
+                    && (_syncNativeShadowToCamera
+                        || now - _lastNativeShadowRefreshMs >= (long)_nativeShadowRefreshMs))
                 {
                     RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now);
                 }
