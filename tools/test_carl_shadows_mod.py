@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.25 stable native projection and anti-acne sampling."""
+"""Validate CARL Shadows 0.6.26 stable native projection and anti-acne sampling."""
 from pathlib import Path
 import ast
 import json
@@ -45,8 +45,27 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.25"
+    assert info["version"] == "0.6.26"
     assert info["dependencies"]["game"] == "1.22.8"
+    # All mod-owned programs target Android OpenGL ES 3.0, not desktop GLSL 330.
+    assert source.count('#version 300 es') == 4
+    assert source.count('precision highp float;') == 4
+    assert source.count('precision highp int;') == 4
+    assert "#version 330 core" not in source
+    assert "vertex.Code = VertexShaderSource;" in source
+    assert "fragment.Code = FragmentShaderSource;" in source
+    assert "vertex.Code = SilhouetteReceiverVertexShader;" in source
+    assert "fragment.Code = SilhouetteReceiverFragmentShader;" in source
+
+    # StartClientSide must not compile shaders before the render context is active.
+    constructor_start = source.index("public CarlShadowsRenderer(")
+    constructor_end = source.index("private void CreateShader()", constructor_start)
+    constructor = source[constructor_start:constructor_end]
+    assert "CreateShader();" not in constructor
+    assert "CreateSilhouetteReceiverShader();" not in constructor
+    assert "_receiverShaderRebuildPending = true;" in constructor
+    assert "frameNow >= _nextReceiverShaderRetryMs" in source
+
     assert "voxel shadow masks" in info["description"].lower()
     assert "voxel/dda shadows remain visible" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -360,7 +379,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.25 independent masks, caster diagnostics, stable texel anchor and anti-acne PCF")
+    print("PASS: CARL Shadows 0.6.26 independent masks, caster diagnostics, stable texel anchor and anti-acne PCF")
 
 
 if __name__ == "__main__":
