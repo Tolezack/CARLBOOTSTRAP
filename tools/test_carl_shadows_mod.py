@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.5.2 renderer, private updater and safe installation."""
+"""Validate CARL Shadows 0.5.3 renderer, private updater and safe installation."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.5.2"
+    assert info["version"] == "0.5.3"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "voxel" in info["description"].lower()
     assert "animation-pose" in info["description"].lower()
@@ -36,15 +36,18 @@ def main() -> None:
         "Traverse the exact voxel cells", "cellX += stepX", "cellY += stepY",
         "MaxPlayerDrift = 7.5f", "TerrainRowsPerFrame = 1",
         "StartTerrainShadowBuild", "ProcessTerrainShadowBuild", "FinishTerrainShadowBuild",
+        "FramesProcessed", "WorkTicks", "Stopwatch.GetTimestamp",
         "vertexBase + 1", "vertexBase + 3",
-        "RebuildEntityShadowMesh", "EntityRefreshIntervalMs = 66f",
-        "localPlayerEntity", "GetCachedRainMapHeightAt",
-        "LoadedShapeForEntity", "GetPosebyName(element.Name)",
-        "pose.AnimModelMatrix", "BuildConvexShadowPolygon",
-        "(px - from[0]) / 16.0", "(py - from[1]) / 16.0",
-        "(pz - from[2]) / 16.0", "transformedX - centerX / 16.0",
-        "transformedY - minY / 16.0", "transformedZ - centerZ / 16.0",
-        "CollectShapeElements", "element.ScaleX",
+        "RebuildEntityShadowMesh", "EntityRefreshIntervalMs = 100f",
+        "MaxEntityShadows = 8", "MaxShapePartsPerEntity = 48",
+        "MaxShadowPolygons = 320", "localPlayerEntity", "GetCachedRainMapHeightAt",
+        "LoadedShapeForEntity", "FindPoseForElement",
+        "ReferenceEquals(pose.ForElement, element)",
+        "GetShapeModelBounds", "BuildStaticElementModelMatrix",
+        "GetParentPath", "Mat4f.Mul(modelMatrix, modelMatrix, localTransform)",
+        "TransformModelPoint", "pose.AnimModelMatrix",
+        "BuildConvexShadowPolygon", "LogSlowEntityShadowUpdate",
+        "Terrain update cost", "Entity shadow update took",
         "(float)(worldX - originX)", "(float)(worldY - originY)",
         "(float)(worldZ - originZ)", "data.AddIndex(centerIndex)",
         "data.AddIndex(innerA)", "data.AddIndex(innerB)",
@@ -52,6 +55,8 @@ def main() -> None:
         assert token in source, f"missing renderer behavior: {token}"
 
     assert "LoadedEntities.Values" not in source, "avoid exposing Dictionary<> to Android mod compiler"
+    assert "GetPosebyName(element.Name)" not in source, "duplicate element names must not share the first pose"
+    assert "RotateShapeCorner" not in source, "static fallback must include the full parent hierarchy"
     assert "EvaluateEntityShadow" not in source, "generic elliptical mob shadows must stay removed"
     assert "|| _entityShadowMesh == null" not in source, "an empty entity list must not rebuild every frame"
     assert "if (now - _lastEntityRefreshMs >= (long)EntityRefreshIntervalMs)" in source
@@ -87,7 +92,7 @@ def main() -> None:
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows 0.5.2 voxel DDA, stable terrain grid, animated shape projections and 15 Hz entity updates")
+    print("PASS: CARL Shadows 0.5.3 exact element poses, full hierarchy transforms, complete model bounds and render-cost diagnostics")
 
 
 if __name__ == "__main__":
