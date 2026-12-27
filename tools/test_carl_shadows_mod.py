@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.5.5 renderer, Android compatibility and shadow regressions."""
+"""Validate CARL Shadows 0.5.6 renderer, Android compatibility and shadow regressions."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.5.5"
+    assert info["version"] == "0.5.6"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "voxel" in info["description"].lower()
     assert "single-pass" in info["description"].lower()
@@ -45,6 +45,15 @@ def main() -> None:
         "MaxShadowPolygons = 320", "localPlayerEntity", "GetCachedRainMapHeightAt",
         "LoadedShapeForEntity", "ShapeModelCache", "GetShapeModelCache",
         "CollectAnimatedPoseMatrices", "CollectPoseMatrices(rootPoses, matrices)",
+        "Dictionary<ShapeElement[], ShapeModelCache> _animatorShapeModelCache",
+        'ReadReflectedProperty(animator, "RootElements")',
+        "GetShapeModelCache(shape, animatorRootElements)",
+        'ReadReflectedProperty(animator, "CalculateMatrices")',
+        "TryRecalculateAnimatorMatrices",
+        "RecalculateMatrices",
+        "ActiveAnimationCount",
+        "recalc attempted={6}",
+        "recalc succeeded={7}",
         'ReadReflectedProperty(animator, "RootPoses")',
         'ReadReflectedProperty(pose, "ForElement")',
         'ReadReflectedProperty(pose, "AnimModelMatrix")',
@@ -57,7 +66,7 @@ def main() -> None:
         "candidates.Insert(0, localPlayerEntity)",
         "(!entity.IsCreature && !isLocalPlayer)",
         "((EntityAgent)entity).BodyYaw",
-        "Local player model: {0} shape parts, {1} animated pose matches.",
+        "Local player pose probe:",
         "SoftenShadowMask(build.RawShadowMask, build.SurfaceHeights)",
         "surfaceHeights[sampleIndex] != centerHeight",
         "if (source[cellIndex] <= 0f)",
@@ -124,7 +133,7 @@ def main() -> None:
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows 0.5.5 single-pass animation pose cache, first-person player inclusion, 30 Hz updates, height-aware terrain filtering and Android-safe reflection")
+    print("PASS: CARL Shadows 0.5.6 single-pass animation pose cache, first-person player inclusion, 30 Hz updates, height-aware terrain filtering and Android-safe reflection")
 
 
 if __name__ == "__main__":
