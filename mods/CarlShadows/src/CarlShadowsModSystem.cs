@@ -342,8 +342,6 @@ void main()
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
             _useNativeSilhouetteShadows = useNativeSilhouetteShadows;
             _useVoxelTerrainShadows = useVoxelTerrainShadows;
-            if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows) CreateShader();
-
             // Do not compile or touch OpenGL during StartClientSide. The renderer
             // first creates its programs from the active render callback, where the
             // GLES context is guaranteed to be current.
