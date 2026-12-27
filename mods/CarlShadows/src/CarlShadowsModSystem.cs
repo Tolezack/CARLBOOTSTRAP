@@ -986,24 +986,6 @@ void main()
             }
         }
 
-        private static object InvokeParentPath(ShapeElement element)
-        {
-            if (element == null) return null;
-
-            try
-            {
-                MethodInfo method = element.GetType().GetMethod(
-                    "GetParentPath",
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-                    null, Type.EmptyTypes, null);
-                return method == null ? null : method.Invoke(element, null);
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
         private static object ReadReflectedMember(object target, string memberName)
         {
             if (target == null) return null;
@@ -1028,36 +1010,23 @@ void main()
         private static float[] BuildStaticElementModelMatrix(ShapeElement element)
         {
             float[] modelMatrix = IdentityMatrix();
-            object parents = InvokeParentPath(element);
-            int parentCount = GetReflectedCollectionCount(parents);
 
-            if (parents == null)
+            // Compose the full ancestor chain directly. ShapeElement.ParentElement is
+            // a field, so this avoids allocating the API's List<ShapeElement> from
+            // GetParentPath for every model cuboid.
+            List<ShapeElement> reversedParents = new List<ShapeElement>(16);
+            object parent = ReadReflectedMember(element, "ParentElement");
+            while (parent is ShapeElement && reversedParents.Count < 128)
             {
-                // Fallback for API variants where GetParentPath is not exposed publicly.
-                List<ShapeElement> reversedParents = new List<ShapeElement>(16);
-                object parent = ReadReflectedMember(element, "ParentElement");
-                while (parent is ShapeElement && reversedParents.Count < 128)
-                {
-                    ShapeElement parentElement = (ShapeElement)parent;
-                    reversedParents.Add(parentElement);
-                    parent = ReadReflectedMember(parentElement, "ParentElement");
-                }
-
-                for (int i = reversedParents.Count - 1; i >= 0; i--)
-                {
-                    float[] localTransform = reversedParents[i].GetLocalTransformMatrix(0);
-                    Mat4f.Mul(modelMatrix, modelMatrix, localTransform);
-                }
+                ShapeElement parentElement = (ShapeElement)parent;
+                reversedParents.Add(parentElement);
+                parent = ReadReflectedMember(parentElement, "ParentElement");
             }
-            else
+
+            for (int i = reversedParents.Count - 1; i >= 0; i--)
             {
-                for (int i = 0; i < parentCount; i++)
-                {
-                    ShapeElement parent = GetReflectedCollectionItem(parents, i) as ShapeElement;
-                    if (parent == null) continue;
-                    float[] localTransform = parent.GetLocalTransformMatrix(0);
-                    Mat4f.Mul(modelMatrix, modelMatrix, localTransform);
-                }
+                float[] localTransform = reversedParents[i].GetLocalTransformMatrix(0);
+                Mat4f.Mul(modelMatrix, modelMatrix, localTransform);
             }
 
             float[] ownTransform = element.GetLocalTransformMatrix(0);
