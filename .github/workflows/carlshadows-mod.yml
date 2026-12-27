@@ -97,7 +97,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Stabilizes the private orthographic Native Silhouette map with light-space texel snapping and refuses to publish incomplete entity captures, preserving the last complete depth map. Voxel/DDA, game CSM settings and APK unchanged.",
+              "notes": "Stabilizes the private orthographic Native Silhouette map with light-space texel snapping, forces depth writes and disables scissor before clearing the depth attachment, rejects incomplete entity captures and reduces the native receiver lift. Voxel/DDA, game CSM settings and APK unchanged.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
