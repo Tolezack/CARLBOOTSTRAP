@@ -1114,7 +1114,8 @@ void main()
                 for (int i = 0; i < nearby.Length; i++)
                 {
                     Entity candidate = nearby[i];
-                    if (candidate == null || ReferenceEquals(candidate, localPlayer)) continue;
+                    if (candidate == null || candidate.Pos == null
+                        || ReferenceEquals(candidate, localPlayer)) continue;
                     candidates.Add(candidate);
                 }
             }
@@ -1123,6 +1124,7 @@ void main()
             // making shadows jump between mobs when the eight-caster budget is reached.
             candidates.Sort((left, right) =>
             {
+                if (ReferenceEquals(left, right)) return 0;
                 if (ReferenceEquals(left, localPlayer)) return -1;
                 if (ReferenceEquals(right, localPlayer)) return 1;
 
