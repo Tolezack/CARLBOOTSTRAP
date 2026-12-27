@@ -160,6 +160,7 @@ namespace CarlShadows
         private const float TerrainShadowStrength = 0.96f;
         private const int ShadowMapResolution = 1024;
         private const float ShadowMapRadius = 31f;
+        private const float SilhouetteReceiverHeightOffset = 0.035f;
         private const int BlockCasterRadius = 13;
         private const int MaxBlockShadowCasters = 144;
         private static int _programSequence;
@@ -1116,6 +1117,8 @@ void main()
             int previousHeight = render.FrameHeight;
             bool modelViewPushed = false;
             bool projectionPushed = false;
+            bool scissorAdjusted = false;
+            bool restoreScissor = false;
             IShaderProgram entityProgram = null;
             IShaderProgram blockProgram = null;
 
@@ -1154,14 +1157,22 @@ void main()
                 if (previousShader != null) previousShader.Stop();
                 render.CurrentFrameBuffer = buildFramebuffer;
                 render.GlViewport(0, 0, ShadowMapResolution, ShadowMapResolution);
+
+                // glClear respects depth/color write masks and the scissor test.
+                // A previous engine/mod pass can leave depth writes disabled or a
+                // partial scissor active, which would retain stale silhouettes.
+                render.GLDepthMask(true);
+                restoreScissor = render.ScissorStack != null
+                    && render.ScissorStack.Count > 0;
+                render.GlScissorFlag(false);
+                scissorAdjusted = true;
                 render.ClearFrameBuffer(
                     buildFramebuffer,
                     new float[] { 1f, 1f, 1f, 1f },
                     true,
-                    true);
+                    false);
 
                 render.GLEnableDepthTest();
-                render.GLDepthMask(true);
                 render.GlToggleBlend(false, EnumBlendMode.Standard);
                 render.GlDisableCullFace();
 
@@ -1266,6 +1277,11 @@ void main()
                 catch { }
                 try { render.CurrentFrameBuffer = previousFramebuffer; } catch { }
                 try { render.GlViewport(0, 0, previousWidth, previousHeight); } catch { }
+                try
+                {
+                    if (scissorAdjusted) render.GlScissorFlag(restoreScissor);
+                }
+                catch { }
                 try
                 {
                     render.GLDepthMask(true);
@@ -1698,7 +1714,7 @@ void main()
 
                     float x0 = x;
                     float z0 = z;
-                    float y = build.SurfaceHeights[index] + 0.075f - (float)build.OriginY;
+                    float y = build.SurfaceHeights[index] + SilhouetteReceiverHeightOffset - (float)build.OriginY;
                     data.AddVertex(x0, y, z0, 0f, 0f, color);
                     data.AddVertex(x0, y, z0 + 1f, 0f, 0f, color);
                     data.AddVertex(x0 + 1f, y, z0 + 1f, 0f, 0f, color);
