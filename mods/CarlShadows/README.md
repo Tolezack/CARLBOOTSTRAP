@@ -1,4 +1,14 @@
-# CARL Shadows 0.6.29
+# CARL Shadows 0.6.30
+
+## 0.6.30 — Configurador dentro do Vintage Story
+
+- Adiciona `EnableInGameGui` (padrão `true`). Quando ativo, registra uma janela do próprio Vintage Story para editar as configurações enquanto o mundo está aberto.
+- A janela abre com `F7` por padrão; a tecla pode ser alterada em Controles. Desativar `EnableInGameGui` remove esse acesso após reiniciar o jogo.
+- Permite alterar em tempo real o intervalo do mapa Native (16–250 ms), a reconstrução das sombras de entidades Voxel (33–1000 ms) e a atualização da máscara de terreno/DDA (500–10000 ms).
+- `SyncNativeShadowToCamera` faz a captura Native em cada callback de renderização `Opaque`, em vez de usar um temporizador em ms. Isso acompanha cada quadro da câmera, mas pode ser muito mais pesado, especialmente no Android.
+- Inclui controles em tempo real para `EnableNativeDiagnostics` e `NativeDebugView`. As alterações são aplicadas imediatamente; `Salvar configurações` grava `Mods/CarlShadows/carlshadows.json` para os próximos inícios.
+- `Restaurar padrões` retorna os temporizadores a 33/150/2500 ms, desativa a sincronização por quadro, mantém o diagnóstico ligado e a visualização magenta desligada.
+
 
 ## 0.6.29 — Entidades e blocos parciais no Voxel
 
