@@ -123,6 +123,7 @@ namespace CarlShadows
         private const int GridSize = 36;
         private const float GridRadius = 18f;
         private const float RayLength = 36f;
+        private const int MaxShadowSurfaceScanDepth = 96;
         private const float RefreshIntervalMs = 500f;
         // Smooth tiny calendar-vector changes so the shadow projection does not crawl.
         private const float SunDirectionSmoothingRate = 5f;
@@ -167,7 +168,9 @@ namespace CarlShadows
             public readonly float SunY;
             public readonly float SunZ;
             public readonly float[] RawShadowMask = new float[GridSize * GridSize];
-            public readonly int[] SurfaceHeights = new int[GridSize * GridSize];
+            public readonly float[] SurfaceHeights = new float[GridSize * GridSize];
+            public int CorrectedSurfaceColumns;
+            public float MaxSurfaceHeightCorrection;
             public readonly List<BlockShadowCaster> BlockCasters =
                 new List<BlockShadowCaster>(MaxBlockShadowCasters * 3);
             public int NextRow;
@@ -264,6 +267,7 @@ void main()
         private bool _loggedNativeShadowFailure;
         private bool _loggedNativeShadowReady;
         private bool _loggedNativeEntityCount;
+        private bool _loggedSurfaceHeightProbe;
         private bool _receiverShaderRebuildPending;
         private bool _loggedReceiverShaderFailure;
         private bool _nativeShadowMapUnavailable;
@@ -1355,7 +1359,16 @@ void main()
                     int index = z * GridSize + x;
                     int worldX = (int)build.OriginX + x;
                     int topBlockY = blocks.GetRainMapHeightAt(worldX, worldZ);
-                    int surfaceY = Math.Max(1, topBlockY + 1);
+                    float surfaceY = GetShadowReceiverSurfaceHeight(
+                        blocks, worldX, worldZ, topBlockY);
+                    float rainMapSurfaceY = Math.Max(1, topBlockY + 1);
+                    float heightCorrection = Math.Abs(surfaceY - rainMapSurfaceY);
+                    if (heightCorrection > 0.05f)
+                    {
+                        build.CorrectedSurfaceColumns++;
+                        build.MaxSurfaceHeightCorrection = Math.Max(
+                            build.MaxSurfaceHeightCorrection, heightCorrection);
+                    }
 
                     build.SurfaceHeights[index] = surfaceY;
                     if (Math.Abs(x - GridSize / 2) <= BlockCasterRadius
@@ -1397,6 +1410,15 @@ void main()
                 (Stopwatch.GetTimestamp() - meshStart) * 1000.0 / Stopwatch.Frequency;
             double samplingMilliseconds =
                 build.WorkTicks * 1000.0 / Stopwatch.Frequency;
+            if (!_loggedSurfaceHeightProbe)
+            {
+                _api.Logger.Notification(
+                    "[CARL Shadows] Solid receiver surface probe: corrected {0}/{1} columns from the rain map; maximum height correction {2:F2} blocks.",
+                    build.CorrectedSurfaceColumns,
+                    GridSize * GridSize,
+                    build.MaxSurfaceHeightCorrection);
+                _loggedSurfaceHeightProbe = true;
+            }
             if (samplingMilliseconds >= 30.0 || meshMilliseconds >= 25.0)
             {
                 _api.Logger.Warning(
@@ -2408,7 +2430,7 @@ void main()
             }
         }
 
-        private static float[] SoftenShadowMask(float[] source, int[] surfaceHeights)
+        private static float[] SoftenShadowMask(float[] source, float[] surfaceHeights)
         {
             float[] result = new float[source.Length];
             for (int z = 0; z < GridSize; z++)
@@ -2439,7 +2461,7 @@ void main()
                                 || sampleZ < 0 || sampleZ >= GridSize) continue;
 
                             int sampleIndex = sampleZ * GridSize + sampleX;
-                            if (surfaceHeights[sampleIndex] != centerHeight) continue;
+                            if (Math.Abs(surfaceHeights[sampleIndex] - centerHeight) > 0.01f) continue;
 
                             int weight = dx == 0 && dz == 0 ? 8
                                 : (dx == 0 || dz == 0 ? 2 : 1);
@@ -2508,10 +2530,68 @@ void main()
             }
         }
 
+        private float GetShadowReceiverSurfaceHeight(
+            IBlockAccessor blocks,
+            int worldX,
+            int worldZ,
+            int rainMapY)
+        {
+            // RainHeightMap follows the highest block that blocks rain, which can
+            // be foliage, a roof, or a decorative block with no actual top surface.
+            // Search downward for the highest collision surface under the column.
+            int startY = Math.Max(1, rainMapY);
+            int minY = Math.Max(1, startY - MaxShadowSurfaceScanDepth);
+            BlockPos position = new BlockPos(worldX, startY, worldZ);
+
+            for (int y = startY; y >= minY; y--)
+            {
+                position.Y = y;
+                Block block = blocks.GetMostSolidBlock(position);
+                if (block == null || block.Id == 0) continue;
+
+                Cuboidf[] collisionBoxes;
+                try
+                {
+                    collisionBoxes = block.GetCollisionBoxes(blocks, position);
+                }
+                catch
+                {
+                    collisionBoxes = block.CollisionBoxes;
+                }
+
+                if (collisionBoxes == null || collisionBoxes.Length == 0) continue;
+
+                float topY = 0f;
+                for (int boxIndex = 0; boxIndex < collisionBoxes.Length; boxIndex++)
+                {
+                    Cuboidf box = collisionBoxes[boxIndex];
+                    if (box == null) continue;
+
+                    // A one-cell receiver quad is valid only when the collision
+                    // surface actually crosses its center, avoiding floating quads
+                    // over the empty half of fences and other partial blocks.
+                    if (box.X1 > 0.5f || box.X2 < 0.5f
+                        || box.Z1 > 0.5f || box.Z2 < 0.5f) continue;
+
+                    topY = Math.Max(topY, box.Y2);
+                }
+
+                if (topY > 0.001f) return y + topY;
+            }
+
+            // WorldGenTerrainHeightMap is the stable last resort when the current
+            // rain-map column contains no collidable block within the scan range.
+            position.Y = startY;
+            int terrainY = blocks.GetTerrainMapheightAt(position);
+            if (terrainY >= 0 && terrainY < startY) return terrainY + 1f;
+
+            return startY + 1f;
+        }
+
         private bool IsPointOccluded(
             IBlockAccessor blocks,
             int worldX,
-            int terrainY,
+            float surfaceY,
             int worldZ,
             float sunX,
             float sunY,
@@ -2520,7 +2600,7 @@ void main()
             // Traverse the exact voxel cells crossed by the sun ray. This avoids
             // fixed-step misses and cuts repeated GetBlock calls on mobile GPUs/CPUs.
             double startX = worldX + 0.5 + sunX * 0.08;
-            double startY = terrainY + 0.06 + sunY * 0.08;
+            double startY = surfaceY + 0.06 + sunY * 0.08;
             double startZ = worldZ + 0.5 + sunZ * 0.08;
 
             int cellX = (int)Math.Floor(startX);
@@ -2546,7 +2626,12 @@ void main()
             for (int step = 0; step < 80 && travelled <= RayLength; step++)
             {
                 Block block = blocks.GetBlock(cellX, cellY, cellZ);
-                if (block != null && block.Id != 0 && !IsMeshSilhouetteBlock(block))
+                int receiverBlockY = (int)Math.Floor(surfaceY - 0.0001f);
+                bool isReceiverBlock = cellX == worldX
+                    && cellY == receiverBlockY
+                    && cellZ == worldZ;
+                if (!isReceiverBlock && block != null && block.Id != 0
+                    && !IsMeshSilhouetteBlock(block))
                 {
                     return true;
                 }
