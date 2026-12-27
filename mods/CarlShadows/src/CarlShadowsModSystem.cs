@@ -221,7 +221,9 @@ namespace CarlShadows
             }
         }
 
-        private const string VertexShaderSource = @"#version 330 core
+        private const string VertexShaderSource = @"#version 300 es
+precision highp float;
+precision highp int;
 layout(location = 0) in vec3 vertexPosition;
 layout(location = 2) in vec4 vertexColor;
 
@@ -237,7 +239,9 @@ void main()
     gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(vertexPosition, 1.0);
 }";
 
-        private const string FragmentShaderSource = @"#version 330 core
+        private const string FragmentShaderSource = @"#version 300 es
+precision highp float;
+precision highp int;
 in float shadowVertexAlpha;
 
 uniform float shadowOpacity;
@@ -338,22 +342,19 @@ void main()
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
             _useNativeSilhouetteShadows = useNativeSilhouetteShadows;
             _useVoxelTerrainShadows = useVoxelTerrainShadows;
-            if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows) CreateShader();
+            // Do not compile or touch OpenGL during StartClientSide. The renderer
+            // first creates its programs from the active render callback, where the
+            // GLES context is guaranteed to be current.
+            if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows)
+            {
+                _shaderRebuildPending = true;
+                _nextShaderRetryMs = 0;
+            }
 
             if (_useNativeSilhouetteShadows)
             {
-                try
-                {
-                    CreateSilhouetteReceiverShader();
-                }
-                catch (Exception exception)
-                {
-                    _receiverShaderRebuildPending = true;
-                    _nextReceiverShaderRetryMs = _api.ElapsedMilliseconds + 2500;
-                    _api.Logger.Warning(
-                        "[CARL Shadows] Silhouette receiver shader unavailable; native mesh shadows are temporarily disabled: {0}",
-                        exception.Message);
-                }
+                _receiverShaderRebuildPending = true;
+                _nextReceiverShaderRetryMs = 0;
             }
         }
 
@@ -681,7 +682,9 @@ void main()
             }
         }
 
-        private const string SilhouetteReceiverVertexShader = @"#version 330 core
+        private const string SilhouetteReceiverVertexShader = @"#version 300 es
+precision highp float;
+precision highp int;
 layout(location = 0) in vec3 vertexPosition;
 layout(location = 2) in vec4 vertexColor;
 
@@ -709,7 +712,9 @@ void main()
     gl_Position = projectionMatrix * viewMatrix * worldPosition;
 }";
 
-        private const string SilhouetteReceiverFragmentShader = @"#version 330 core
+        private const string SilhouetteReceiverFragmentShader = @"#version 300 es
+precision highp float;
+precision highp int;
 in vec4 shadowPosition;
 in float receiverAlpha;
 in float voxelShadowAmount;
@@ -1390,6 +1395,9 @@ void main()
                 // Match Vintage Story's shadow-stage shader selection. On renderers
                 // using SSBOs, the engine deliberately switches attachments/items to
                 // the NoSSBOs chunk shader before drawing entity geometry.
+                // Use Vintage Story's native programs backed by the repository's
+                // shaders/chunkshadowmap.* and shaders/shadowmapentityanimated.*.
+                // This preserves engine includes, animation UBOs and SSBO variants.
                 EnumShaderProgram chunkShadowProgram = render.UseSSBOs
                     ? EnumShaderProgram.Chunkshadowmap_NoSSBOs
                     : EnumShaderProgram.Chunkshadowmap;

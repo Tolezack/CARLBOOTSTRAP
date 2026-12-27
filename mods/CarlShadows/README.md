@@ -1,4 +1,12 @@
-# CARL Shadows 0.6.25
+# CARL Shadows 0.6.26
+
+## 0.6.26 — Usa GLSL ES 3.0 e adia a criação dos shaders
+
+- Mantém a captura de silhuetas nos shaders nativos do Vintage Story presentes no repositório: `Chunkshadowmap` para blocos e `Shadowmapentityanimated` para jogador/mobs. O mod continua obtendo as variantes pelo `IRenderAPI`, sem duplicar os includes de vertex warp, UBO de animação ou seleção SSBO.
+- Converte os quatro shaders próprios do CARL Shadows (receptor nativo e fallback voxel) de `#version 330 core` para `#version 300 es`, com `highp` explícito para float e int, compatível com o contexto OpenGL ES do Android/Mali.
+- Não compila programas GLSL no construtor executado durante `StartClientSide`. A criação dos shaders e dos framebuffers ocorre no primeiro callback do estágio `Opaque`, quando o contexto de renderização está ativo; falhas continuam isoladas e podem ser retentadas sem derrubar o render loop.
+- Mantém as máscaras Native/Voxel, PCF 3x3, captura dupla e resolução 1024×1024. Não altera o APK nem a estrutura de três arquivos usada pelo atualizador do mod.
+
 
 ## 0.6.25 — Estabiliza a grade Native e corrige acne de sombra
 

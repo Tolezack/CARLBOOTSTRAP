@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Native terrain shadow projection stabilized on a player-position texel grid while preserving CameraPos-relative rendering. Adds receiver-normal offset sampling, restrained depth bias and weighted 3x3 PCF to reduce shadow acne/flicker without washing out nearby silhouettes. Keeps independent native/voxel shadow masks; Voxel/DDA shadows remain visible when native light-space projection coordinates are invalid or outside the depth map. Retains Chunkshadowmap uniform compatibility, 30 Hz refresh for animated entity capture, double-buffered 1024x1024 depth maps, alpha-tested block casters, SSBO-aware chunk shaders and disposed receiver shader recovery. No APK changes.",
+  "description": "Native terrain shadow projection stabilized on a player-position texel grid while preserving CameraPos-relative rendering. Uses Vintage Story's native Chunkshadowmap and Shadowmapentityanimated programs from the repository, preserving engine shader includes, animation UBOs and SSBO/no-SSBO variants. Retains Chunkshadowmap uniform compatibility. Voxel/DDA shadows remain visible when native light-space projection coordinates are invalid or outside the depth map. Converts CARL Shadows receiver and voxel shaders to GLSL ES 3.0 with explicit high precision, and delays shader compilation until the first active render frame to avoid OpenGL work during mod startup. Keeps independent native/voxel shadow masks, receiver-normal offset sampling, restrained depth bias, weighted 3x3 PCF, 30 Hz refresh for animated entity capture and double-buffered 1024x1024 depth maps. No APK changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.25",
+  "version": "0.6.26",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
