@@ -199,6 +199,8 @@ void main()
             new Dictionary<long, int>(2048);
         private readonly Dictionary<Shape, ShapeModelCache> _shapeModelCache =
             new Dictionary<Shape, ShapeModelCache>(32);
+        private readonly Dictionary<ShapeElement[], ShapeModelCache> _animatorShapeModelCache =
+            new Dictionary<ShapeElement[], ShapeModelCache>(8);
         private double _entityMeshOriginX;
         private double _entityMeshOriginY;
         private double _entityMeshOriginZ;
@@ -643,6 +645,17 @@ void main()
             public double MaxZ = double.MinValue;
         }
 
+        private sealed class AnimatorPoseDiagnostics
+        {
+            public string AnimatorType = "none";
+            public int RootPoseCount;
+            public int ActiveAnimationCount;
+            public bool HasCalculateMatrices;
+            public bool CalculateMatricesEnabled;
+            public bool RecalculationAttempted;
+            public bool RecalculationSucceeded;
+        }
+
         private List<ShadowPolygon> CollectEntityShadows(
             double originX,
             double originY,
@@ -725,20 +738,27 @@ void main()
                     ? entity.Properties.Client.LoadedShapeForEntity : null;
                 bool addedShape = false;
 
-                ShapeModelCache shapeCache = GetShapeModelCache(shape);
-                if (shapeCache != null && shapeCache.Elements.Count > 0
-                    && shapeCache.MaxY - shapeCache.MinY > 0.1
-                    && shapeCache.MaxX - shapeCache.MinX > 0.1
-                    && shapeCache.MaxZ - shapeCache.MinZ > 0.1)
-                {
-                    // Traverse the current animator pose tree once per entity, then use
-                    // O(1) identity lookups for every cuboid in this shape.
-                    Dictionary<ShapeElement, float[]> animatedMatrices =
-                        CollectAnimatedPoseMatrices(entity, shapeCache.Elements.Count);
+                // Use the exact ShapeElement instances owned by the animator. The
+                // separately loaded entity shape can be a different resource instance,
+                // which makes identity-based pose lookup fail even for matching names.
+                object animator = entity.AnimManager == null
+                    ? null : entity.AnimManager.Animator;
+                ShapeElement[] animatorRootElements =
+                    ReadReflectedProperty(animator, "RootElements") as ShapeElement[];
+                ShapeModelCache shapeCache = GetShapeModelCache(shape, animatorRootElements);
 
-                    if (isLocalPlayer && !_loggedLocalPlayerShadowProbe)
+                AnimatorPoseDiagnostics poseDiagnostics;
+                Dictionary<ShapeElement, float[]> animatedMatrices =
+                    CollectAnimatedPoseMatrices(
+                        entity,
+                        shapeCache == null ? 8 : shapeCache.Elements.Count,
+                        out poseDiagnostics);
+
+                if (isLocalPlayer && !_loggedLocalPlayerShadowProbe)
+                {
+                    int matchedPoseCount = 0;
+                    if (shapeCache != null)
                     {
-                        int matchedPoseCount = 0;
                         for (int poseIndex = 0; poseIndex < shapeCache.Elements.Count; poseIndex++)
                         {
                             if (animatedMatrices.ContainsKey(shapeCache.Elements[poseIndex]))
@@ -746,13 +766,34 @@ void main()
                                 matchedPoseCount++;
                             }
                         }
-
-                        _api.Logger.Notification(
-                            "[CARL Shadows] Local player model: {0} shape parts, {1} animated pose matches.",
-                            shapeCache.Elements.Count, matchedPoseCount);
-                        _loggedLocalPlayerShadowProbe = true;
                     }
 
+                    string shapeSource = animatorRootElements != null && animatorRootElements.Length > 0
+                        ? "animator-root-elements"
+                        : (shape == null ? "none" : "loaded-shape");
+                    string calculateMatrices = !poseDiagnostics.HasCalculateMatrices
+                        ? "unknown"
+                        : (poseDiagnostics.CalculateMatricesEnabled ? "true" : "false");
+
+                    _api.Logger.Notification(
+                        "[CARL Shadows] Local player pose probe: source={0}, shape parts={1}, root poses={2}, matches={3}, active animations={4}, CalculateMatrices={5}, recalc attempted={6}, recalc succeeded={7}, animator={8}.",
+                        shapeSource,
+                        shapeCache == null ? 0 : shapeCache.Elements.Count,
+                        poseDiagnostics.RootPoseCount,
+                        matchedPoseCount,
+                        poseDiagnostics.ActiveAnimationCount,
+                        calculateMatrices,
+                        poseDiagnostics.RecalculationAttempted,
+                        poseDiagnostics.RecalculationSucceeded,
+                        poseDiagnostics.AnimatorType);
+                    _loggedLocalPlayerShadowProbe = true;
+                }
+
+                if (shapeCache != null && shapeCache.Elements.Count > 0
+                    && shapeCache.MaxY - shapeCache.MinY > 0.1
+                    && shapeCache.MaxX - shapeCache.MinX > 0.1
+                    && shapeCache.MaxZ - shapeCache.MinZ > 0.1)
+                {
                     float yaw = entity is EntityAgent
                         ? ((EntityAgent)entity).BodyYaw : entity.Pos.Yaw;
                     float cosYaw = (float)Math.Cos(yaw);
@@ -826,15 +867,32 @@ void main()
             }
         }
 
-        private ShapeModelCache GetShapeModelCache(Shape shape)
+        private ShapeModelCache GetShapeModelCache(
+            Shape shape,
+            ShapeElement[] animatorRootElements)
         {
-            if (shape == null || shape.Elements == null || shape.Elements.Length == 0) return null;
+            bool useAnimatorRootElements = animatorRootElements != null
+                && animatorRootElements.Length > 0;
+            bool useLoadedShape = !useAnimatorRootElements
+                && shape != null && shape.Elements != null && shape.Elements.Length > 0;
+            ShapeElement[] rootElements = useAnimatorRootElements
+                ? animatorRootElements
+                : (useLoadedShape ? shape.Elements : null);
+
+            if (rootElements == null || rootElements.Length == 0) return null;
 
             ShapeModelCache cached;
-            if (_shapeModelCache.TryGetValue(shape, out cached)) return cached;
+            if (useAnimatorRootElements)
+            {
+                if (_animatorShapeModelCache.TryGetValue(rootElements, out cached)) return cached;
+            }
+            else if (useLoadedShape && _shapeModelCache.TryGetValue(shape, out cached))
+            {
+                return cached;
+            }
 
             ShapeModelCache created = new ShapeModelCache();
-            CollectShapeElements(shape.Elements, created.Elements);
+            CollectShapeElements(rootElements, created.Elements);
 
             for (int elementIndex = 0; elementIndex < created.Elements.Count; elementIndex++)
             {
@@ -882,23 +940,60 @@ void main()
                 }
             }
 
-            // Keep the cache bounded because shape resources can be reloaded by mods.
-            if (_shapeModelCache.Count >= 64) _shapeModelCache.Clear();
-            _shapeModelCache[shape] = created;
+            // Keep both caches bounded because entity outfits and shape resources
+            // can be reloaded independently while a world remains open.
+            if (useAnimatorRootElements)
+            {
+                if (_animatorShapeModelCache.Count >= 64) _animatorShapeModelCache.Clear();
+                _animatorShapeModelCache[rootElements] = created;
+            }
+            else if (useLoadedShape)
+            {
+                if (_shapeModelCache.Count >= 64) _shapeModelCache.Clear();
+                _shapeModelCache[shape] = created;
+            }
+
             return created;
         }
 
         private static Dictionary<ShapeElement, float[]> CollectAnimatedPoseMatrices(
             Entity entity,
-            int capacity)
+            int capacity,
+            out AnimatorPoseDiagnostics diagnostics)
         {
+            diagnostics = new AnimatorPoseDiagnostics();
             Dictionary<ShapeElement, float[]> matrices =
                 new Dictionary<ShapeElement, float[]>(Math.Max(8, capacity));
             try
             {
                 object animator = entity.AnimManager == null
                     ? null : entity.AnimManager.Animator;
+                if (animator == null) return matrices;
+
+                diagnostics.AnimatorType = animator.GetType().FullName
+                    ?? animator.GetType().Name;
+
+                object activeCount = ReadReflectedProperty(animator, "ActiveAnimationCount");
+                if (activeCount is int) diagnostics.ActiveAnimationCount = (int)activeCount;
+
+                // Lazy-pose optimizers can defer matrix generation while the animation
+                // clock continues. RecalculateMatrices rebuilds matrices at the current
+                // frame with dt=0 and restores the CalculateMatrices flag afterwards.
+                object calculateValue = ReadReflectedProperty(animator, "CalculateMatrices");
+                if (calculateValue is bool)
+                {
+                    diagnostics.HasCalculateMatrices = true;
+                    diagnostics.CalculateMatricesEnabled = (bool)calculateValue;
+                    if (!diagnostics.CalculateMatricesEnabled)
+                    {
+                        diagnostics.RecalculationAttempted = true;
+                        diagnostics.RecalculationSucceeded =
+                            TryRecalculateAnimatorMatrices(animator);
+                    }
+                }
+
                 object rootPoses = ReadReflectedProperty(animator, "RootPoses");
+                diagnostics.RootPoseCount = GetReflectedCollectionCount(rootPoses);
                 CollectPoseMatrices(rootPoses, matrices);
             }
             catch
@@ -907,6 +1002,29 @@ void main()
             }
 
             return matrices;
+        }
+
+        private static bool TryRecalculateAnimatorMatrices(object animator)
+        {
+            if (animator == null) return false;
+
+            try
+            {
+                MethodInfo recalculate = animator.GetType().GetMethod(
+                    "RecalculateMatrices",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                    null,
+                    Type.EmptyTypes,
+                    null);
+                if (recalculate == null) return false;
+
+                recalculate.Invoke(animator, null);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private static void CollectPoseMatrices(
@@ -1518,6 +1636,7 @@ void main()
             try { DeleteTerrainMesh(); } catch { }
             try { DeleteEntityShadowMesh(); } catch { }
             _shapeModelCache.Clear();
+            _animatorShapeModelCache.Clear();
             _entityGroundHeightCache.Clear();
             try { _program?.Dispose(); } catch { }
             _program = null;
