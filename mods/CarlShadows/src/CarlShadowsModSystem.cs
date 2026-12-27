@@ -117,7 +117,6 @@ namespace CarlShadows
     {
         private const int GridSize = 64;
         private const float GridRadius = 18f;
-        private const float RayStep = 0.5f;
         private const float RayLength = 36f;
         private const float RefreshIntervalMs = 650f;
         private const float MaxPlayerDrift = 7.5f;
@@ -1116,15 +1115,57 @@ void main()
             float sunY,
             float sunZ)
         {
-            // Start just above the receiver. Sub-block steps avoid jumping over
-            // one-block-wide casters, especially when the sun is low on the horizon.
-            for (float distance = 0.08f; distance <= RayLength; distance += RayStep)
+            // Traverse the exact voxel cells crossed by the sun ray. This avoids
+            // fixed-step misses and cuts repeated GetBlock calls on mobile GPUs/CPUs.
+            double startX = worldX + 0.5 + sunX * 0.08;
+            double startY = terrainY + 0.06 + sunY * 0.08;
+            double startZ = worldZ + 0.5 + sunZ * 0.08;
+
+            int cellX = (int)Math.Floor(startX);
+            int cellY = (int)Math.Floor(startY);
+            int cellZ = (int)Math.Floor(startZ);
+            int stepX = sunX > 0.000001f ? 1 : (sunX < -0.000001f ? -1 : 0);
+            int stepY = sunY > 0.000001f ? 1 : (sunY < -0.000001f ? -1 : 0);
+            int stepZ = sunZ > 0.000001f ? 1 : (sunZ < -0.000001f ? -1 : 0);
+
+            double deltaX = stepX == 0 ? double.MaxValue : Math.Abs(1.0 / sunX);
+            double deltaY = stepY == 0 ? double.MaxValue : Math.Abs(1.0 / sunY);
+            double deltaZ = stepZ == 0 ? double.MaxValue : Math.Abs(1.0 / sunZ);
+            double maxX = stepX > 0 ? (cellX + 1.0 - startX) / sunX
+                : (stepX < 0 ? (cellX - startX) / sunX : double.MaxValue);
+            double maxY = stepY > 0 ? (cellY + 1.0 - startY) / sunY
+                : (stepY < 0 ? (cellY - startY) / sunY : double.MaxValue);
+            double maxZ = stepZ > 0 ? (cellZ + 1.0 - startZ) / sunZ
+                : (stepZ < 0 ? (cellZ - startZ) / sunZ : double.MaxValue);
+
+            double travelled = 0.0;
+            for (int step = 0; step < 160 && travelled <= RayLength; step++)
             {
-                int sampleX = (int)Math.Floor(worldX + 0.5f + sunX * distance);
-                int sampleZ = (int)Math.Floor(worldZ + 0.5f + sunZ * distance);
-                int sampleY = (int)Math.Floor(terrainY + 0.06f + sunY * distance);
-                Block block = blocks.GetBlock(sampleX, sampleY, sampleZ);
+                Block block = blocks.GetBlock(cellX, cellY, cellZ);
                 if (block != null && block.Id != 0) return true;
+
+                double next = Math.Min(maxX, Math.Min(maxY, maxZ));
+                if (next == double.MaxValue || double.IsInfinity(next)) break;
+                travelled = next;
+
+                // Advance all axes tied at a voxel edge/corner so diagonal rays
+                // do not repeatedly sample zero-width neighbour cells.
+                const double epsilon = 0.0000001;
+                if (maxX <= next + epsilon)
+                {
+                    cellX += stepX;
+                    maxX += deltaX;
+                }
+                if (maxY <= next + epsilon)
+                {
+                    cellY += stepY;
+                    maxY += deltaY;
+                }
+                if (maxZ <= next + epsilon)
+                {
+                    cellZ += stepZ;
+                    maxZ += deltaZ;
+                }
             }
 
             return false;
