@@ -10,6 +10,7 @@ on:
       - carlshadows-0.6.2-chunkshader-uniform-fix
       - carlshadows-0.6.3-shader-state-transition-fix
       - carlshadows-0.6.4-player-shadow-quality-fix
+      - carlshadows-0.6.5-sun-motion-stability
     paths:
       - 'mods/CarlShadows/**'
       - 'tools/test_carl_shadows_mod.py'
@@ -84,7 +85,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Fixes the remaining player-caster shader conflict by stopping Shadowmapentityanimated after setting its uniforms and before the entity renderer switches back to Chunkshadowmap for preparation. Throttles repeated entity-render error logs and increases the private depth map from 512x512 to 1024x1024 for cleaner silhouettes while retaining 3x3 PCF and 30 Hz refresh. Includes the 0.6.2 Chunkshadowmap uniform fix and 0.6.3 shader transition fix. No APK rebuild.",
+              "notes": "Smooths the solar direction used by both native silhouettes and terrain DDA, reduces the terrain fallback angular rebuild threshold from 0.0008 to 0.00002 squared vector delta (about 1.62 to 0.26 degrees), and shortens its refresh interval from 650 to 500 ms while keeping work spread across frames. Retains 1024x1024 depth map, 3x3 PCF, 30 Hz entity refresh and all 0.6.2-0.6.4 shader/player caster fixes. No APK rebuild.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
