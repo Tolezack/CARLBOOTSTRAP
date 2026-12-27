@@ -217,7 +217,7 @@ def main() -> None:
     ):
         assert token in source, f"missing native silhouette/fix behavior: {token}"
 
-    receiver_start = source.index("private void DrawNativeShadowReceiver(")
+    receiver_start = source.index("private bool DrawNativeShadowReceiver(")
     receiver_end = source.index("private void StartTerrainShadowBuild(", receiver_start)
     receiver_body = source[receiver_start:receiver_end]
     assert "NotifyShaderReload();" in receiver_body
