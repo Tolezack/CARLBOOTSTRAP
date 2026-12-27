@@ -1,4 +1,12 @@
-# CARL Shadows 0.6.15
+# CARL Shadows 0.6.16
+
+## 0.6.16 — Corrige atlas de entidades e origem da projeção
+
+- Lê `AtlasTextures` pela interface pública `ITextureAtlasAPI`. Isso evita falha quando a implementação interna do jogo expõe a propriedade explicitamente, sem publicá-la em `GetType().GetProperty()`.
+- Alinha a captura nativa, os casters de blocos e as malhas receptoras a `player.Pos`. `CameraMatrixOriginf` representa a câmera com o jogador na origem; subtrair `CameraPos` também aplicava novamente o deslocamento dos olhos/câmera e podia puxar a sombra para a câmera.
+- Usa `ClampToEdge` nas texturas do framebuffer e limita cada amostra do filtro PCF à área válida do mapa. Coordenadas projetadas não finitas são descartadas, evitando riscos/artefatos causados por amostras inválidas.
+- Mantém a captura em framebuffer duplo e só publica um mapa após a captura completa. A confirmação visual final ainda depende de executar o mod no Galaxy A16 com a instância 1.22.8.
+
 
 ## 0.6.15 — Mantém sombras de blocos sem o atlas de entidades
 
