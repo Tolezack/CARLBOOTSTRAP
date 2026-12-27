@@ -36,7 +36,7 @@ def main() -> None:
         "Traverse the exact voxel cells", "cellX += stepX", "cellY += stepY",
         "SnapToShadowGrid", "MaxPlayerDrift = 7.5f",
         "maxY - minY > 1.15f",
-        "BuildEntityShadowMesh", "EntityRefreshIntervalMs = 33f",
+        "RebuildEntityShadowMesh", "EntityRefreshIntervalMs = 33f",
         "LoadedShapeForEntity", "GetPosebyName(element.Name)",
         "pose.AnimModelMatrix", "BuildConvexShadowPolygon",
         "CollectShapeElements", "element.ScaleX",
