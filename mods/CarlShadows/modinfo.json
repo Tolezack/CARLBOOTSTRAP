@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Hybrid terrain shadows for Vintage Story 1.22.8 using native animated entity and alpha-tested block silhouettes in a private 1024x1024 depth framebuffer. Fixes Chunkshadowmap uniform compatibility and GLES engine shader transitions, with camera-stable projection, smoothed solar direction, stable caster selection, 30 Hz refresh, collision-based solid receiver heights, independently switchable native-silhouette and voxel-terrain layers, native-only GL-state isolation, synchronized depth bias and double-buffered native depth maps. Includes SSBO-aware caster shader selection, reflection-only entity atlas diagnostics, and block-only native capture while the entity texture atlas is unavailable: atlas failures skip only player/mob casters and do not abort cached block silhouette rendering.",
+  "description": "Hybrid terrain shadows for Vintage Story 1.22.8 using native animated entity and alpha-tested block silhouettes in a private 1024x1024 depth framebuffer. Fixes Chunkshadowmap uniform compatibility and GLES engine shader transitions, with player-origin-stable projection (CameraMatrixOriginf-safe), clamped depth-map sampling, smoothed solar direction, stable caster selection, 30 Hz refresh, collision-based solid receiver heights, independently switchable native-silhouette and voxel-terrain layers, native-only GL-state isolation, synchronized depth bias and double-buffered native depth maps. Includes SSBO-aware caster shader selection, ITextureAtlasAPI interface-based entity-atlas lookup, and block-only native capture while the entity texture atlas is unavailable: atlas failures skip only player/mob casters and do not abort cached block silhouette rendering.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.15",
+  "version": "0.6.16",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"

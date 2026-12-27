@@ -260,9 +260,9 @@ void main()
         // The shadow map is rendered in a camera-relative coordinate frame.
         // Keep that origin so the receiver can compensate for camera movement
         // between shadow-map refreshes.
-        private double _shadowMapCameraX;
-        private double _shadowMapCameraY;
-        private double _shadowMapCameraZ;
+        private double _shadowMapOriginX;
+        private double _shadowMapOriginY;
+        private double _shadowMapOriginZ;
         private TerrainBuildState _terrainBuild;
         private readonly Dictionary<long, int> _entityGroundHeightCache =
             new Dictionary<long, int>(2048);
@@ -623,9 +623,9 @@ void main()
                     render.GlToggleBlend(true, EnumBlendMode.Standard);
 
                     float[] terrainModel = IdentityMatrix();
-                    terrainModel[12] = (float)(_meshOriginX - player.CameraPos.X);
-                    terrainModel[13] = (float)(_meshOriginY - player.CameraPos.Y);
-                    terrainModel[14] = (float)(_meshOriginZ - player.CameraPos.Z);
+                    terrainModel[12] = (float)(_meshOriginX - player.Pos.X);
+                    terrainModel[13] = (float)(_meshOriginY - player.Pos.Y);
+                    terrainModel[14] = (float)(_meshOriginZ - player.Pos.Z);
                     _program.UniformMatrix("modelMatrix", terrainModel);
                     render.RenderMesh(_terrainShadowMesh);
 
@@ -702,6 +702,8 @@ void main()
     if (shadowPosition.w <= 0.0 || receiverAlpha <= 0.002) discard;
 
     vec3 projected = shadowPosition.xyz / shadowPosition.w;
+    if (any(isnan(projected)) || any(isinf(projected))) discard;
+
     vec2 uv = projected.xy * 0.5 + 0.5;
     float receiverDepth = projected.z * 0.5 + 0.5;
 
@@ -713,10 +715,12 @@ void main()
     {
         for (int x = -1; x <= 1; x++)
         {
-            float storedDepth = texture(
-                shadowMap,
-                uv + vec2(float(x), float(y)) * shadowTexelSize
-            ).r;
+            vec2 sampleUv = clamp(
+                uv + vec2(float(x), float(y)) * shadowTexelSize,
+                shadowTexelSize * 0.5,
+                vec2(1.0) - shadowTexelSize * 0.5
+            );
+            float storedDepth = texture(shadowMap, sampleUv).r;
             shadowAmount += receiverDepth - depthBias > storedDepth ? 1.0 : 0.0;
         }
     }
@@ -819,7 +823,9 @@ void main()
                         PixelInternalFormat = EnumTextureInternalFormat.Rgba8,
                         PixelFormat = EnumTexturePixelFormat.Rgba,
                         MinFilter = EnumTextureFilter.Nearest,
-                        MagFilter = EnumTextureFilter.Nearest
+                        MagFilter = EnumTextureFilter.Nearest,
+                        WrapS = EnumTextureWrap.ClampToEdge,
+                        WrapT = EnumTextureWrap.ClampToEdge
                     };
                     RawTexture depthTexture = new RawTexture
                     {
@@ -828,7 +834,9 @@ void main()
                         PixelInternalFormat = depthFormats[formatIndex],
                         PixelFormat = EnumTexturePixelFormat.DepthComponent,
                         MinFilter = EnumTextureFilter.Nearest,
-                        MagFilter = EnumTextureFilter.Nearest
+                        MagFilter = EnumTextureFilter.Nearest,
+                        WrapS = EnumTextureWrap.ClampToEdge,
+                        WrapT = EnumTextureWrap.ClampToEdge
                     };
 
                     attributes.Attachments = new FramebufferAttrsAttachment[]
@@ -1082,14 +1090,23 @@ void main()
                     return false;
                 }
 
-                PropertyInfo texturesProperty = atlas.GetType().GetProperty("AtlasTextures");
-                if (texturesProperty == null)
+                ITextureAtlasAPI entityAtlas = atlas as ITextureAtlasAPI;
+                if (entityAtlas == null)
                 {
-                    failureReason = "AtlasTextures property was not found on " + atlas.GetType().FullName;
+                    failureReason = "EntityTextureAtlas does not implement ITextureAtlasAPI";
                     return false;
                 }
 
-                object textures = texturesProperty.GetValue(atlas, null);
+                PropertyInfo texturesProperty = typeof(ITextureAtlasAPI).GetProperty("AtlasTextures");
+                if (texturesProperty == null)
+                {
+                    failureReason = "AtlasTextures property was not found on ITextureAtlasAPI";
+                    return false;
+                }
+
+                // Interface reflection invokes the interface getter even when the
+                // implementation is explicit/private on the game's internal class.
+                object textures = texturesProperty.GetValue(entityAtlas, null);
                 if (textures == null)
                 {
                     failureReason = "AtlasTextures collection is null";
@@ -1171,7 +1188,7 @@ void main()
         }
 
         private static void CreateTexelSnappedLightCamera(
-            Vec3d camera,
+            Vec3d renderOrigin,
             float sunX,
             float sunY,
             float sunZ,
@@ -1180,8 +1197,8 @@ void main()
             out float[] up,
             out float worldUnitsPerTexel)
         {
-            // The map is camera-relative, but its world-space sampling grid must not
-            // slide by fractional texels as the camera moves. Snap the camera origin
+            // The map is player-origin-relative, but its world-space sampling grid must not
+            // slide by fractional texels as the camera moves. Snap the player render origin
             // in the light's XY plane, then use the residual as the light-view offset.
             up = Math.Abs(sunY) > 0.95f
                 ? new float[] { 0f, 0f, 1f }
@@ -1225,18 +1242,18 @@ void main()
             }
 
             double texelWorldSize = (2.0 * ShadowMapRadius) / ShadowMapResolution;
-            double cameraLightX = rightX * camera.X + rightY * camera.Y + rightZ * camera.Z;
-            double cameraLightY = lightUpX * camera.X + lightUpY * camera.Y + lightUpZ * camera.Z;
+            double originLightX = rightX * renderOrigin.X + rightY * renderOrigin.Y + rightZ * renderOrigin.Z;
+            double originLightY = lightUpX * renderOrigin.X + lightUpY * renderOrigin.Y + lightUpZ * renderOrigin.Z;
             double snappedLightX = Math.Round(
-                cameraLightX / texelWorldSize, MidpointRounding.AwayFromZero) * texelWorldSize;
+                originLightX / texelWorldSize, MidpointRounding.AwayFromZero) * texelWorldSize;
             double snappedLightY = Math.Round(
-                cameraLightY / texelWorldSize, MidpointRounding.AwayFromZero) * texelWorldSize;
+                originLightY / texelWorldSize, MidpointRounding.AwayFromZero) * texelWorldSize;
 
-            // EntityRenderer.ModelMat and Chunkshadowmap origins are camera-relative.
-            // A LookAt target offset of (snapped - camera) makes their projected
+            // EntityRenderer.ModelMat, Chunkshadowmap origins and CameraMatrixOriginf use the player world origin.
+            // A LookAt target offset of (snapped - render origin) makes their projected
             // world-space texel grid remain fixed until the camera crosses a texel.
-            double offsetX = snappedLightX - cameraLightX;
-            double offsetY = snappedLightY - cameraLightY;
+            double offsetX = snappedLightX - originLightX;
+            double offsetY = snappedLightY - originLightY;
             target = new float[]
             {
                 (float)(rightX * offsetX + lightUpX * offsetY),
@@ -1283,7 +1300,7 @@ void main()
 
             try
             {
-                Vec3d camera = player.CameraPos;
+                Vec3d renderOrigin = new Vec3d(player.Pos.X, player.Pos.Y, player.Pos.Z);
                 FrameBufferRef buildFramebuffer = _silhouetteFramebufferBuild;
                 float[] lightView = Mat4f.Create();
                 float[] lightProjection = Mat4f.Create();
@@ -1293,10 +1310,10 @@ void main()
                 float[] up;
                 float worldUnitsPerTexel;
                 CreateTexelSnappedLightCamera(
-                    camera, sunX, sunY, sunZ,
+                    renderOrigin, sunX, sunY, sunZ,
                     out eye, out target, out up, out worldUnitsPerTexel);
 
-                // EntityRenderer.ModelMat is camera-relative. The snapped light-view
+                // EntityRenderer.ModelMat is player-origin-relative. The snapped light-view
                 // offset converts it back to a stable world-space texel grid.
                 Mat4f.LookAt(lightView, eye, target, up);
                 if (!_loggedShadowTexelSnapping)
@@ -1366,7 +1383,7 @@ void main()
 
                 if (entityCaptureEnabled)
                 {
-                    ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);
+                    ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);
                     // Vintage Story keeps one engine shader active at a time. The block
                     // uniforms are now configured, so release Chunkshadowmap before
                     // activating Shadowmapentityanimated for the skinned entity pass.
@@ -1418,15 +1435,15 @@ void main()
                 // Entity preparation can change uniforms on the shared Chunkshadowmap
                 // program. Configure it again whether entity rendering ran or was
                 // skipped, then always rasterize cached block silhouettes.
-                ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);
-                DrawBlockShadowCasters(blockProgram, camera, render);
+                ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);
+                DrawBlockShadowCasters(blockProgram, renderOrigin, render);
                 blockProgram.Stop();
 
-                // Save the exact camera origin paired with this map. The player/camera
+                // Save the exact player render origin paired with this map. The player/camera
                 // can move before the next 33 ms map refresh; the receiver shader compensates.
-                _shadowMapCameraX = camera.X;
-                _shadowMapCameraY = camera.Y;
-                _shadowMapCameraZ = camera.Z;
+                _shadowMapOriginX = renderOrigin.X;
+                _shadowMapOriginY = renderOrigin.Y;
+                _shadowMapOriginZ = renderOrigin.Z;
                 for (int i = 0; i < 16; i++)
                     _lastLightViewProjection[i] = lightViewProjection[i];
                 // Publish only after a complete capture. A failed refresh keeps
@@ -1489,7 +1506,7 @@ void main()
         private void ConfigureChunkShadowProgram(
             IShaderProgram blockProgram,
             float[] lightViewProjection,
-            Vec3d camera,
+            Vec3d renderOrigin,
             IRenderAPI render)
         {
             blockProgram.Use();
@@ -1499,7 +1516,7 @@ void main()
             blockProgram.Uniform(
                 "subpixelPaddingY", _api.BlockTextureAtlas.SubPixelPaddingY);
             blockProgram.Uniform("playerpos",
-                (float)camera.X, (float)camera.Y, (float)camera.Z);
+                (float)renderOrigin.X, (float)renderOrigin.Y, (float)renderOrigin.Z);
             blockProgram.Uniform("windWaveIntensity", render.ShaderUniforms.WindWaveIntensity);
             blockProgram.Uniform("windWaveCounter", render.ShaderUniforms.WindWaveCounter);
             blockProgram.Uniform("windWaveCounterHighFreq", render.ShaderUniforms.WindWaveCounterHighFreq);
@@ -1518,7 +1535,7 @@ void main()
 
         private void DrawBlockShadowCasters(
             IShaderProgram blockProgram,
-            Vec3d camera,
+            Vec3d renderOrigin,
             IRenderAPI render)
         {
             for (int i = 0; i < _blockShadowCasters.Count; i++)
@@ -1537,9 +1554,9 @@ void main()
                 }
 
                 blockProgram.Uniform("origin",
-                    (float)(caster.X - camera.X),
-                    (float)(caster.Y - camera.Y),
-                    (float)(caster.Z - camera.Z));
+                    (float)(caster.X - renderOrigin.X),
+                    (float)(caster.Y - renderOrigin.Y),
+                    (float)(caster.Z - renderOrigin.Z));
                 render.RenderMultiTextureMesh(mesh, "tex2d");
             }
         }
@@ -1557,10 +1574,10 @@ void main()
             IClientWorldAccessor clientWorld = _api.World as IClientWorldAccessor;
             if (clientWorld == null || localPlayer == null) return 0;
 
-            Vec3d camera = localPlayer.CameraPos;
+            Vec3d renderOrigin = new Vec3d(localPlayer.Pos.X, localPlayer.Pos.Y, localPlayer.Pos.Z);
             double searchRadius = GridRadius + 12.0;
             Entity[] nearby = clientWorld.GetEntitiesAround(
-                new Vec3d(camera.X, camera.Y, camera.Z),
+                renderOrigin,
                 (float)searchRadius,
                 48f);
 
@@ -1614,8 +1631,8 @@ void main()
                 // frustum and used to make a nearby mob lose its shadow while off-screen.
                 if (entity.Properties == null || entity.Properties.Client == null) continue;
 
-                double dx = entity.Pos.X - localPlayer.Pos.X;
-                double dz = entity.Pos.Z - localPlayer.Pos.Z;
+                double dx = entity.Pos.X - renderOrigin.X;
+                double dz = entity.Pos.Z - renderOrigin.Z;
                 if (dx * dx + dz * dz > searchRadius * searchRadius) continue;
 
                 EntityRenderer renderer = entity.Properties.Client.Renderer;
@@ -1685,15 +1702,15 @@ void main()
                 program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
 
                 float[] model = IdentityMatrix();
-                model[12] = (float)(_meshOriginX - player.CameraPos.X);
-                model[13] = (float)(_meshOriginY - player.CameraPos.Y);
-                model[14] = (float)(_meshOriginZ - player.CameraPos.Z);
+                model[12] = (float)(_meshOriginX - player.Pos.X);
+                model[13] = (float)(_meshOriginY - player.Pos.Y);
+                model[14] = (float)(_meshOriginZ - player.Pos.Z);
                 program.UniformMatrix("modelMatrix", model);
                 program.UniformMatrix("lightViewProjection", _lastLightViewProjection);
                 program.Uniform("shadowOriginOffset",
-                    (float)(player.CameraPos.X - _shadowMapCameraX),
-                    (float)(player.CameraPos.Y - _shadowMapCameraY),
-                    (float)(player.CameraPos.Z - _shadowMapCameraZ));
+                    (float)(player.Pos.X - _shadowMapOriginX),
+                    (float)(player.Pos.Y - _shadowMapOriginY),
+                    (float)(player.Pos.Z - _shadowMapOriginZ));
                 program.Uniform("shadowOpacity", Math.Min(0.80f, _shadowOpacity * 1.35f));
                 program.Uniform("shadowTexelSize",
                     1f / ShadowMapResolution, 1f / ShadowMapResolution);
