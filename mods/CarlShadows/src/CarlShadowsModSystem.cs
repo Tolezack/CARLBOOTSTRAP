@@ -1081,8 +1081,7 @@ void main()
                 pageCount = Convert.ToInt32(countValue);
                 if (pageCount <= 0) return false;
 
-                PropertyInfo itemProperty = collectionType.GetProperty(
-                    "Item", new Type[] { typeof(int) });
+                PropertyInfo itemProperty = collectionType.GetProperty("Item", new Type[] { typeof(int) });
                 if (itemProperty == null) return false;
 
                 object firstTexture = itemProperty.GetValue(textures, new object[] { 0 });
