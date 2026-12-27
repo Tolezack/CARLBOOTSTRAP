@@ -1,6 +1,14 @@
-# CARL Shadows 0.6.3
+# CARL Shadows 0.6.4
 
 Mod client-side de sombras híbridas para Vintage Story 1.22.8.
+
+## 0.6.4 — Corrige a renderização da sombra do jogador e melhora a definição
+
+- Corrige uma segunda transição incompleta confirmada pelo log: `Shadowmapentityanimated` permanecia ativo depois de receber seus uniforms, mas a rotina de entidades começava tentando ativar `Chunkshadowmap`. Agora o shader animado é encerrado antes da etapa de preparação de jogador/itens.
+- A rotina passa a rasterizar o corpo animado sem conflito de shader; o log identifica a etapa exata caso algum renderer de entidade falhe novamente.
+- Aumenta o mapa privado de profundidade de 1024×1024 para 1024×1024, dobrando a resolução linear da silhueta e reduzindo o aspecto pixelado sem aumentar o número de amostras PCF por pixel.
+- Limita mensagens repetidas de falha de rasterização para evitar inundar o log no celular.
+- Mantém a atualização de 30 Hz e não altera o APK nem as opções de compatibilidade GLSL.
 
 ## 0.6.3 — Corrige a transição entre shaders nativos
 
@@ -43,7 +51,7 @@ Procure no log por:
 - `[CARL Shadows] Native silhouette pass active:` — confirma os passes de silhueta.
 - `Native silhouette pass failed` ou `Could not composite` — indica em qual etapa o mapa falhou.
 
-A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.3, o log deve mostrar `Native silhouette pass active` e `Animated entity silhouette casters rendered`, sem `KeyNotFoundException` ou `Already a different shader`.
+A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.4, o log deve mostrar `Animated entity silhouette casters rendered: 1` ou mais e `Native silhouette pass active`, sem `Already a different shader`. A CI não substitui o teste visual no Galaxy A16.
 
 ## Configuração
 
