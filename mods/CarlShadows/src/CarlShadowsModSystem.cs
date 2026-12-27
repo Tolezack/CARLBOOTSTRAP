@@ -167,6 +167,9 @@ namespace CarlShadows
         private const float MaxPlayerDrift = 7.5f;
         private const int TerrainRowsPerFrame = 1;
         private const float EntityRefreshIntervalMs = 33f;
+        // The polygon-based Voxel entity path is CPU-side; update it less often
+        // than the GPU Native capture to keep mobile frame time predictable.
+        private const float VoxelEntityRefreshIntervalMs = 150f;
         private const int MaxEntityShadows = 8;
         private const int MaxShapePartsPerEntity = 48;
         private const int MaxShadowPolygons = 320;
@@ -316,6 +319,7 @@ void main()
         private bool _loggedNativeBlockRasterProbe;
         private bool _loggedVoxelMaskProbe;
         private bool _loggedVoxelFallbackDrawn;
+        private bool _loggedVoxelEntityShadowReady;
         private bool _loggedNativeBiasProbe;
         private bool _loggedNativeProjectionMode;
         private bool _loggedNativeReceiverMeshReady;
@@ -666,13 +670,20 @@ void main()
 
                 if (_terrainBuild != null) ProcessTerrainShadowBuild();
 
+                if (_useVoxelTerrainShadows
+                    && now - _lastEntityRefreshMs >= (long)VoxelEntityRefreshIntervalMs)
+                {
+                    RebuildEntityShadowMesh(player, sunX, sunY, sunZ, now);
+                }
+
                 if (_useNativeSilhouetteShadows
                     && now - _lastNativeShadowRefreshMs >= (long)EntityRefreshIntervalMs)
                 {
                     RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now);
                 }
 
-                if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;
+                if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null
+                    && _entityShadowMesh == null) return;
 
                 IRenderAPI render = _api.Render;
                 bool nativeReceiverDrawn = false;
@@ -686,38 +697,52 @@ void main()
                 // the magenta Native-only comparison.
                 bool nativeDebugIsolationActive =
                     _useNativeSilhouetteShadows && _nativeDebugView;
-                if (_useVoxelTerrainShadows && _terrainShadowMesh != null
+                if (_useVoxelTerrainShadows
                     && (!_useNativeSilhouetteShadows || !nativeReceiverDrawn)
-                    && !nativeDebugIsolationActive)
+                    && !nativeDebugIsolationActive
+                    && (_terrainShadowMesh != null || _entityShadowMesh != null)
+                    && _program != null)
                 {
-                    if (_program != null)
+                    _program.Use();
+                    _program.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
+                    _program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
+                    _program.Uniform("shadowOpacity", _shadowOpacity);
+
+                    render.GLEnableDepthTest();
+                    render.GLDepthMask(false);
+                    render.GlToggleBlend(true, EnumBlendMode.Standard);
+
+                    if (_terrainShadowMesh != null)
                     {
-                        _program.Use();
-                        _program.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
-                        _program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
-                        _program.Uniform("shadowOpacity", _shadowOpacity);
-
-                        render.GLEnableDepthTest();
-                        render.GLDepthMask(false);
-                        render.GlToggleBlend(true, EnumBlendMode.Standard);
-
                         float[] terrainModel = IdentityMatrix();
                         terrainModel[12] = (float)(_meshOriginX - player.CameraPos.X);
                         terrainModel[13] = (float)(_meshOriginY - player.CameraPos.Y);
                         terrainModel[14] = (float)(_meshOriginZ - player.CameraPos.Z);
                         _program.UniformMatrix("modelMatrix", terrainModel);
                         render.RenderMesh(_terrainShadowMesh);
+                    }
 
-                        render.GlToggleBlend(false, EnumBlendMode.Standard);
-                        render.GLDepthMask(true);
-                        _program.Stop();
+                    // Entity polygons are stored relative to the player's position
+                    // at the last CPU projection update; rebase them to CameraPos.
+                    if (_entityShadowMesh != null)
+                    {
+                        float[] entityModel = IdentityMatrix();
+                        entityModel[12] = (float)(_entityMeshOriginX - player.CameraPos.X);
+                        entityModel[13] = (float)(_entityMeshOriginY - player.CameraPos.Y);
+                        entityModel[14] = (float)(_entityMeshOriginZ - player.CameraPos.Z);
+                        _program.UniformMatrix("modelMatrix", entityModel);
+                        render.RenderMesh(_entityShadowMesh);
+                    }
 
-                        if (!_loggedVoxelFallbackDrawn)
-                        {
-                            _api.Logger.Notification(
-                                "[CARL Shadows] Voxel terrain fallback is rendering independently because the Native receiver did not draw successfully.");
-                            _loggedVoxelFallbackDrawn = true;
-                        }
+                    render.GlToggleBlend(false, EnumBlendMode.Standard);
+                    render.GLDepthMask(true);
+                    _program.Stop();
+
+                    if (!_loggedVoxelFallbackDrawn)
+                    {
+                        _api.Logger.Notification(
+                            "[CARL Shadows] Voxel terrain/entity fallback is rendering independently because the Native receiver did not draw successfully.");
+                        _loggedVoxelFallbackDrawn = true;
                     }
                 }
 
@@ -2492,7 +2517,6 @@ void main()
                 Entity entity = candidates[entityIndex];
                 bool isLocalPlayer = ReferenceEquals(entity, localPlayerEntity);
                 if (entity == null || entity.Pos == null
-                    || (!entity.IsRendered && !isLocalPlayer)
                     || (!entity.IsCreature && !isLocalPlayer)) continue;
                 if (entity.Pos.Dimension != 0) continue;
 
@@ -3230,6 +3254,13 @@ void main()
 
             MeshRef previousMesh = _entityShadowMesh;
             _entityShadowMesh = newMesh;
+            if (!_loggedVoxelEntityShadowReady)
+            {
+                _api.Logger.Notification(
+                    "[CARL Shadows] Voxel entity shadow mesh uploaded: projected parts={0}.",
+                    polygons.Count);
+                _loggedVoxelEntityShadowReady = true;
+            }
             _entityMeshOriginX = originX;
             _entityMeshOriginY = originY;
             _entityMeshOriginZ = originZ;
@@ -3449,10 +3480,16 @@ void main()
                 bool isReceiverBlock = cellX == worldX
                     && cellY == receiverBlockY
                     && cellZ == worldZ;
-                if (!isReceiverBlock && block != null && block.Id != 0
-                    && !IsMeshSilhouetteBlock(block))
+                if (!isReceiverBlock && block != null && block.Id != 0)
                 {
-                    return true;
+                    double rayX = startX + sunX * travelled - cellX;
+                    double rayY = startY + sunY * travelled - cellY;
+                    double rayZ = startZ + sunZ * travelled - cellZ;
+                    if (IsBlockVolumeOccludingRay(
+                        blocks, block, cellX, cellY, cellZ, rayX, rayY, rayZ))
+                    {
+                        return true;
+                    }
                 }
 
                 double next = Math.Min(maxX, Math.Min(maxY, maxZ));
@@ -3480,6 +3517,66 @@ void main()
             }
 
             return false;
+        }
+
+        private bool IsBlockVolumeOccludingRay(
+            IBlockAccessor blocks,
+            Block block,
+            int cellX,
+            int cellY,
+            int cellZ,
+            double localX,
+            double localY,
+            double localZ)
+        {
+            // Cross-shaped plants have no useful collision volume. Test their two
+            // diagonal planes instead of treating them as a fully occupied cube.
+            switch (block.DrawType)
+            {
+                case EnumDrawType.Cross:
+                case EnumDrawType.CrossAndSnowlayer:
+                case EnumDrawType.CrossAndSnowlayer_2:
+                case EnumDrawType.CrossAndSnowlayer_3:
+                case EnumDrawType.CrossAndSnowlayer_4:
+                    const double crossHalfThickness = 0.055;
+                    return Math.Abs(localX - localZ) <= crossHalfThickness
+                        || Math.Abs(localX + localZ - 1.0) <= crossHalfThickness;
+            }
+
+            // Use collision volumes for JSON blocks, fences, slabs and other partial
+            // shapes. A ray only hits the portion of the block that is actually solid.
+            Cuboidf[] collisionBoxes = null;
+            BlockPos position = new BlockPos(cellX, cellY, cellZ);
+            try
+            {
+                collisionBoxes = block.GetCollisionBoxes(blocks, position);
+            }
+            catch
+            {
+                collisionBoxes = block.CollisionBoxes;
+            }
+
+            if (collisionBoxes != null && collisionBoxes.Length > 0)
+            {
+                const double epsilon = 0.0005;
+                for (int i = 0; i < collisionBoxes.Length; i++)
+                {
+                    Cuboidf box = collisionBoxes[i];
+                    if (box == null) continue;
+                    if (localX >= box.X1 - epsilon && localX <= box.X2 + epsilon
+                        && localY >= box.Y1 - epsilon && localY <= box.Y2 + epsilon
+                        && localZ >= box.Z1 - epsilon && localZ <= box.Z2 + epsilon)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            // Some foliage and JSON meshes intentionally have no collision boxes.
+            // Keep them as conservative voxel casters rather than silently omitting them.
+            return true;
         }
 
         private static float[] IdentityMatrix()
