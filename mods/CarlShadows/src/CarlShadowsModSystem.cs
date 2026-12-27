@@ -983,7 +983,6 @@ void main()
                         renderedEntities, MaxEntityShadows);
                     _loggedNativeEntityCount = true;
                 }
-                entityProgram.Stop();
 
                 // Draw the nearby non-cubic block meshes using the same atlas alpha
                 // test and vertex-warp uniforms that the engine's native pass uses.
