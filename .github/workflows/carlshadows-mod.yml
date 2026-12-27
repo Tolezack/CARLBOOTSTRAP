@@ -7,6 +7,7 @@ on:
       - main
       - carlshadows-native-silhouette-gl-diagnostics
       - carlshadows-0.6.1-shadow-jitter-fix
+      - carlshadows-0.6.2-chunkshader-uniform-fix
     paths:
       - 'mods/CarlShadows/**'
       - 'tools/test_carl_shadows_mod.py'
@@ -81,7 +82,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Fixes camera-relative shadow drift by retaining and compensating the shadow-map camera origin; uses Chunkshadowmap for entity preparation/held items and Shadowmapentityanimated for the skinned body mesh; removes camera-frustum IsRendered filtering, sorts nearby entity casters stably, refreshes at 30 Hz using elapsed time and reduces adaptive depth bias to keep shadows attached to the terrain. Retains alpha-tested block silhouettes, private 512x512 depth FBO, PCF receiver, GLES depth fallbacks and GL/GLSL runtime diagnostics. No APK rebuild.",
+              "notes": "Fixes the GLES crash in the native silhouette pass by removing addRenderFlags and dontWarpVertices assignments from Chunkshadowmap (those uniforms are not declared there); keeps addRenderFlags on Shadowmapentityanimated. Retains camera-relative projection correction, native entity preparation/body shader sequence, stable caster selection, 30 Hz refresh, adaptive depth bias, alpha-tested block silhouettes, private 512x512 depth FBO, PCF receiver, GLES depth fallbacks and GL/GLSL runtime diagnostics. No APK rebuild.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

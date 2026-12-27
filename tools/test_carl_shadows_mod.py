@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.1 camera-stable native silhouette renderer."""
+"""Validate CARL Shadows 0.6.2 native shadow pass and GLES uniform compatibility."""
 from pathlib import Path
 import ast
 import json
@@ -19,9 +19,10 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.1"
+    assert info["version"] == "0.6.2"
     assert info["dependencies"]["game"] == "1.22.8"
-    assert "camera-origin-stable" in info["description"].lower()
+    assert "camera-stable" in info["description"].lower()
+    assert "chunkshadowmap uniform" in info["description"].lower()
     assert "30 hz refresh" in info["description"].lower()
 
     for token in (
@@ -104,6 +105,19 @@ def main() -> None:
     entity_fragment = (REPO / "shaders" / "shadowmapentityanimated.fsh").read_text(encoding="utf-8")
     block_vertex = (REPO / "shaders" / "chunkshadowmap.vsh").read_text(encoding="utf-8")
     block_fragment = (REPO / "shaders" / "chunkshadowmap.fsh").read_text(encoding="utf-8")
+    # Chunkshadowmap only exposes the uniforms declared by its shader and
+    # vertex-warp include. addRenderFlags/dontWarpVertices are not declared
+    # there; setting either through IShaderProgram.Uniform throws KeyNotFoundException.
+    chunk_setup_start = source.index("private void ConfigureChunkShadowProgram(")
+    chunk_setup_end = source.index("\n        private void DrawBlockShadowCasters(", chunk_setup_start)
+    chunk_setup = source[chunk_setup_start:chunk_setup_end]
+    assert 'blockProgram.Uniform("addRenderFlags"' not in chunk_setup
+    assert 'blockProgram.Uniform("dontWarpVertices"' not in chunk_setup
+    assert 'entityProgram.Uniform("addRenderFlags", 0);' in source
+    assert "uniform int addRenderFlags;" in entity_vertex
+    assert "uniform int addRenderFlags;" not in block_vertex
+    assert "uniform int dontWarpVertices;" not in block_vertex
+
     assert "ElementTransforms.values[jointId]" in entity_vertex
     assert "uniform sampler2D entityTex" in entity_fragment
     assert "outColor.a < 0.01" in entity_fragment
@@ -131,7 +145,7 @@ def main() -> None:
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows 0.6.1 camera-stable projection, native entity shader sequence, stable mob casters, 30 Hz updates and alpha-tested block silhouettes")
+    print("PASS: CARL Shadows 0.6.2 GLES-safe Chunkshadowmap uniforms, camera-stable projection, native entity shader sequence, stable mob casters and alpha-tested block silhouettes")
 
 
 if __name__ == "__main__":

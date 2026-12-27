@@ -1058,8 +1058,10 @@ void main()
             blockProgram.Uniform("glitchWaviness", render.ShaderUniforms.GlitchWaviness);
             blockProgram.Uniform("perceptionEffectId", render.ShaderUniforms.PerceptionEffectId);
             blockProgram.Uniform("perceptionEffectIntensity", render.ShaderUniforms.PerceptionEffectIntensity);
-            blockProgram.Uniform("addRenderFlags", 0);
-            blockProgram.Uniform("dontWarpVertices", 0);
+            // Chunkshadowmap does not declare addRenderFlags or dontWarpVertices.
+            // Those uniforms belong to other engine passes; IShaderProgram.Uniform
+            // throws KeyNotFoundException for names absent from this shader.
+            // Keep only uniforms declared by Chunkshadowmap and its vertex-warp include.
         }
 
         private void DrawBlockShadowCasters(
