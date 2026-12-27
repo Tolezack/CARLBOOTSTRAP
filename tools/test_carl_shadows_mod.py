@@ -22,7 +22,7 @@ def main() -> None:
     assert info["version"] == "0.5.3"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "voxel" in info["description"].lower()
-    assert "animation-pose" in info["description"].lower()
+    assert "animation poses" in info["description"].lower()
 
     for token in (
         "RegisterRenderer", "EnumRenderStage.Opaque", "RegisterMemoryShaderProgram",
