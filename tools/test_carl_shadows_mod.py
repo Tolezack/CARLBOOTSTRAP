@@ -298,7 +298,7 @@ def main() -> None:
 
     # When native is selected without Voxel, the voxel pass stays inactive.
     native_draw_start = source.index("if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;")
-    native_draw_end = source.index("nativeReceiverDrawn = DrawNativeShadowReceiver(player, render);", native_draw_start)
+    native_draw_end = source.index("if (_useNativeSilhouetteShadows)\n                    LogNativeDiagnostics", native_draw_start)
     native_draw = source[native_draw_start:native_draw_end]
     assert "bool nativeReceiverDrawn = false;" in native_draw
     assert "if (_useVoxelTerrainShadows && _terrainShadowMesh != null" in native_draw
