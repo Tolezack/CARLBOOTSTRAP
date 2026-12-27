@@ -1,4 +1,14 @@
-# CARL Shadows 0.6.32
+# CARL Shadows 0.6.33
+
+## 0.6.33 — Restaura o Native visível da 0.6.10
+
+- Restaura a matriz `LookAt` relativa à câmera da 0.6.10. Remove o deslocamento de texel introduzido depois, que já havia sido identificado como causa de desalinhamento da projeção no Android OpenGL ES.
+- Restaura o offset do receptor Native e a comparação PCF 3x3 uniforme usados na versão conhecida como visível; remove o `normalBias` e o filtro ponderado que podiam apagar silhuetas pequenas.
+- Uma falha ao renderizar um mob não invalida mais a captura inteira. O mapa é publicado com os casters disponíveis, inclusive os blocos, e a falha parcial fica registrada no log.
+- Mantém as correções posteriores: atlas de entidades vinculado pelo próprio Vintage Story, variantes de shader para SSBO, limpeza do framebuffer, reflexão para o ScissorStack, shader GLES 3.0, mapas duplos, recuperação de shader descartado, GUI F7 e botão Android `SOMBRAS`.
+- Não altera o APK. A CI verifica compilação/estrutura; a visibilidade final ainda precisa ser confirmada no jogo.
+
+## 0.6.32 — Corrige a compilação dos callbacks da interface
 
 ## 0.6.32 — Corrige a compilação dos callbacks da interface
 
