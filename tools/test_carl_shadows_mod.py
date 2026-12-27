@@ -52,7 +52,7 @@ def main() -> None:
         "StartTerrainShadowBuild", "ProcessTerrainShadowBuild", "FinishTerrainShadowBuild",
         "BuildSilhouetteReceiverMesh", "DrawNativeShadowReceiver",
         "CreateFrameBuffer", "DepthComponent32", "DepthComponent24",
-        "DepthComponent16", "GL_OES_depth32", "DepthTextureId",
+        "DepthComponent16", "DepthTextureId", "mandatory formats",
         "No supported depth texture format", "Shadowmapentityanimated", "Chunkshadowmap",
         "DoRender3DOpaqueBatched", "ConfigureChunkShadowProgram",
         "preparationProgram.Use()", "renderer.DoRender3DOpaque(renderDelta, true)",
