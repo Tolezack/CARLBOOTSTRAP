@@ -1,12 +1,12 @@
-# CARL Shadows 0.6.19
+# CARL Shadows 0.6.20
 
-## 0.6.19 — Estabiliza o Voxel e separa o passe nativo
+## 0.6.20 — Reativa a silhueta nativa por padrão para teste
 
-- O padrão agora é **Voxel terrain fallback ligado** e **Native silhouettes desligado**. O log mostrou os dois planos quase coplanares desenhados juntos; no GLES móvel isso pode causar cintilação/competição de profundidade.
-- Se uma configuração antiga vier com as duas opções ligadas, o mod salva automaticamente **Native silhouettes = false** e mantém o Voxel. Para testar o passe nativo isoladamente, desligue o Voxel e ligue Native silhouettes.
-- O DDA deixa de reconstruir a malha em intervalos de 500 ms: o intervalo normal passa a 2500 ms, e a reconstrução por mudança solar usa um limite angular menos sensível. A malha anterior permanece ativa até a nova ficar pronta.
-- O plano receptor Voxel sobe de 0.045 para 0.075 bloco, reduzindo o risco de z-fighting no depth buffer do GLES.
-- A altura do receptor nativo volta a 0.075 (valor da versão 0.6.10 que exibia sombra). O passe nativo continua isolado e opcional; o flicker dele com a câmera ainda precisa ser validado separadamente no aparelho.
+- **Native silhouettes ligado por padrão**; **Voxel terrain fallback desligado por padrão**. Ao iniciar, o passe de silhueta nativa fica efetivamente habilitado para testar a sombra do jogador, mobs e blocos com os shaders do Vintage Story.
+- Migra uma única vez configurações antigas da 0.6.19 que foram salvas como Voxel-only: grava `UseNativeSilhouetteShadows=true`, `UseVoxelTerrainShadows=false` e `LayerSelectionVersion=1`.
+- Se as duas camadas forem ativadas ao mesmo tempo, o mod preserva a silhueta nativa e desliga/salva somente o Voxel, evitando sobreposição de planos receptores.
+- O Voxel continua disponível: para testá-lo isoladamente, desligue Native silhouettes e ligue Voxel terrain fallback.
+- Mantém a redução de reconstruções DDA e os offsets de receptor da 0.6.19. Não altera o APK.
 
 ## 0.6.18 — Restaura a projeção que exibia sombras
 
@@ -183,8 +183,9 @@ A configuração `Mods/CarlShadows/carlshadows.json` continua aceitando:
 {
   "Enabled": true,
   "ShadowOpacity": 0.40,
-  "UseNativeSilhouetteShadows": false,
-  "UseVoxelTerrainShadows": true
+  "UseNativeSilhouetteShadows": true,
+  "UseVoxelTerrainShadows": false,
+  "LayerSelectionVersion": 1
 }
 ```
 
