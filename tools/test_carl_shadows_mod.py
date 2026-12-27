@@ -64,7 +64,7 @@ def main() -> None:
         "One terrain sample per projected body part is sufficient.",
         "BuildConvexShadowPolygon", "LogSlowEntityShadowUpdate",
         "Terrain update cost", "Entity shadow update took",
-        "(float)(worldX - originX)", "(float)(worldY - originY)",
+        "(float)(worldX - originX)", "(float)(polygonWorldY - originY)",
         "(float)(worldZ - originZ)", "data.AddIndex(centerIndex)",
         "data.AddIndex(innerA)", "data.AddIndex(innerB)",
     ):
