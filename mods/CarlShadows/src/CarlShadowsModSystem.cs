@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -62,20 +63,44 @@ namespace CarlShadows
                 float opacity = float.IsNaN(config.ShadowOpacity)
                     ? 0.40f : Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
                 _renderer = new CarlShadowsRenderer(api, opacity);
+                api.Event.ReloadShader += OnReloadShader;
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
                 api.Logger.Notification("[CARL Shadows] Terrain overlay registered; opacity {0:F2}. "
                     + "Native entity/block shadow maps are controlled by the game graphics setting.", opacity);
             }
             catch (Exception exception)
             {
+                api.Event.ReloadShader -= OnReloadShader;
                 api.Logger.Error("[CARL Shadows] Renderer could not be initialized: {0}", exception);
                 _renderer?.Dispose();
                 _renderer = null;
             }
         }
 
+        private bool OnReloadShader()
+        {
+            if (_api == null || _renderer == null) return true;
+
+            // The engine disposes compiled programs during a graphics reload.
+            // Recreate ours on the main thread after that reload has completed.
+            try
+            {
+                _api.Event.RegisterCallback(_ =>
+                {
+                    if (_renderer != null) _renderer.NotifyShaderReload();
+                }, 150, true);
+            }
+            catch (Exception exception)
+            {
+                _api.Logger.Warning("[CARL Shadows] Could not schedule shader recovery: {0}", exception.Message);
+            }
+
+            return true;
+        }
+
         public override void Dispose()
         {
+            if (_api != null) _api.Event.ReloadShader -= OnReloadShader;
             if (_api != null && _renderer != null)
             {
                 _api.Event.UnregisterRenderer(_renderer, EnumRenderStage.Opaque);
@@ -96,6 +121,9 @@ namespace CarlShadows
         private const float RayLength = 48f;
         private const float RefreshIntervalMs = 900f;
         private const float MaxPlayerDrift = 1.25f;
+        private const int MaxEntityShadows = 24;
+        private const float EntityShadowStrength = 0.56f;
+        private static int _programSequence;
 
         private const string VertexShaderSource = @"#version 330 core
 layout(location = 0) in vec3 vertexPosition;
@@ -141,6 +169,9 @@ void main()
         private bool _loggedFirstMesh;
         private bool _loggedSunVector;
         private bool _hasGeneratedAtLeastOnce;
+        private bool _shaderRebuildPending;
+        private bool _loggedShaderFailure;
+        private long _nextShaderRetryMs;
 
         public double RenderOrder => 0.48;
         public int RenderRange => 48;
@@ -154,29 +185,81 @@ void main()
 
         private void CreateShader()
         {
-            IShader vertex = _api.Shader.NewShader(EnumShaderType.VertexShader);
-            vertex.Code = VertexShaderSource;
-
-            IShader fragment = _api.Shader.NewShader(EnumShaderType.FragmentShader);
-            fragment.Code = FragmentShaderSource;
-
-            _program = _api.Shader.NewShaderProgram();
-            _program.VertexShader = vertex;
-            _program.FragmentShader = fragment;
-
-            // Vintage Story assigns the pass metadata when registering the in-memory
-            // program; compile only after registration (same order as vanilla code mods).
-            _api.Shader.RegisterMemoryShaderProgram("carlshadows", _program);
-
-            if (!_program.Compile())
+            IShaderProgram program = null;
+            try
             {
-                throw new InvalidOperationException("The CARL Shadows GLSL program did not compile.");
+                IShader vertex = _api.Shader.NewShader(EnumShaderType.VertexShader);
+                vertex.Code = VertexShaderSource;
+
+                IShader fragment = _api.Shader.NewShader(EnumShaderType.FragmentShader);
+                fragment.Code = FragmentShaderSource;
+
+                program = _api.Shader.NewShaderProgram();
+                program.VertexShader = vertex;
+                program.FragmentShader = fragment;
+
+                // Use a fresh registry name after each engine shader reload. The previous
+                // program may already have been disposed by the engine's shader manager.
+                string shaderName = "carlshadows-" +
+                    System.Threading.Interlocked.Increment(ref _programSequence).ToString();
+                _api.Shader.RegisterMemoryShaderProgram(shaderName, program);
+
+                if (!program.Compile())
+                {
+                    throw new InvalidOperationException("The CARL Shadows GLSL program did not compile.");
+                }
+
+                _program = program;
+                _shaderRebuildPending = false;
+                _loggedShaderFailure = false;
             }
+            catch
+            {
+                try { program?.Dispose(); } catch { }
+                throw;
+            }
+        }
+
+        public void NotifyShaderReload()
+        {
+            if (_disposed) return;
+
+            // Do not dispose the old reference here: the engine may already own and
+            // have disposed it as part of ReloadShaders().
+            _program = null;
+            _shaderRebuildPending = true;
+            _nextShaderRetryMs = 0;
         }
 
         public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
         {
-            if (_disposed || stage != EnumRenderStage.Opaque || _program == null) return;
+            if (_disposed || stage != EnumRenderStage.Opaque) return;
+
+            long frameNow = _api.ElapsedMilliseconds;
+            if (_program == null || _shaderRebuildPending)
+            {
+                if (frameNow < _nextShaderRetryMs) return;
+                _shaderRebuildPending = false;
+                try
+                {
+                    CreateShader();
+                }
+                catch (Exception shaderError)
+                {
+                    _program = null;
+                    _shaderRebuildPending = true;
+                    _nextShaderRetryMs = frameNow + 2500;
+                    if (!_loggedShaderFailure)
+                    {
+                        _api.Logger.Warning("[CARL Shadows] Shader recreation failed; retrying safely: {0}",
+                            shaderError.Message);
+                        _loggedShaderFailure = true;
+                    }
+                    return;
+                }
+            }
+
+            if (_program == null) return;
 
             try
             {
@@ -277,11 +360,17 @@ void main()
             }
             catch (Exception exception)
             {
+                if (exception.Message != null && exception.Message.IndexOf(
+                    "disposed shader", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    NotifyShaderReload();
+                }
+
                 try
                 {
                     _api.Render.GlToggleBlend(false, EnumBlendMode.Standard);
                     _api.Render.GLDepthMask(true);
-                    _program?.Stop();
+                    if (_program != null) _program.Stop();
                 }
                 catch
                 {
@@ -363,28 +452,58 @@ void main()
             float half = (GridSize - 1) * 0.5f;
             IBlockAccessor blocks = _api.World.BlockAccessor;
             byte[] vertexColor = new byte[] { 12, 16, 12, 0 };
+            float[] rawShadowMask = new float[vertexCount];
+            float[] surfaceHeights = new float[vertexCount];
+            List<EntityShadow> entityShadows = CollectEntityShadows(
+                originX, originZ, sunX, sunY, sunZ);
 
+            // Build the terrain occlusion mask on the CPU. A tiny blur pass softens
+            // the binary ray-march result without requiring a render target or native
+            // Vintage Story shadow-map data.
             for (int z = 0; z < GridSize; z++)
             {
                 for (int x = 0; x < GridSize; x++)
                 {
+                    int index = z * GridSize + x;
                     float localX = (x - half) * spacing;
                     float localZ = (z - half) * spacing;
                     int worldX = (int)Math.Floor(originX + localX);
                     int worldZ = (int)Math.Floor(originZ + localZ);
                     int terrainBlockY = blocks.GetRainMapHeightAt(worldX, worldZ);
-                    int surfaceY = terrainBlockY + 1;
+                    int surfaceY = Math.Max(1, terrainBlockY + 1);
 
-                    if (surfaceY < 1) surfaceY = 1;
+                    surfaceHeights[index] = (float)(surfaceY + 0.035 - originY);
+                    rawShadowMask[index] = IsPointOccluded(
+                        blocks, worldX, surfaceY, worldZ, sunX, sunY, sunZ)
+                        ? 0.82f : 0.0f;
+                }
+            }
 
-                    bool occluded = IsPointOccluded(
-                        blocks, worldX, surfaceY, worldZ,
-                        sunX, sunY, sunZ);
+            float[] softenedMask = SoftenShadowMask(rawShadowMask);
 
-                    vertexColor[3] = occluded ? (byte)220 : (byte)0;
+            for (int z = 0; z < GridSize; z++)
+            {
+                for (int x = 0; x < GridSize; x++)
+                {
+                    int index = z * GridSize + x;
+                    float localX = (x - half) * spacing;
+                    float localZ = (z - half) * spacing;
+                    double worldX = originX + localX;
+                    double worldZ = originZ + localZ;
+
+                    float alpha = softenedMask[index];
+                    for (int shadowIndex = 0; shadowIndex < entityShadows.Count; shadowIndex++)
+                    {
+                        float entityAlpha = EvaluateEntityShadow(
+                            entityShadows[shadowIndex], worldX, worldZ);
+                        if (entityAlpha > alpha) alpha = entityAlpha;
+                    }
+
+                    vertexColor[3] = (byte)Math.Max(0, Math.Min(255,
+                        (int)Math.Round(alpha * 255f)));
                     data.AddVertex(
                         localX,
-                        (float)(surfaceY + 0.035 - originY),
+                        surfaceHeights[index],
                         localZ,
                         x / (float)(GridSize - 1),
                         z / (float)(GridSize - 1),
@@ -407,6 +526,124 @@ void main()
             }
 
             return data;
+        }
+
+        private struct EntityShadow
+        {
+            public double CenterX;
+            public double CenterZ;
+            public float DirectionX;
+            public float DirectionZ;
+            public float RadiusAlong;
+            public float RadiusAcross;
+            public float Strength;
+        }
+
+        private List<EntityShadow> CollectEntityShadows(
+            double originX,
+            double originZ,
+            float sunX,
+            float sunY,
+            float sunZ)
+        {
+            List<EntityShadow> shadows = new List<EntityShadow>(MaxEntityShadows);
+            IClientWorldAccessor clientWorld = _api.World as IClientWorldAccessor;
+            if (clientWorld == null || sunY <= 0.015f) return shadows;
+
+            float horizontalLength = (float)Math.Sqrt(sunX * sunX + sunZ * sunZ);
+            float directionX = horizontalLength > 0.001f ? -sunX / horizontalLength : 0f;
+            float directionZ = horizontalLength > 0.001f ? -sunZ / horizontalLength : 1f;
+            float projectionDenominator = Math.Max(0.18f, sunY);
+            double maxDistance = GridRadius + 8.0;
+
+            foreach (Entity entity in clientWorld.LoadedEntities.Values)
+            {
+                if (shadows.Count >= MaxEntityShadows) break;
+                if (entity == null || entity.Pos == null || !entity.IsShadowRendered) continue;
+                if (entity.Pos.Dimension != 0) continue;
+
+                Cuboidf bounds = entity.OriginCollisionBox;
+                if (bounds == null || bounds.Empty) bounds = entity.CollisionBox;
+                if (bounds == null || bounds.Empty) continue;
+
+                float width = Math.Max(0.25f, Math.Min(2.8f, Math.Abs(bounds.XSize)));
+                float depth = Math.Max(0.25f, Math.Min(2.8f, Math.Abs(bounds.ZSize)));
+                float height = Math.Max(0.45f, Math.Min(4.5f, Math.Abs(bounds.YSize)));
+                float projectedHalfLength = height * 0.5f * horizontalLength
+                    / projectionDenominator;
+
+                double entityX = entity.Pos.X + (bounds.X1 + bounds.X2) * 0.5;
+                double entityZ = entity.Pos.Z + (bounds.Z1 + bounds.Z2) * 0.5;
+                EntityShadow shadow = new EntityShadow
+                {
+                    CenterX = entityX + directionX * projectedHalfLength,
+                    CenterZ = entityZ + directionZ * projectedHalfLength,
+                    DirectionX = directionX,
+                    DirectionZ = directionZ,
+                    RadiusAlong = Math.Min(7.0f,
+                        Math.Max(0.85f, Math.Max(width, depth) * 0.45f + projectedHalfLength)),
+                    RadiusAcross = Math.Max(0.62f,
+                        Math.Min(1.8f, Math.Max(width, depth) * 0.55f)),
+                    Strength = EntityShadowStrength
+                };
+
+                double dx = shadow.CenterX - originX;
+                double dz = shadow.CenterZ - originZ;
+                double margin = maxDistance + shadow.RadiusAlong;
+                if (dx * dx + dz * dz > margin * margin) continue;
+
+                shadows.Add(shadow);
+            }
+
+            return shadows;
+        }
+
+        private static float EvaluateEntityShadow(EntityShadow shadow, double worldX, double worldZ)
+        {
+            float dx = (float)(worldX - shadow.CenterX);
+            float dz = (float)(worldZ - shadow.CenterZ);
+            float along = dx * shadow.DirectionX + dz * shadow.DirectionZ;
+            float across = -dx * shadow.DirectionZ + dz * shadow.DirectionX;
+            float normalized = along * along / (shadow.RadiusAlong * shadow.RadiusAlong)
+                + across * across / (shadow.RadiusAcross * shadow.RadiusAcross);
+
+            // A smooth radial falloff makes these projected silhouettes read as soft shadows.
+            return shadow.Strength * (1f - SmoothStep(0.28f, 1.0f, normalized));
+        }
+
+        private static float[] SoftenShadowMask(float[] source)
+        {
+            float[] result = new float[source.Length];
+            for (int z = 0; z < GridSize; z++)
+            {
+                for (int x = 0; x < GridSize; x++)
+                {
+                    float total = 0f;
+                    float weightTotal = 0f;
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            int sampleX = Math.Max(0, Math.Min(GridSize - 1, x + dx));
+                            int sampleZ = Math.Max(0, Math.Min(GridSize - 1, z + dz));
+                            int weight = dx == 0 && dz == 0 ? 4
+                                : (dx == 0 || dz == 0 ? 2 : 1);
+                            total += source[sampleZ * GridSize + sampleX] * weight;
+                            weightTotal += weight;
+                        }
+                    }
+
+                    result[z * GridSize + x] = total / weightTotal;
+                }
+            }
+
+            return result;
+        }
+
+        private static float SmoothStep(float edge0, float edge1, float value)
+        {
+            float amount = Math.Max(0f, Math.Min(1f, (value - edge0) / (edge1 - edge0)));
+            return amount * amount * (3f - 2f * amount);
         }
 
         private bool IsPointOccluded(
@@ -457,8 +694,8 @@ void main()
             if (_disposed) return;
             _disposed = true;
 
-            DeleteTerrainMesh();
-            _program?.Dispose();
+            try { DeleteTerrainMesh(); } catch { }
+            try { _program?.Dispose(); } catch { }
             _program = null;
         }
     }
