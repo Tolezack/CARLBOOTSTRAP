@@ -109,7 +109,7 @@ def main() -> None:
     # vertex-warp include. addRenderFlags/dontWarpVertices are not declared
     # there; setting either through IShaderProgram.Uniform throws KeyNotFoundException.
     chunk_setup_start = source.index("private void ConfigureChunkShadowProgram(")
-    chunk_setup_end = source.index("\\n        private void DrawBlockShadowCasters(", chunk_setup_start)
+    chunk_setup_end = source.index("\n        private void DrawBlockShadowCasters(", chunk_setup_start)
     chunk_setup = source[chunk_setup_start:chunk_setup_end]
     assert 'blockProgram.Uniform("addRenderFlags"' not in chunk_setup
     assert 'blockProgram.Uniform("dontWarpVertices"' not in chunk_setup
