@@ -18,8 +18,11 @@ namespace CarlShadows
     {
         public bool Enabled = true;
         public float ShadowOpacity = 0.40f;
-        public bool UseNativeSilhouetteShadows = false;
-        public bool UseVoxelTerrainShadows = true;
+        public bool UseNativeSilhouetteShadows = true;
+        public bool UseVoxelTerrainShadows = false;
+        // 0.6.20 migrates pre-existing 0.6.19 configs that saved Voxel-only
+        // automatically, so the native silhouette path is testable by default.
+        public int LayerSelectionVersion = 0;
     }
 
     public sealed class CarlShadowsModSystem : ModSystem
@@ -72,24 +75,14 @@ namespace CarlShadows
                     }
                 }
 
-                if (!config.Enabled)
+                // 0.6.19 could save native=false/voxel=true while normalizing an old
+                // two-layer config. Migrate that stored choice once so the silhouette
+                // renderer is enabled for this test build, even on existing installs.
+                if (config.LayerSelectionVersion < 1)
                 {
-                    api.Logger.Notification("[CARL Shadows] Disabled by carlshadows.json.");
-                    return;
-                }
-
-                bool useNativeSilhouetteShadows = config.UseNativeSilhouetteShadows;
-                bool useVoxelTerrainShadows = config.UseVoxelTerrainShadows;
-
-                // Do not composite two nearly coplanar shadow layers at once.
-                // On mobile GLES this can produce depth-buffer shimmer and the
-                // native map is still the camera-relative/jitter-prone path.
-                // Keep the voxel path when an older config has both enabled;
-                // native-only remains available by turning voxel terrain off.
-                if (useNativeSilhouetteShadows && useVoxelTerrainShadows)
-                {
-                    useNativeSilhouetteShadows = false;
-                    config.UseNativeSilhouetteShadows = false;
+                    config.UseNativeSilhouetteShadows = true;
+                    config.UseVoxelTerrainShadows = false;
+                    config.LayerSelectionVersion = 1;
                     if (configLoadedSafely)
                     {
                         try
@@ -99,13 +92,46 @@ namespace CarlShadows
                         catch (Exception saveError)
                         {
                             api.Logger.Warning(
-                                "[CARL Shadows] Could not save the voxel-only layer selection: {0}",
+                                "[CARL Shadows] Could not save the native-silhouette config migration: {0}",
+                                saveError.Message);
+                        }
+                    }
+                    api.Logger.Notification(
+                        "[CARL Shadows] Config migrated to native silhouette testing: native=True, voxel=False.");
+                }
+
+                if (!config.Enabled)
+                {
+                    api.Logger.Notification("[CARL Shadows] Disabled by carlshadows.json.");
+                    return;
+                }
+
+                bool useNativeSilhouetteShadows = config.UseNativeSilhouetteShadows;
+                bool useVoxelTerrainShadows = config.UseVoxelTerrainShadows;
+
+                // Do not composite two nearly coplanar shadow layers at once:
+                // this can shimmer on mobile GLES. Prefer the native silhouette pass
+                // so the feature under test is never silently disabled.
+                if (useNativeSilhouetteShadows && useVoxelTerrainShadows)
+                {
+                    useVoxelTerrainShadows = false;
+                    config.UseVoxelTerrainShadows = false;
+                    if (configLoadedSafely)
+                    {
+                        try
+                        {
+                            api.StoreModConfig(config, ConfigFileName);
+                        }
+                        catch (Exception saveError)
+                        {
+                            api.Logger.Warning(
+                                "[CARL Shadows] Could not save the native-only layer selection: {0}",
                                 saveError.Message);
                         }
                     }
 
                     api.Logger.Notification(
-                        "[CARL Shadows] Both layers were enabled; using voxel-only mode to avoid overlapping shadow planes. Disable voxel terrain shadows to test native silhouettes alone.");
+                        "[CARL Shadows] Both layers were enabled; using native silhouette-only mode to avoid overlapping receiver planes. Enable Voxel terrain fallback only when native silhouettes are disabled.");
                 }
 
                 float opacity = float.IsNaN(config.ShadowOpacity)
