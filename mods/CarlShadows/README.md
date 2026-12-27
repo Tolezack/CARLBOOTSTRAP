@@ -1,4 +1,11 @@
-# CARL Shadows 0.6.11
+# CARL Shadows 0.6.12
+
+## 0.6.12 — Corrige compilação no loader de mods
+
+- Remove o acesso direto ao tipo `Stack<T>` de `IRenderAPI.ScissorStack`, que causava `CS0012` por falta de referência a `System.Collections` no compilador de mods do jogo.
+- Mantém a detecção opcional de scissor via reflection, sem referenciar o tipo genérico na compilação. Se a consulta não estiver disponível, não altera o scissor atual.
+- Mantém as correções de texel snapping, limpeza de depth buffer e captura completa da 0.6.11.
+- Não altera o fallback DDA nem o APK.
 
 ## 0.6.11 — Estabiliza a projeção Native Silhouette
 
