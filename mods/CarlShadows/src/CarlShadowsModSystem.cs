@@ -256,6 +256,7 @@ void main()
         private bool _receiverShaderRebuildPending;
         private bool _loggedReceiverShaderFailure;
         private bool _nativeShadowMapUnavailable;
+        private bool _nativeShadowMapValid;
         private long _nextShaderRetryMs;
         private long _nextReceiverShaderRetryMs;
         private long _lastNativeShadowRefreshMs;
@@ -849,6 +850,7 @@ void main()
 
             try
             {
+                _nativeShadowMapValid = false;
                 Vec3d camera = player.CameraPos;
                 float[] lightView = Mat4f.Create();
                 float[] lightProjection = Mat4f.Create();
@@ -885,9 +887,6 @@ void main()
                 modelViewPushed = true;
                 render.PMatrix.Push(ToDoubleMatrix(lightProjection));
                 projectionPushed = true;
-                for (int i = 0; i < 16; i++)
-                    _lastLightViewProjection[i] = lightViewProjection[i];
-
                 entityProgram = render.GetEngineShader(EnumShaderProgram.Shadowmapentityanimated);
                 if (entityProgram != null)
                 {
@@ -954,6 +953,10 @@ void main()
                 {
                     throw new InvalidOperationException("Vintage Story did not provide Chunkshadowmap.");
                 }
+
+                for (int i = 0; i < 16; i++)
+                    _lastLightViewProjection[i] = lightViewProjection[i];
+                _nativeShadowMapValid = true;
 
                 if (!_loggedNativeShadowReady)
                 {
@@ -1063,7 +1066,7 @@ void main()
         private void DrawNativeShadowReceiver(EntityPlayer player, IRenderAPI render)
         {
             if (_silhouetteReceiverProgram == null || _silhouetteReceiverMesh == null
-                || _silhouetteFramebuffer == null || _lastLightViewProjection == null) return;
+                || _silhouetteFramebuffer == null || !_nativeShadowMapValid) return;
 
             IShaderProgram program = _silhouetteReceiverProgram;
             try
