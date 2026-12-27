@@ -315,7 +315,7 @@ def main() -> None:
     # Restore the block shadow shader state after the entity renderer.
     block_pass = source.index("DrawBlockShadowCasters(\n                    blockProgram, renderOrigin, render,")
     assert "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);" in source[:block_pass][-300:]
-    bias_index = source.index("float depthBias = 0.00008f")
+    bias_index = source.index("float depthBias = 0.00025f")
     assert "_shadowMapSunY" in source and "_lastSunY" not in source[bias_index - 250:bias_index + 250]
     assert "GL_VERSION" not in source or 'ReadGlString("Version")' in source
     assert "const float depthBias = 0.0014" not in source
