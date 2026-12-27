@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.19 voxel stability and native isolation and reflection-only entity atlas access."""
+"""Validate CARL Shadows 0.6.20 native silhouette default and migration and reflection-only entity atlas access."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.19"
+    assert info["version"] == "0.6.20"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "visible camera-relative projection restored" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -112,7 +112,16 @@ def main() -> None:
         "player.CameraPos", "ShadowMapResolution = 1024",
         "SilhouetteReceiverHeightOffset = 0.075f",
         "VoxelReceiverHeightOffset = 0.075f",
-        "public bool UseNativeSilhouetteShadows = false;",
+        "public bool UseNativeSilhouetteShadows = true;",
+        "public bool UseVoxelTerrainShadows = false;",
+        "public int LayerSelectionVersion = 0;",
+        "if (config.LayerSelectionVersion < 1)",
+        "config.LayerSelectionVersion = 1;",
+        "config.UseNativeSilhouetteShadows = true;",
+        "config.UseVoxelTerrainShadows = false;",
+        "native silhouette testing: native=True, voxel=False",
+        "using native silhouette-only mode to avoid overlapping receiver planes",
+        "useVoxelTerrainShadows = false;",
         "if (useNativeSilhouetteShadows && useVoxelTerrainShadows)",
         "config.UseNativeSilhouetteShadows = false;",
         "using voxel-only mode to avoid overlapping shadow planes",
@@ -281,7 +290,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.19 voxel-only stability defaults, DDA refresh throttling, receiver offsets and native fallback checks")
+    print("PASS: CARL Shadows 0.6.20 native silhouette defaults, 0.6.19 config migration, independent voxel fallback and native priority checks")
 
 
 if __name__ == "__main__":
