@@ -647,49 +647,89 @@ void main()
 
         private void CreateSilhouetteFramebuffer()
         {
-            FramebufferAttrs attributes = new FramebufferAttrs(
-                "carlshadows-native-silhouette", ShadowMapResolution, ShadowMapResolution);
-            RawTexture colorTexture = new RawTexture
+            // DepthComponent24 is core in OpenGL ES 3.x; DepthComponent16 is
+            // the broadest fallback. Some GLES wrappers expose DepthComponent32
+            // only when GL_OES_depth32 is present.
+            EnumTextureInternalFormat[] depthFormats = new EnumTextureInternalFormat[]
             {
-                Width = ShadowMapResolution,
-                Height = ShadowMapResolution,
-                PixelInternalFormat = EnumTextureInternalFormat.Rgba8,
-                PixelFormat = EnumTexturePixelFormat.Rgba,
-                MinFilter = EnumTextureFilter.Nearest,
-                MagFilter = EnumTextureFilter.Nearest
+                EnumTextureInternalFormat.DepthComponent32,
+                (EnumTextureInternalFormat)33190, // GL_DEPTH_COMPONENT24
+                (EnumTextureInternalFormat)33189  // GL_DEPTH_COMPONENT16
             };
-            RawTexture depthTexture = new RawTexture
+            string[] formatNames = new string[]
             {
-                Width = ShadowMapResolution,
-                Height = ShadowMapResolution,
-                PixelInternalFormat = EnumTextureInternalFormat.DepthComponent32,
-                PixelFormat = EnumTexturePixelFormat.DepthComponent,
-                MinFilter = EnumTextureFilter.Nearest,
-                MagFilter = EnumTextureFilter.Nearest
+                "DepthComponent32",
+                "DepthComponent24",
+                "DepthComponent16"
             };
+            List<string> failures = new List<string>();
 
-            attributes.Attachments = new FramebufferAttrsAttachment[]
+            for (int formatIndex = 0; formatIndex < depthFormats.Length; formatIndex++)
             {
-                new FramebufferAttrsAttachment
+                FrameBufferRef framebuffer = null;
+                try
                 {
-                    Texture = colorTexture,
-                    AttachmentType = EnumFramebufferAttachment.ColorAttachment0
-                },
-                new FramebufferAttrsAttachment
-                {
-                    Texture = depthTexture,
-                    AttachmentType = EnumFramebufferAttachment.DepthAttachment
+                    FramebufferAttrs attributes = new FramebufferAttrs(
+                        "carlshadows-native-silhouette", ShadowMapResolution, ShadowMapResolution);
+                    RawTexture colorTexture = new RawTexture
+                    {
+                        Width = ShadowMapResolution,
+                        Height = ShadowMapResolution,
+                        PixelInternalFormat = EnumTextureInternalFormat.Rgba8,
+                        PixelFormat = EnumTexturePixelFormat.Rgba,
+                        MinFilter = EnumTextureFilter.Nearest,
+                        MagFilter = EnumTextureFilter.Nearest
+                    };
+                    RawTexture depthTexture = new RawTexture
+                    {
+                        Width = ShadowMapResolution,
+                        Height = ShadowMapResolution,
+                        PixelInternalFormat = depthFormats[formatIndex],
+                        PixelFormat = EnumTexturePixelFormat.DepthComponent,
+                        MinFilter = EnumTextureFilter.Nearest,
+                        MagFilter = EnumTextureFilter.Nearest
+                    };
+
+                    attributes.Attachments = new FramebufferAttrsAttachment[]
+                    {
+                        new FramebufferAttrsAttachment
+                        {
+                            Texture = colorTexture,
+                            AttachmentType = EnumFramebufferAttachment.ColorAttachment0
+                        },
+                        new FramebufferAttrsAttachment
+                        {
+                            Texture = depthTexture,
+                            AttachmentType = EnumFramebufferAttachment.DepthAttachment
+                        }
+                    };
+
+                    framebuffer = _api.Render.CreateFrameBuffer(attributes);
+                    if (framebuffer == null || framebuffer.DepthTextureId <= 0)
+                        throw new InvalidOperationException(
+                            formatNames[formatIndex] + " did not produce a readable depth texture.");
+
+                    _silhouetteFramebuffer = framebuffer;
+                    _api.Logger.Notification(
+                        "[CARL Shadows] Private alpha-tested silhouette map created at {0}x{0} using {1}.",
+                        ShadowMapResolution, formatNames[formatIndex]);
+                    return;
                 }
-            };
+                catch (Exception exception)
+                {
+                    failures.Add(formatNames[formatIndex] + ": " + exception.Message);
+                    try
+                    {
+                        if (framebuffer != null)
+                            _api.Render.DestroyFrameBuffer(framebuffer);
+                    }
+                    catch { }
+                }
+            }
 
-            FrameBufferRef framebuffer = _api.Render.CreateFrameBuffer(attributes);
-            if (framebuffer == null || framebuffer.DepthTextureId <= 0)
-                throw new InvalidOperationException("The private framebuffer has no readable depth texture.");
-
-            _silhouetteFramebuffer = framebuffer;
-            _api.Logger.Notification(
-                "[CARL Shadows] Private alpha-tested silhouette map created at {0}x{0}.",
-                ShadowMapResolution);
+            throw new InvalidOperationException(
+                "No supported depth texture format could create the private silhouette framebuffer. "
+                + string.Join(" | ", failures.ToArray()));
         }
 
         private void LogGraphicsRuntime()
