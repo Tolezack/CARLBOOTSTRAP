@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.13 SSBO-aware native shadow shaders, entity atlas binding and in-game compiler compatibility."""
+"""Validate CARL Shadows 0.6.14 reflection-only entity atlas access and SSBO-aware native shadow shader setup."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.13"
+    assert info["version"] == "0.6.14"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -56,8 +56,14 @@ def main() -> None:
         "No supported depth texture format", "Shadowmapentityanimated", "Chunkshadowmap",
         "DoRender3DOpaqueBatched", "ConfigureChunkShadowProgram",
         "render.UseSSBOs", "EnumShaderProgram.Chunkshadowmap_NoSSBOs",
-        "entityAtlas.AtlasTextures[0].TextureId",
-        'BindTexture2D(\n                    "entityTex", entityAtlas.AtlasTextures[0].TextureId, 0)',
+        "TryGetEntityAtlasTextureInfo",
+        'GetProperty("AtlasTextures")',
+        'GetProperty("EntityTextureAtlas")',
+        'GetProperty("TextureId")',
+        'GetField("TextureId")',
+        'GetProperty("Item", new Type[] { typeof(int) })',
+        "entityAtlasTextureId", "entityAtlasPageCount",
+        'BindTexture2D(\n                    "entityTex", entityAtlasTextureId, 0)',
         "preparationProgram.Use()", "renderer.DoRender3DOpaque(renderDelta, true)",
         "renderer.DoRender3DOpaqueBatched(renderDelta, true)",
         "int renderedEntities = RenderEntitySilhouettes(",
@@ -169,6 +175,10 @@ def main() -> None:
     assert "GL_VERSION" not in source or 'ReadGlString("Version")' in source
     assert "const float depthBias = 0.0014" not in source
 
+    assert "entityAtlas.AtlasTextures" not in source
+    assert "entityAtlas.AtlasTextures.Count" not in source
+    assert "List<LoadedTexture>" not in source
+
     # Uploaded geometry and the private framebuffer must be released.
     assert "entry.Value?.Dispose()" in source
     assert "DestroyFrameBuffer(_silhouetteFramebuffer)" in source
@@ -246,7 +256,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.13 SSBO-aware caster shaders, entity atlas binding, texel snapping and safe depth capture")
+    print("PASS: CARL Shadows 0.6.14 reflection-only entity atlas access, SSBO-aware shaders, texel snapping and safe depth capture")
 
 
 if __name__ == "__main__":
