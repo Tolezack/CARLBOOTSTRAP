@@ -1,39 +1,37 @@
-# CARL Shadows 0.5.2
+# CARL Shadows 0.5.3
 
 Mod independente de sombras simuladas para Vintage Story 1.22.8.
 
+## Correções da versão 0.5.3
+
+- Corrige a seleção de poses de animação: cada cubo usa a pose do próprio objeto `ShapeElement`, não apenas o primeiro elemento que tenha o mesmo nome. Isso evita que partes diferentes do corpo reutilizem a mesma matriz.
+- O fallback sem pose compõe as transformações de todos os elementos ancestrais, incluindo rotação, escala e ponto de pivô.
+- O centro do modelo é calculado depois de aplicar a hierarquia estática da forma, em vez de usar somente os valores brutos de `From/To`.
+- A projeção usa os cantos locais de cada cubo (`0..size`), porque as matrizes do Vintage Story já contêm o deslocamento `From`.
+- Aumenta o limite de partes por entidade para evitar silhuetas incompletas em jogadores e criaturas com modelos detalhados.
+- Reduz a atualização de sombras de entidades para aproximadamente 10 Hz e registra avisos quando o cálculo ou upload ultrapassa 25 ms.
+- Registra separadamente o custo da amostragem DDA do terreno e o upload da malha, para identificar travadas causadas pelo renderizador.
+
 ## Correções da versão 0.5.2
 
-- Corrige a projeção animada: as matrizes já incluem o deslocamento `From` e os pais do elemento; agora os vértices entram em coordenadas locais e o modelo inteiro é centralizado na origem da entidade.
-- Prioriza a sombra do jogador local, mesmo em primeira pessoa quando o modelo do jogador não está marcado como renderizado.
-- A malha do terreno passou a usar um quad por coluna de bloco, cada um na altura real daquela coluna. A interpolação entre alturas diferentes não descarta mais regiões inteiras nem cria faixas atravessando desníveis.
-- A leitura dos raios DDA é processada em uma linha por frame, em vez de calcular toda a grade em um único frame.
-- A atualização das sombras de entidades foi reduzida de 30 Hz para aproximadamente 15 Hz e os limites de entidades/partes foram ajustados para diminuir a carga e os picos de upload.
+- A malha do terreno usa um quad independente por coluna de bloco, na altura real daquela coluna.
+- A leitura dos raios DDA é processada em etapas ao longo de vários frames.
+- A sombra do jogador local é priorizada mesmo em primeira pessoa, quando o modelo não está marcado como renderizado.
 
 ## Correções da versão 0.5.1
 
-- Corrige a compilação no Vintage Story 1.22.8: as coordenadas locais da malha de criaturas são convertidas explicitamente para `float` antes de chamar `MeshData.AddVertex`.
+- Corrige a compilação no Vintage Story 1.22.8: converte explicitamente coordenadas locais para `float` antes de chamar `MeshData.AddVertex`.
 - Os triângulos de preenchimento usam três chamadas `AddIndex`; `AddIndices` fica reservado aos pares de triângulos de seis índices.
-- Mantém intactos o cálculo das silhuetas, as poses animadas e a oclusão por voxels da versão 0.5.0.
-
-## Melhorias da versão 0.5.0
-
-- A amostragem do terreno passou a usar uma grade alinhada às colunas de blocos, com um quad independente por célula.
-- A oclusão agora percorre os voxels atravessados pelo raio do sol (DDA), em vez de saltos fixos que podiam pular blocos estreitos.
-- A malha do terreno fica presa a uma grade estável no mundo e só muda de origem depois de deslocamento maior do jogador. O recálculo é distribuído em vários frames e o mesh anterior permanece visível até o novo ficar pronto.
-- Cada bloco recebe uma superfície independente na sua própria altura; a transição entre colunas não apaga áreas vizinhas.
-- As sombras de criaturas deixaram de ser elipses genéricas: são projetadas a partir dos volumes de cada elemento do modelo carregado.
-- Quando o animador disponibiliza uma pose, o mod usa a matriz de transformação atual do elemento e de seus pais. Assim, braços, pernas, cabeça e outras partes acompanham melhor as animações.
-- A malha das criaturas é atualizada a cada 66 ms. Quando não há criaturas próximas, a consulta continua limitada a esse intervalo em vez de reconstruir a malha em todos os frames.
-- Os meshes novos são enviados para a GPU antes de apagar os anteriores, evitando um frame sem sombra durante a substituição.
 
 ## Como funciona e limitações
 
 O efeito é uma simulação independente, não um shadow map físico.
 
-A sombra do terreno usa ocupação de voxels para decidir se cada ponto recebe luz. Ela projeta a silhueta dos blocos cúbicos com muito mais resolução que a versão anterior, mas ainda não reproduz a geometria interna exata de blocos parciais, cercas ou microblocos. A superfície que recebe a sombra continua sendo o topo do terreno/coluna bloqueadora de chuva; as paredes verticais não recebem uma sombra detalhada.
+A sombra do terreno usa ocupação de voxels para decidir se cada ponto recebe luz. A amostragem é alinhada às colunas do mundo e cada quad fica na altura da própria coluna, evitando que desníveis eliminem células inteiras. Ainda não reproduz a geometria interna exata de blocos parciais, cercas ou microblocos, nem projeta sombras detalhadas nas paredes verticais.
 
-Para criaturas, o mod projeta os volumes dos elementos do modelo e aplica a pose animada atual quando a API fornece essa matriz. É uma aproximação por volumes do modelo, não uma rasterização do contorno exato de cada triângulo da malha.
+Para criaturas, o mod projeta os volumes dos elementos do modelo com as matrizes hierárquicas e poses animadas do Vintage Story. É uma aproximação pelos volumes dos cubos do modelo, não uma rasterização do contorno de cada triângulo da malha.
+
+As pausas curtas são medidas no próprio renderizador: quando o cálculo de sombras ultrapassa o limite definido, o log registra o tempo e a quantidade de partes processadas. Avisos de sobrecarga do servidor são separados e não provam, por si só, que o mod de sombras causou a pausa.
 
 ## Configuração recomendada
 
