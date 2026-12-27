@@ -108,6 +108,10 @@ def main() -> None:
     assert "DrawNativeShadowReceiver(player, render)" in source
     assert "if (_useNativeSilhouetteShadows)" in source
     assert "if (_useVoxelTerrainShadows)" in source
+    assert "_useNativeSilhouetteShadows\n                    && _silhouetteFramebuffer == null" in source
+    assert "build.RawShadowMask[index] = _useVoxelTerrainShadows" in source
+    assert "MeshData meshData = _useVoxelTerrainShadows" in source
+    assert "MeshData receiverData = _useNativeSilhouetteShadows" in source
     assert "RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)" in source
     assert "GetDefaultBlockMeshRef(caster.Block)" not in source
     assert "shadowMapQuality" not in source
