@@ -41,7 +41,8 @@ def main() -> None:
     assert info["side"].lower() == "client"
     assert info["version"] == "0.6.21"
     assert info["dependencies"]["game"] == "1.22.8"
-    assert "visible camera-relative projection restored" in info["description"].lower()
+    assert "locks its light-space translation to whole texels" in info["description"].lower()
+    assert "saved layer selections are respected" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
     assert "30 hz refresh" in info["description"].lower()
 
@@ -213,7 +214,7 @@ def main() -> None:
     assert "GetDefaultBlockMeshRef(caster.Block)" not in source
     assert "shadowMapQuality" not in source
 
-    # Native-only mode must not activate the voxel program or change its blend/depth state.
+    # When native is selected without Voxel, the voxel pass stays inactive.
     native_draw_start = source.index("if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;")
     native_draw_end = source.index("if (_useNativeSilhouetteShadows)\n                    DrawNativeShadowReceiver(player, render);", native_draw_start)
     native_draw = source[native_draw_start:native_draw_end]
