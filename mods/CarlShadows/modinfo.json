@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Hybrid terrain shadows for Vintage Story 1.22.8 using native animated entity and alpha-tested block silhouettes in a private depth framebuffer. Fixes missing Chunkshadowmap uniform assignments on OpenGL ES, with camera-stable projection, stable caster selection, PCF terrain receiver and GLES depth format fallbacks.",
+  "description": "Hybrid terrain shadows for Vintage Story 1.22.8 using native animated entity and alpha-tested block silhouettes in a private depth framebuffer. Fixes missing Chunkshadowmap uniform assignments on OpenGL ES, with camera-stable projection, stable caster selection, 30 Hz refresh, PCF terrain receiver and GLES depth format fallbacks.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
