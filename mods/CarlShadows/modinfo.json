@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Native silhouette projection retains the 0.6.21 light-space texel lock while restoring the visible 0.6.10 entity-atlas binding behavior. The animated entity renderer keeps the engine's existing entity texture binding instead of forcibly replacing entityTex. Native and Voxel/DDA selections remain independent; when both are selected their masks are combined on one receiver mesh to avoid duplicate coplanar terrain overlays and mobile shimmer. New installs default to native silhouettes enabled and Voxel/DDA disabled. Retains 1024x1024 double-buffered depth capture, animated entity and alpha-tested block casters, SSBO-aware chunk shaders, CameraMatrixOriginf-safe translation, clamped PCF sampling, 30 Hz refresh, and 0.075-block receiver offset. No APK changes.",
+  "description": "Native silhouette projection retains the 0.6.21 light-space texel lock while restoring the visible 0.6.10 entity-atlas binding behavior. The animated entity renderer keeps the engine's existing entity texture binding instead of forcibly replacing entityTex. Native and Voxel/DDA selections remain independent; when both are selected their masks are combined on one receiver mesh to avoid duplicate coplanar terrain overlays and mobile shimmer. New installs default to native silhouettes enabled and Voxel/DDA disabled. Retains 1024x1024 double-buffered depth capture, animated entity and alpha-tested block casters, SSBO-aware chunk shaders and Chunkshadowmap uniform compatibility, CameraMatrixOriginf-safe translation, clamped PCF sampling, 30 Hz refresh, and 0.075-block receiver offset. No APK changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
