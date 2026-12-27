@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.14 reflection-only entity atlas access and SSBO-aware native shadow shader setup."""
+"""Validate CARL Shadows 0.6.15 block capture fallback and reflection-only entity atlas access."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.14"
+    assert info["version"] == "0.6.15"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -56,7 +56,10 @@ def main() -> None:
         "No supported depth texture format", "Shadowmapentityanimated", "Chunkshadowmap",
         "DoRender3DOpaqueBatched", "ConfigureChunkShadowProgram",
         "render.UseSSBOs", "EnumShaderProgram.Chunkshadowmap_NoSSBOs",
-        "TryGetEntityAtlasTextureInfo",
+        "TryGetEntityAtlasTextureInfo", "failureReason", "EntityTextureAtlas is null",
+        "AtlasTextures collection is null", "entityCaptureEnabled",
+        "Entity silhouettes skipped", "continuing native capture with {1} cached block casters.",
+        "_loggedNativeEntityUnavailable", "block-only entity-atlas fallback",
         'GetProperty("AtlasTextures")',
         'GetProperty("EntityTextureAtlas")',
         'GetProperty("TextureId")',
@@ -124,6 +127,13 @@ def main() -> None:
     ):
         assert token in source, f"missing camera-origin compensation: {token}"
 
+    # Entity silhouettes are conditional on the atlas, but cached block casters
+    # must still be drawn when that optional entity path is unavailable.
+    capture_start = source.index("bool entityCaptureEnabled = entityAtlasReady && entityProgram != null;")
+    entity_branch = source.index("if (entityCaptureEnabled)", capture_start)
+    block_draw = source.index("DrawBlockShadowCasters(blockProgram, camera, render);", entity_branch)
+    assert "else if (!_loggedNativeEntityUnavailable)" in source[entity_branch:block_draw]
+    assert "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);" in source[block_draw - 500:block_draw]
     # The renderer's preparation pass uses the chunk shader for attachments;
     # the skinned body pass uses the animated entity shader.
     assert "preparationProgram.Use()" in source
@@ -255,7 +265,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.14 reflection-only entity atlas access, SSBO-aware shaders, texel snapping and safe depth capture")
+    print("PASS: CARL Shadows 0.6.15 block-only atlas fallback, reflection-only entity atlas access, SSBO-aware shaders and stable depth capture")
 
 
 if __name__ == "__main__":
