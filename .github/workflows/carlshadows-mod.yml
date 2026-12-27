@@ -79,7 +79,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Fixes Vintage Story 1.22.8 MeshData float vertex coordinates and triangle index calls; retains voxel terrain occlusion and projected animated creature silhouettes. No APK rebuild.",
+              "notes": "Fixes animated entity shadow centering and missing terrain cells; block-aligned quads, frame-budgeted DDA terrain sampling and lower-frequency entity mesh updates. No APK rebuild.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

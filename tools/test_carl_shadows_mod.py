@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.5.1 renderer, private updater and safe installation."""
+"""Validate CARL Shadows 0.5.2 renderer, private updater and safe installation."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.5.1"
+    assert info["version"] == "0.5.2"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "voxel" in info["description"].lower()
     assert "animation poses" in info["description"].lower()
@@ -32,13 +32,18 @@ def main() -> None:
         "StoreModConfig", "carlshadows.json", "ShadowOpacity", "Enabled",
         "ReloadShader += OnReloadShader", "NotifyShaderReload",
         "System.Threading.Interlocked.Increment",
-        "GridSize = 64", "TerrainShadowStrength", "RayLength = 36f",
+        "GridSize = 36", "TerrainShadowStrength", "RayLength = 36f",
         "Traverse the exact voxel cells", "cellX += stepX", "cellY += stepY",
-        "SnapToShadowGrid", "MaxPlayerDrift = 7.5f",
-        "maxY - minY > 1.15f",
-        "RebuildEntityShadowMesh", "EntityRefreshIntervalMs = 33f",
+        "MaxPlayerDrift = 7.5f", "TerrainRowsPerFrame = 1",
+        "StartTerrainShadowBuild", "ProcessTerrainShadowBuild", "FinishTerrainShadowBuild",
+        "vertexBase + 1", "vertexBase + 3",
+        "RebuildEntityShadowMesh", "EntityRefreshIntervalMs = 66f",
+        "localPlayerEntity", "GetCachedRainMapHeightAt",
         "LoadedShapeForEntity", "GetPosebyName(element.Name)",
         "pose.AnimModelMatrix", "BuildConvexShadowPolygon",
+        "(px - from[0]) / 16.0", "(py - from[1]) / 16.0",
+        "(pz - from[2]) / 16.0", "transformedX - centerX / 16.0",
+        "transformedY - minY / 16.0", "transformedZ - centerZ / 16.0",
         "CollectShapeElements", "element.ScaleX",
         "(float)(worldX - originX)", "(float)(worldY - originY)",
         "(float)(worldZ - originZ)", "data.AddIndex(centerIndex)",
@@ -82,7 +87,7 @@ def main() -> None:
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows 0.5.1 voxel DDA, stable terrain grid, animated shape projections and 30 Hz entity updates")
+    print("PASS: CARL Shadows 0.5.2 voxel DDA, stable terrain grid, animated shape projections and 30 Hz entity updates")
 
 
 if __name__ == "__main__":

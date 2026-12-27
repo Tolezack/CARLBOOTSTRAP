@@ -115,18 +115,46 @@ namespace CarlShadows
 
     internal sealed class CarlShadowsRenderer : IRenderer
     {
-        private const int GridSize = 64;
+        // One cell per world block. Each cell owns a flat quad at its own height,
+        // so height-map steps cannot delete whole patches or stretch across cliffs.
+        private const int GridSize = 36;
         private const float GridRadius = 18f;
         private const float RayLength = 36f;
         private const float RefreshIntervalMs = 650f;
         private const float MaxPlayerDrift = 7.5f;
-        private const float EntityRefreshIntervalMs = 33f;
-        private const int MaxEntityShadows = 20;
-        private const int MaxShapePartsPerEntity = 24;
-        private const int MaxShadowPolygons = 240;
+        private const int TerrainRowsPerFrame = 1;
+        private const float EntityRefreshIntervalMs = 66f;
+        private const int MaxEntityShadows = 12;
+        private const int MaxShapePartsPerEntity = 18;
+        private const int MaxShadowPolygons = 144;
         private const float EntityShadowStrength = 0.74f;
         private const float TerrainShadowStrength = 0.96f;
         private static int _programSequence;
+
+        private sealed class TerrainBuildState
+        {
+            public readonly double OriginX;
+            public readonly double OriginY;
+            public readonly double OriginZ;
+            public readonly float SunX;
+            public readonly float SunY;
+            public readonly float SunZ;
+            public readonly float[] RawShadowMask = new float[GridSize * GridSize];
+            public readonly int[] SurfaceHeights = new int[GridSize * GridSize];
+            public int NextRow;
+
+            public TerrainBuildState(
+                double originX, double originY, double originZ,
+                float sunX, float sunY, float sunZ)
+            {
+                OriginX = originX;
+                OriginY = originY;
+                OriginZ = originZ;
+                SunX = sunX;
+                SunY = sunY;
+                SunZ = sunZ;
+            }
+        }
 
         private const string VertexShaderSource = @"#version 330 core
 layout(location = 0) in vec3 vertexPosition;
@@ -162,6 +190,9 @@ void main()
         private IShaderProgram _program;
         private MeshRef _terrainShadowMesh;
         private MeshRef _entityShadowMesh;
+        private TerrainBuildState _terrainBuild;
+        private readonly Dictionary<long, int> _entityGroundHeightCache =
+            new Dictionary<long, int>(2048);
         private double _entityMeshOriginX;
         private double _entityMeshOriginY;
         private double _entityMeshOriginZ;
@@ -277,6 +308,7 @@ void main()
                 // The height-map APIs used by this prototype describe the main world only.
                 if (player.Pos.Dimension != 0)
                 {
+                    _terrainBuild = null;
                     DeleteTerrainMesh();
                     DeleteEntityShadowMesh();
                     _hasGeneratedAtLeastOnce = true;
@@ -287,6 +319,7 @@ void main()
                 IClientGameCalendar calendar = _api.World.Calendar as IClientGameCalendar;
                 if (calendar == null)
                 {
+                    _terrainBuild = null;
                     DeleteTerrainMesh();
                     DeleteEntityShadowMesh();
                     _hasGeneratedAtLeastOnce = true;
@@ -317,6 +350,7 @@ void main()
                 // No direct sunlight below the horizon: remove the daytime terrain overlay.
                 if (daylight <= 0.015f || sunY <= 0.015f)
                 {
+                    _terrainBuild = null;
                     DeleteTerrainMesh();
                     DeleteEntityShadowMesh();
                     _lastEntityRefreshMs = now;
@@ -331,8 +365,9 @@ void main()
                     return;
                 }
 
-                double dx = player.Pos.X - _meshOriginX;
-                double dz = player.Pos.Z - _meshOriginZ;
+                // _meshOriginX/Z are the lower-left block-cell corner of the grid.
+                double dx = player.Pos.X - (_meshOriginX + GridRadius);
+                double dz = player.Pos.Z - (_meshOriginZ + GridRadius);
                 bool recenter = !_hasGeneratedAtLeastOnce
                     || dx * dx + dz * dz >= MaxPlayerDrift * MaxPlayerDrift;
                 float sunDeltaX = sunX - _lastSunX;
@@ -341,14 +376,17 @@ void main()
                 bool sunMoved = float.IsNaN(_lastSunX)
                     || sunDeltaX * sunDeltaX + sunDeltaY * sunDeltaY + sunDeltaZ * sunDeltaZ > 0.0008f;
 
-                if (recenter || sunMoved || now - _lastRefreshMs >= (long)RefreshIntervalMs)
+                // DDA sampling is deliberately spread over frames. The old 64x64
+                // build queried thousands of voxel cells synchronously in one frame.
+                if (_terrainBuild == null
+                    && (recenter || sunMoved || now - _lastRefreshMs >= (long)RefreshIntervalMs))
                 {
-                    float spacing = (GridRadius * 2f) / (GridSize - 1);
-                    double originX = recenter ? SnapToShadowGrid(player.Pos.X, spacing) : _meshOriginX;
-                    double originZ = recenter ? SnapToShadowGrid(player.Pos.Z, spacing) : _meshOriginZ;
-                    double originY = recenter ? player.Pos.Y : _meshOriginY;
-                    RebuildTerrainShadowMesh(originX, originY, originZ, sunX, sunY, sunZ, daylight, now);
+                    double originX = Math.Floor(player.Pos.X - GridRadius);
+                    double originZ = Math.Floor(player.Pos.Z - GridRadius);
+                    StartTerrainShadowBuild(originX, player.Pos.Y, originZ, sunX, sunY, sunZ);
                 }
+
+                if (_terrainBuild != null) ProcessTerrainShadowBuild();
 
                 if (now - _lastEntityRefreshMs >= (long)EntityRefreshIntervalMs)
                 {
@@ -418,25 +456,50 @@ void main()
             }
         }
 
-        private static double SnapToShadowGrid(double coordinate, float spacing)
-        {
-            return Math.Round(coordinate / spacing) * spacing;
-        }
-
-        private void RebuildTerrainShadowMesh(
+        private void StartTerrainShadowBuild(
             double originX,
             double originY,
             double originZ,
             float sunX,
             float sunY,
-            float sunZ,
-            float daylight,
-            long now)
+            float sunZ)
         {
-            MeshData meshData = BuildTerrainMesh(
-                originX, originY, originZ,
-                sunX, sunY, sunZ);
+            _terrainBuild = new TerrainBuildState(
+                originX, originY, originZ, sunX, sunY, sunZ);
+        }
 
+        private void ProcessTerrainShadowBuild()
+        {
+            TerrainBuildState build = _terrainBuild;
+            if (build == null) return;
+
+            IBlockAccessor blocks = _api.World.BlockAccessor;
+            int endRow = Math.Min(GridSize, build.NextRow + TerrainRowsPerFrame);
+            for (int z = build.NextRow; z < endRow; z++)
+            {
+                int worldZ = (int)build.OriginZ + z;
+                for (int x = 0; x < GridSize; x++)
+                {
+                    int index = z * GridSize + x;
+                    int worldX = (int)build.OriginX + x;
+                    int topBlockY = blocks.GetRainMapHeightAt(worldX, worldZ);
+                    int surfaceY = Math.Max(1, topBlockY + 1);
+
+                    build.SurfaceHeights[index] = surfaceY;
+                    build.RawShadowMask[index] = IsPointOccluded(
+                        blocks, worldX, surfaceY, worldZ,
+                        build.SunX, build.SunY, build.SunZ)
+                        ? TerrainShadowStrength : 0f;
+                }
+            }
+
+            build.NextRow = endRow;
+            if (build.NextRow >= GridSize) FinishTerrainShadowBuild(build);
+        }
+
+        private void FinishTerrainShadowBuild(TerrainBuildState build)
+        {
+            MeshData meshData = BuildTerrainMesh(build);
             MeshRef newMesh = null;
             try
             {
@@ -449,36 +512,32 @@ void main()
 
             MeshRef previousMesh = _terrainShadowMesh;
             _terrainShadowMesh = newMesh;
-            _meshOriginX = originX;
-            _meshOriginY = originY;
-            _meshOriginZ = originZ;
-            _lastRefreshMs = now;
-            _lastSunX = sunX;
-            _lastSunY = sunY;
-            _lastSunZ = sunZ;
+            _meshOriginX = build.OriginX;
+            _meshOriginY = build.OriginY;
+            _meshOriginZ = build.OriginZ;
+            _lastRefreshMs = _api.ElapsedMilliseconds;
+            _lastSunX = build.SunX;
+            _lastSunY = build.SunY;
+            _lastSunZ = build.SunZ;
             _hasGeneratedAtLeastOnce = true;
+            if (ReferenceEquals(_terrainBuild, build)) _terrainBuild = null;
 
             if (previousMesh != null) _api.Render.DeleteMesh(previousMesh);
 
             if (!_loggedSunVector)
             {
                 _api.Logger.Notification(
-                    "[CARL Shadows] Stable world grid; sun ({0:F3}, {1:F3}, {2:F3}), daylight {3:F2}.",
-                    sunX, sunY, sunZ, daylight);
+                    "[CARL Shadows] Block-cell shadow grid ready; sun ({0:F3}, {1:F3}, {2:F3}).",
+                    build.SunX, build.SunY, build.SunZ);
                 _loggedSunVector = true;
             }
         }
 
-        private MeshData BuildTerrainMesh(
-            double originX,
-            double originY,
-            double originZ,
-            float sunX,
-            float sunY,
-            float sunZ)
+        private MeshData BuildTerrainMesh(TerrainBuildState build)
         {
-            int vertexCount = GridSize * GridSize;
-            int indexCount = (GridSize - 1) * (GridSize - 1) * 6;
+            int cellCount = GridSize * GridSize;
+            int vertexCount = cellCount * 4;
+            int indexCount = cellCount * 6;
             MeshData data = new MeshData(vertexCount, indexCount, false, true, true, false);
             data.mode = EnumDrawMode.Triangles;
             data.XyzStatic = true;
@@ -486,79 +545,42 @@ void main()
             data.RgbaStatic = true;
             data.IndicesStatic = true;
 
-            float spacing = (GridRadius * 2f) / (GridSize - 1);
-            float half = (GridSize - 1) * 0.5f;
-            IBlockAccessor blocks = _api.World.BlockAccessor;
+            float[] softenedMask = SoftenShadowMask(build.RawShadowMask);
             byte[] vertexColor = new byte[] { 2, 3, 2, 0 };
-            float[] rawShadowMask = new float[vertexCount];
-            float[] surfaceHeights = new float[vertexCount];
 
-            // Sample the actual voxel grid at sub-block intervals. The former
-            // 32x32 mesh and 1.25-block ray step missed narrow casters and smeared
-            // the result into low-contrast dark strips.
+            // Each world block receives its own flat quad at that column's actual
+            // rain-map surface. This removes the old height-threshold holes and
+            // prevents interpolation from stretching a shadow across a cliff.
             for (int z = 0; z < GridSize; z++)
             {
                 for (int x = 0; x < GridSize; x++)
                 {
-                    int index = z * GridSize + x;
-                    float localX = (x - half) * spacing;
-                    float localZ = (z - half) * spacing;
-                    double sampleX = originX + localX;
-                    double sampleZ = originZ + localZ;
-                    int worldX = (int)Math.Floor(sampleX);
-                    int worldZ = (int)Math.Floor(sampleZ);
-                    int topBlockY = blocks.GetRainMapHeightAt(worldX, worldZ);
-                    int surfaceY = Math.Max(1, topBlockY + 1);
-
-                    surfaceHeights[index] = (float)(surfaceY + 0.045 - originY);
-                    rawShadowMask[index] = IsPointOccluded(
-                        blocks, worldX, surfaceY, worldZ, sunX, sunY, sunZ)
-                        ? TerrainShadowStrength : 0f;
-                }
-            }
-
-            float[] softenedMask = SoftenShadowMask(rawShadowMask);
-            for (int z = 0; z < GridSize; z++)
-            {
-                for (int x = 0; x < GridSize; x++)
-                {
-                    int index = z * GridSize + x;
+                    int cellIndex = z * GridSize + x;
+                    int vertexBase = cellIndex * 4;
                     float edgeDistance = Math.Min(
                         Math.Min(x, GridSize - 1 - x),
                         Math.Min(z, GridSize - 1 - z));
-                    float edgeFade = SmoothStep(0f, 4f, edgeDistance);
-                    float alpha = softenedMask[index] * edgeFade;
+                    float edgeFade = SmoothStep(0f, 3f, edgeDistance);
+                    float alpha = softenedMask[cellIndex] * edgeFade;
                     vertexColor[3] = (byte)Math.Max(0, Math.Min(255,
                         (int)Math.Round(alpha * 255f)));
-                    data.AddVertex(
-                        (x - half) * spacing,
-                        surfaceHeights[index],
-                        (z - half) * spacing,
-                        x / (float)(GridSize - 1),
-                        z / (float)(GridSize - 1),
-                        vertexColor);
-                }
-            }
 
-            // Avoid stretched triangles between cliff levels. Only join adjacent
-            // samples when they belong to the same local top surface.
-            for (int z = 0; z < GridSize - 1; z++)
-            {
-                for (int x = 0; x < GridSize - 1; x++)
-                {
-                    int a = z * GridSize + x;
-                    int b = a + 1;
-                    int c = a + GridSize + 1;
-                    int d = a + GridSize;
-                    float minY = Math.Min(Math.Min(surfaceHeights[a], surfaceHeights[b]),
-                        Math.Min(surfaceHeights[c], surfaceHeights[d]));
-                    float maxY = Math.Max(Math.Max(surfaceHeights[a], surfaceHeights[b]),
-                        Math.Max(surfaceHeights[c], surfaceHeights[d]));
-                    float maxAlpha = Math.Max(Math.Max(softenedMask[a], softenedMask[b]),
-                        Math.Max(softenedMask[c], softenedMask[d]));
-                    if (maxY - minY > 1.15f || maxAlpha < 0.015f) continue;
+                    float x0 = x - GridRadius;
+                    float z0 = z - GridRadius;
+                    float surfaceY = build.SurfaceHeights[cellIndex] + 0.045f
+                        - (float)build.OriginY;
 
-                    data.AddIndices(a, d, c, a, c, b);
+                    data.AddVertex(x0, surfaceY, z0, 0f, 0f, vertexColor);
+                    data.AddVertex(x0, surfaceY, z0 + 1f, 0f, 0f, vertexColor);
+                    data.AddVertex(x0 + 1f, surfaceY, z0 + 1f, 0f, 0f, vertexColor);
+                    data.AddVertex(x0 + 1f, surfaceY, z0, 0f, 0f, vertexColor);
+
+                    if (alpha >= 0.015f)
+                    {
+                        data.AddIndices(
+                            vertexBase, vertexBase + 1, vertexBase + 2,
+                            vertexBase, vertexBase + 2, vertexBase + 3);
+                    }
                 }
             }
 
@@ -604,11 +626,28 @@ void main()
                 48f);
             if (nearbyEntities == null) return shadows;
 
+            EntityAgent localPlayerEntity = _api.World?.Player?.Entity;
+            if (localPlayerEntity != null && nearbyEntities.Length > 0)
+            {
+                // Keep the local player ahead of distant creatures when the query
+                // reaches its entity cap, even in first person when IsRendered is false.
+                for (int i = 0; i < nearbyEntities.Length; i++)
+                {
+                    if (!ReferenceEquals(nearbyEntities[i], localPlayerEntity)) continue;
+                    Entity first = nearbyEntities[0];
+                    nearbyEntities[0] = nearbyEntities[i];
+                    nearbyEntities[i] = first;
+                    break;
+                }
+            }
+
             int acceptedEntities = 0;
             foreach (Entity entity in nearbyEntities)
             {
                 if (acceptedEntities >= MaxEntityShadows || shadows.Count >= MaxShadowPolygons) break;
-                if (entity == null || entity.Pos == null || !entity.IsRendered || !entity.IsCreature) continue;
+                bool isLocalPlayer = ReferenceEquals(entity, localPlayerEntity);
+                if (entity == null || entity.Pos == null
+                    || (!entity.IsRendered && !isLocalPlayer) || !entity.IsCreature) continue;
                 if (entity.Pos.Dimension != 0) continue;
 
                 double entityDx = entity.Pos.X - originX;
@@ -617,7 +656,7 @@ void main()
 
                 int floorX = (int)Math.Floor(entity.Pos.X);
                 int floorZ = (int)Math.Floor(entity.Pos.Z);
-                double groundY = blocks.GetRainMapHeightAt(floorX, floorZ) + 1.0;
+                double groundY = GetCachedRainMapHeightAt(blocks, floorX, floorZ) + 1.0;
                 Shape shape = entity.Properties != null && entity.Properties.Client != null
                     ? entity.Properties.Client.LoadedShapeForEntity : null;
                 bool addedShape = false;
@@ -773,21 +812,27 @@ void main()
                 if (animationMatrix != null)
                 {
                     // Shape coordinates are authored in sixteenths of a block.
-                    double modelX = px / 16.0;
-                    double modelY = py / 16.0;
-                    double modelZ = pz / 16.0;
-                    localX = animationMatrix[0] * modelX
+                    // AnimModelMatrix already contains this element's From offset
+                    // and every parent transform. Feed it element-local corner
+                    // coordinates, then recenter the complete model on the entity.
+                    double modelX = (px - from[0]) / 16.0;
+                    double modelY = (py - from[1]) / 16.0;
+                    double modelZ = (pz - from[2]) / 16.0;
+                    double transformedX = animationMatrix[0] * modelX
                         + animationMatrix[4] * modelY
                         + animationMatrix[8] * modelZ
                         + animationMatrix[12];
-                    localY = animationMatrix[1] * modelX
+                    double transformedY = animationMatrix[1] * modelX
                         + animationMatrix[5] * modelY
                         + animationMatrix[9] * modelZ
                         + animationMatrix[13];
-                    localZ = animationMatrix[2] * modelX
+                    double transformedZ = animationMatrix[2] * modelX
                         + animationMatrix[6] * modelY
                         + animationMatrix[10] * modelZ
                         + animationMatrix[14];
+                    localX = transformedX - centerX / 16.0;
+                    localY = transformedY - minY / 16.0;
+                    localZ = transformedZ - centerZ / 16.0;
                 }
                 else
                 {
@@ -950,6 +995,16 @@ void main()
             return (b.X - a.X) * (c.Z - a.Z) - (b.Z - a.Z) * (c.X - a.X);
         }
 
+        private int GetCachedRainMapHeightAt(IBlockAccessor blocks, int worldX, int worldZ)
+        {
+            long key = ((long)worldX << 32) | (uint)worldZ;
+            int height;
+            if (_entityGroundHeightCache.TryGetValue(key, out height)) return height;
+            height = blocks.GetRainMapHeightAt(worldX, worldZ);
+            _entityGroundHeightCache[key] = height;
+            return height;
+        }
+
         private void RebuildEntityShadowMesh(
             EntityAgent player,
             float sunX,
@@ -967,6 +1022,7 @@ void main()
             double originX = player.Pos.X;
             double originY = player.Pos.Y;
             double originZ = player.Pos.Z;
+            _entityGroundHeightCache.Clear();
             List<ShadowPolygon> polygons = CollectEntityShadows(
                 originX, originY, originZ, sunX, sunY, sunZ);
             _lastEntityRefreshMs = now;
@@ -1018,8 +1074,8 @@ void main()
                     {
                         float worldX = centerX + (polygon.X[i] - centerX) * scales[ring];
                         float worldZ = centerZ + (polygon.Z[i] - centerZ) * scales[ring];
-                        int groundBlockY = blocks.GetRainMapHeightAt(
-                            (int)Math.Floor(worldX), (int)Math.Floor(worldZ));
+                        int groundBlockY = GetCachedRainMapHeightAt(
+                            blocks, (int)Math.Floor(worldX), (int)Math.Floor(worldZ));
                         float worldY = groundBlockY + 1.055f;
                         color[3] = (byte)Math.Max(0, Math.Min(255,
                             (int)Math.Round(alphas[ring] * polygon.Strength * 255f)));
@@ -1033,8 +1089,8 @@ void main()
                 }
 
                 int centerIndex = vertexBase + count * 3;
-                int centerGroundY = blocks.GetRainMapHeightAt(
-                    (int)Math.Floor(centerX), (int)Math.Floor(centerZ));
+                int centerGroundY = GetCachedRainMapHeightAt(
+                    blocks, (int)Math.Floor(centerX), (int)Math.Floor(centerZ));
                 color[3] = (byte)Math.Max(0, Math.Min(255,
                     (int)Math.Round(0.60f * polygon.Strength * 255f)));
                 data.AddVertex(

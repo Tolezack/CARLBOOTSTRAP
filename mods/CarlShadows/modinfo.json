@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Independent simulated shadows for terrain and nearby creatures. Uses a higher-resolution CPU voxel occlusion mask with stable world-grid anchoring, exact voxel ray traversal and projected creature shape silhouettes using current animation poses where available. Does not use the Vintage Story native shadow-map pipeline; keep native shadow-map quality disabled for this mode.",
+  "description": "Independent simulated terrain and creature shadows. Uses block-aligned surface quads, frame-budgeted voxel occlusion sampling and correctly centered hierarchical animation-pose projections. Does not use the Vintage Story native shadow-map pipeline.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.5.1",
+  "version": "0.5.2",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
