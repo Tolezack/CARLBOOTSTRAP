@@ -33,6 +33,7 @@ import android.widget.Toast;
 import org.json.JSONObject;
 
 import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -43,15 +44,19 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.file.Files;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipInputStream;
 
 import git.artdeell.dnbootstrap.io.IOUtil;
 
@@ -60,6 +65,11 @@ public final class CarlCatalogActivity extends Activity {
     private static final String VERSIONS_URL = "https://www.vsversions.com/";
     private static final String MODS_URL = "https://mods.vintagestory.at/list/mod";
     private static final long MAX_MOD_BYTES = 512L * 1024L * 1024L;
+    private static final String CARL_SHADOWS_BRANCH = "carlshadows-updates";
+    private static final String CARL_SHADOWS_API_ROOT =
+            "https://api.github.com/repos/Tolezack/CARLBOOTSTRAP/contents/";
+    private static final long MAX_CARL_SHADOWS_ARCHIVE_BYTES = 16L * 1024L * 1024L;
+    private static final long MAX_CARL_SHADOWS_UNPACKED_BYTES = 32L * 1024L * 1024L;
     private static final long MAX_VERSION_ARCHIVE_BYTES = 2L * 1024L * 1024L * 1024L;
     private static final long MAX_VERSION_FILE_BYTES = 3L * 1024L * 1024L * 1024L;
     private static final long MAX_VERSION_UNPACKED_BYTES = 8L * 1024L * 1024L * 1024L;
@@ -1006,16 +1016,351 @@ public final class CarlCatalogActivity extends Activity {
         }
 
         new AlertDialog.Builder(this)
-                .setTitle(managed ? "Atualizar CARL Shadows" : "Criar CARL Shadows")
-                .setMessage((managed
-                        ? "Atualizar os arquivos do CARL Shadows"
-                        : "Criar o mod CARL Shadows diretamente na pasta Mods")
-                        + " da instância ativa?\n\n"
-                        + "Nenhum ZIP será baixado. O mod só será carregado na próxima inicialização do jogo.")
+                .setTitle(managed ? "Atualizar CARL Shadows" : "Instalar CARL Shadows")
+                .setMessage(managed
+                        ? "Buscar a versão mais recente na branch privada " + CARL_SHADOWS_BRANCH
+                            + ", conferir o SHA-256 e substituir somente o CARL Shadows desta instância?\n\n"
+                            + "O APK, os outros mods, as configurações e os mundos não serão alterados."
+                        : "Criar o CARL Shadows incluído neste APK na pasta Mods da instância ativa?\n\n"
+                            + "O mod será carregado na próxima inicialização do Vintage Story.")
                 .setNegativeButton("CANCELAR", null)
-                .setPositiveButton(managed ? "ATUALIZAR" : "CRIAR MOD",
-                        (dialog, which) -> installCarlShadowsLocally())
+                .setPositiveButton(managed ? "BAIXAR E ATUALIZAR" : "CRIAR MOD",
+                        (dialog, which) -> {
+                            if (managed) updateCarlShadowsFromGitHub();
+                            else installCarlShadowsLocally();
+                        })
                 .show();
+    }
+
+    /**
+     * Downloads the private mod manifest and ZIP using the encrypted GitHub token
+     * already configured for diagnostic uploads. The APK itself is never downloaded.
+     */
+    private void updateCarlShadowsFromGitHub() {
+        if (downloading || installingLocalMod) {
+            setStatus("Já existe uma instalação ou download de mod em andamento.");
+            return;
+        }
+
+        downloading = true;
+        installingLocalMod = true;
+        postTransferProgress("Consultando a versão do CARL Shadows no GitHub privado...", 0L, -1L);
+        new Thread(() -> {
+            String error = null;
+            String resultMessage = null;
+            try {
+                File root = modsFolder().getCanonicalFile();
+                File target = new File(root, "CarlShadows");
+                if (!target.getCanonicalFile().getParentFile().equals(root)
+                        || !isManagedCarlShadows(target)) {
+                    throw new IOException("A pasta atual não é um CARL Shadows gerenciado pelo launcher.");
+                }
+
+                File installedInfoFile = new File(target, "modinfo.json");
+                JSONObject installedInfo = CarlJson5.parseObject(Files.readAllBytes(installedInfoFile.toPath()));
+                String installedVersion = installedInfo.optString("version", "0.0.0");
+
+                String token = CarlGitHubLogUploader.tokenForUpdateChecks(getApplicationContext());
+                byte[] manifestBytes = fetchPrivateCarlShadowsFile("update.json", token, 128 * 1024);
+                JSONObject manifest = new JSONObject(new String(manifestBytes,
+                        java.nio.charset.StandardCharsets.UTF_8));
+
+                if (manifest.optInt("schema", 0) != 1
+                        || !"carlshadows".equals(manifest.optString("modid", ""))
+                        || !"1.22.8".equals(manifest.optString("gameVersion", ""))) {
+                    throw new IOException("O manifesto do CARL Shadows tem identidade ou versão de jogo inválida.");
+                }
+
+                String remoteVersion = manifest.optString("version", "");
+                if (!remoteVersion.matches("[0-9]+\\.[0-9]+\\.[0-9]+")) {
+                    throw new IOException("A versão publicada do CARL Shadows é inválida.");
+                }
+                String packageName = manifest.optString("package", "");
+                String expectedPackage = "CARLShadows-" + remoteVersion + ".zip";
+                if (!expectedPackage.equals(packageName)) {
+                    throw new IOException("O nome do pacote no manifesto não corresponde à versão publicada.");
+                }
+
+                String expectedDigest = manifest.optString("sha256", "").toLowerCase(Locale.ROOT);
+                if (!expectedDigest.matches("[0-9a-f]{64}")) {
+                    throw new IOException("O SHA-256 publicado para o CARL Shadows é inválido.");
+                }
+                long expectedSize = manifest.optLong("size", -1L);
+                if (expectedSize < 1L || expectedSize > MAX_CARL_SHADOWS_ARCHIVE_BYTES) {
+                    throw new IOException("O tamanho do pacote CARL Shadows está fora do limite permitido.");
+                }
+
+                int comparison = compareVersions(remoteVersion, installedVersion);
+                if (comparison <= 0) {
+                    resultMessage = comparison == 0
+                            ? "CARL Shadows " + installedVersion + " já está atualizado."
+                            : "A versão instalada (" + installedVersion
+                                + ") é mais recente que a publicada (" + remoteVersion + "). Nenhuma alteração foi feita.";
+                } else {
+                    postTransferProgress("Baixando CARL Shadows " + remoteVersion + "...", 0L, expectedSize);
+                    byte[] archive = fetchPrivateCarlShadowsFile(packageName, token,
+                            (int) MAX_CARL_SHADOWS_ARCHIVE_BYTES);
+                    if (archive.length != expectedSize) {
+                        throw new IOException("O ZIP baixado tem tamanho diferente do manifesto. A versão instalada foi preservada.");
+                    }
+
+                    String actualDigest = sha256Hex(archive);
+                    if (!expectedDigest.equals(actualDigest)) {
+                        throw new IOException("O SHA-256 do ZIP não confere. A versão instalada foi preservada.");
+                    }
+
+                    postTransferProgress("Download verificado. Instalando CARL Shadows "
+                            + remoteVersion + "...", archive.length, archive.length);
+                    installCarlShadowsArchive(archive, remoteVersion);
+                    resultMessage = "CARL Shadows atualizado para " + remoteVersion
+                            + ". Feche e abra o Vintage Story para carregar a nova versão.";
+                }
+            } catch (Exception exception) {
+                error = exception.getMessage() == null
+                        ? exception.getClass().getSimpleName() : exception.getMessage();
+            } finally {
+                downloading = false;
+                installingLocalMod = false;
+            }
+
+            final String failure = error;
+            final String success = resultMessage;
+            runOnUiThread(() -> {
+                if (failure == null) {
+                    finishTransfer(success);
+                    Toast.makeText(this, success, Toast.LENGTH_LONG).show();
+                    showModsTab(true);
+                } else {
+                    finishTransfer("Falha ao atualizar CARL Shadows: " + failure);
+                    new AlertDialog.Builder(this).setTitle("Falha ao atualizar CARL Shadows")
+                            .setMessage(failure)
+                            .setPositiveButton("OK", null).show();
+                }
+            });
+        }, "CarlShadowsGitHubUpdate").start();
+    }
+
+    private byte[] fetchPrivateCarlShadowsFile(String fileName, String token, int maximumBytes)
+            throws IOException {
+        if (!"update.json".equals(fileName)
+                && !fileName.matches("CARLShadows-[0-9]+\\.[0-9]+\\.[0-9]+\\.zip")) {
+            throw new IOException("Nome de arquivo CARL Shadows não autorizado.");
+        }
+
+        String address = CARL_SHADOWS_API_ROOT + fileName + "?ref=" + CARL_SHADOWS_BRANCH;
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(address).openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(45000);
+            connection.setUseCaches(false);
+            connection.setInstanceFollowRedirects(false);
+            connection.setRequestProperty("Accept", "application/vnd.github.raw+json");
+            connection.setRequestProperty("Authorization", "Bearer " + token);
+            connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+            connection.setRequestProperty("User-Agent", "CARLBOOTSTRAP-Android");
+
+            int code = connection.getResponseCode();
+            if (code != 200) {
+                String detail = "";
+                InputStream response = code >= 400 ? connection.getErrorStream() : null;
+                if (response != null) {
+                    try (InputStream input = response) {
+                        ByteArrayOutputStream output = new ByteArrayOutputStream();
+                        byte[] buffer = new byte[2048];
+                        int read;
+                        while ((read = input.read(buffer)) != -1 && output.size() < 8192) {
+                            output.write(buffer, 0, read);
+                        }
+                        detail = new String(output.toByteArray(),
+                                java.nio.charset.StandardCharsets.UTF_8);
+                    } catch (Exception ignored) {}
+                }
+                if (code == 401) {
+                    throw new IOException("Token do GitHub inválido ou expirado. Reconfigure GitHub Privado nas configurações.");
+                }
+                if (code == 403) {
+                    throw new IOException("GitHub respondeu HTTP 403. O token precisa ter Contents: Read and write e acesso ao CARLBOOTSTRAP.");
+                }
+                if (code == 404) {
+                    throw new IOException("Pacote não encontrado na branch privada " + CARL_SHADOWS_BRANCH
+                            + ". Verifique o acesso do token ao repositório.");
+                }
+                if (code >= 300 && code < 400) {
+                    throw new IOException("O GitHub tentou redirecionar o download do mod; a resposta foi bloqueada por segurança.");
+                }
+                throw new IOException("GitHub respondeu HTTP " + code
+                        + (detail.isEmpty() ? "." : ": " + detail));
+            }
+
+            long contentLength = connection.getContentLengthLong();
+            if (contentLength > maximumBytes) {
+                throw new IOException("Arquivo remoto ultrapassa o limite permitido.");
+            }
+            try (InputStream input = connection.getInputStream();
+                 ByteArrayOutputStream output = new ByteArrayOutputStream(
+                         contentLength > 0 ? (int) contentLength : 8192)) {
+                byte[] buffer = new byte[16 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, count);
+                    if (output.size() > maximumBytes) {
+                        throw new IOException("Download do CARL Shadows excedeu o limite permitido.");
+                    }
+                }
+                if (output.size() == 0) throw new IOException("O GitHub retornou um arquivo vazio.");
+                return output.toByteArray();
+            }
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private String sha256Hex(byte[] data) throws IOException {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(data);
+            StringBuilder result = new StringBuilder(digest.length * 2);
+            for (byte value : digest) {
+                result.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+            }
+            return result.toString();
+        } catch (Exception error) {
+            throw new IOException("Não foi possível calcular o SHA-256 do pacote.", error);
+        }
+    }
+
+    private int compareVersions(String first, String second) throws IOException {
+        try {
+            String[] a = first.split("\\.");
+            String[] b = second.split("\\.");
+            for (int i = 0; i < 3; i++) {
+                int left = Integer.parseInt(a[i]);
+                int right = Integer.parseInt(b[i]);
+                if (left != right) return left < right ? -1 : 1;
+            }
+            return 0;
+        } catch (Exception invalid) {
+            throw new IOException("A versão instalada do CARL Shadows é inválida.", invalid);
+        }
+    }
+
+    private void installCarlShadowsArchive(byte[] archive, String expectedVersion) throws IOException {
+        File folder = modsFolder();
+        if (!folder.isDirectory() && !folder.mkdirs()) {
+            throw new IOException("Não foi possível criar a pasta Mods da instância.");
+        }
+
+        File root = folder.getCanonicalFile();
+        File target = new File(root, "CarlShadows");
+        if (!target.getCanonicalFile().getParentFile().equals(root)
+                || !isManagedCarlShadows(target)) {
+            throw new IOException("A pasta CARL Shadows atual deixou de ser gerenciada; ela foi preservada.");
+        }
+
+        Set<String> expectedEntries = new HashSet<>(Arrays.asList(
+                "Mods/CarlShadows/modinfo.json",
+                "Mods/CarlShadows/README.md",
+                "Mods/CarlShadows/src/CarlShadowsModSystem.cs"));
+        Set<String> seenEntries = new HashSet<>();
+        File stage = File.createTempFile(".carlshadows-update-", "", root);
+        File backup = null;
+        boolean installed = false;
+        try {
+            if (!stage.delete() || !stage.mkdir()) {
+                throw new IOException("Não foi possível preparar a instalação temporária do mod.");
+            }
+
+            long totalBytes = 0L;
+            try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(archive))) {
+                ZipEntry entry;
+                byte[] buffer = new byte[16 * 1024];
+                while ((entry = zip.getNextEntry()) != null) {
+                    String name = entry.getName();
+                    if (entry.isDirectory() || !expectedEntries.contains(name) || !seenEntries.add(name)) {
+                        throw new IOException("O ZIP contém caminho inesperado ou entrada duplicada: " + name);
+                    }
+
+                    String relative = name.substring("Mods/CarlShadows/".length());
+                    File outputFile = new File(stage, relative);
+                    String stagePrefix = stage.getCanonicalPath() + File.separator;
+                    if (!outputFile.getCanonicalPath().startsWith(stagePrefix)) {
+                        throw new IOException("O ZIP tentou gravar fora da pasta temporária.");
+                    }
+                    File parent = outputFile.getParentFile();
+                    if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
+                        throw new IOException("Não foi possível criar a estrutura temporária do mod.");
+                    }
+
+                    long entryBytes = 0L;
+                    try (FileOutputStream output = new FileOutputStream(outputFile)) {
+                        int count;
+                        while ((count = zip.read(buffer)) != -1) {
+                            entryBytes += count;
+                            totalBytes += count;
+                            if (entryBytes > 8L * 1024L * 1024L
+                                    || totalBytes > MAX_CARL_SHADOWS_UNPACKED_BYTES) {
+                                throw new IOException("O conteúdo descompactado do mod excede o limite permitido.");
+                            }
+                            output.write(buffer, 0, count);
+                        }
+                        output.getFD().sync();
+                    }
+                    zip.closeEntry();
+                }
+            }
+
+            if (!seenEntries.equals(expectedEntries)) {
+                throw new IOException("O ZIP não contém todos os arquivos obrigatórios do CARL Shadows.");
+            }
+
+            File infoFile = new File(stage, "modinfo.json");
+            if (infoFile.length() <= 0 || infoFile.length() > 64 * 1024) {
+                throw new IOException("O modinfo.json publicado tem tamanho inválido.");
+            }
+            JSONObject info = new JSONObject(new String(Files.readAllBytes(infoFile.toPath()),
+                    java.nio.charset.StandardCharsets.UTF_8));
+            JSONObject dependencies = info.optJSONObject("dependencies");
+            if (!"carlshadows".equals(info.optString("modid", ""))
+                    || !"code".equalsIgnoreCase(info.optString("type", ""))
+                    || !"Client".equalsIgnoreCase(info.optString("side", ""))
+                    || !"1.22.8".equals(dependencies == null ? "" : dependencies.optString("game", ""))
+                    || !expectedVersion.equals(info.optString("version", ""))) {
+                throw new IOException("A identidade, dependência ou versão do mod baixado não passou na validação.");
+            }
+
+            File marker = new File(stage, ".carlbootstrap-managed");
+            try (FileOutputStream output = new FileOutputStream(marker)) {
+                output.write("CARLBOOTSTRAP managed mod - do not edit this marker\n"
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                output.getFD().sync();
+            }
+
+            if (target.exists()) {
+                backup = File.createTempFile(".carlshadows-previous-", "", root);
+                if (!backup.delete() || !target.renameTo(backup)) {
+                    throw new IOException("Não foi possível guardar a versão anterior do CARL Shadows.");
+                }
+            }
+
+            if (!stage.renameTo(target)) {
+                if (backup != null && backup.exists()) backup.renameTo(target);
+                throw new IOException("Não foi possível substituir o CARL Shadows na pasta Mods.");
+            }
+            installed = true;
+            stage = null;
+
+            if (backup != null && backup.exists()) {
+                deleteModTree(backup);
+                backup = null;
+            }
+        } finally {
+            if (stage != null && stage.exists()) deleteRecursivelyQuietly(stage);
+            if (!installed && backup != null && backup.exists() && !target.exists()) {
+                backup.renameTo(target);
+            }
+            if (installed && backup != null && backup.exists()) deleteRecursivelyQuietly(backup);
+        }
     }
 
     private void installCarlShadowsLocally() {
