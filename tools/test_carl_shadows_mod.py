@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.5.3 renderer, private updater and safe installation."""
+"""Validate CARL Shadows 0.5.4 renderer, Android compiler compatibility and updater."""
 from pathlib import Path
 import ast
 import json
@@ -19,10 +19,11 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.5.3"
+    assert info["version"] == "0.5.4"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "voxel" in info["description"].lower()
     assert "animation poses" in info["description"].lower()
+    assert "reflection-safe" in info["description"].lower()
 
     for token in (
         "RegisterRenderer", "EnumRenderStage.Opaque", "RegisterMemoryShaderProgram",
@@ -42,10 +43,15 @@ def main() -> None:
         "MaxEntityShadows = 8", "MaxShapePartsPerEntity = 48",
         "MaxShadowPolygons = 320", "localPlayerEntity", "GetCachedRainMapHeightAt",
         "LoadedShapeForEntity", "FindPoseForElement",
-        "ReferenceEquals(pose.ForElement, element)",
-        "GetShapeModelBounds", "BuildStaticElementModelMatrix",
-        "GetParentPath", "Mat4f.Mul(modelMatrix, modelMatrix, localTransform)",
-        "TransformModelPoint", "pose.AnimModelMatrix",
+        "ReferenceEquals(ReadReflectedProperty(pose, \"ForElement\"), element)",
+        "ReadReflectedProperty(pose, \"AnimModelMatrix\")",
+        "ReadReflectedProperty(animator, \"RootPoses\")",
+        "ReadReflectedProperty(pose, \"ChildElementPoses\")",
+        "GetReflectedCollectionCount", "GetReflectedCollectionItem",
+        "InvokeParentPath", "GetParentPath", "ReadReflectedMember",
+        "System.Reflection", "GetShapeModelBounds", "BuildStaticElementModelMatrix",
+        "Mat4f.Mul(modelMatrix, modelMatrix, localTransform)",
+        "TransformModelPoint",
         "BuildConvexShadowPolygon", "LogSlowEntityShadowUpdate",
         "Terrain update cost", "Entity shadow update took",
         "(float)(worldX - originX)", "(float)(worldY - originY)",
@@ -56,6 +62,9 @@ def main() -> None:
 
     assert "LoadedEntities.Values" not in source, "avoid exposing Dictionary<> to Android mod compiler"
     assert "GetPosebyName(element.Name)" not in source, "duplicate element names must not share the first pose"
+    assert "animator.RootPoses" not in source, "avoid direct API List<T> property signatures on Android"
+    assert "pose.ChildElementPoses" not in source, "avoid direct child List<T> API signatures on Android"
+    assert "element.GetParentPath()" not in source, "avoid direct API method returning List<T> on Android"
     assert "RotateShapeCorner" not in source, "static fallback must include the full parent hierarchy"
     assert "EvaluateEntityShadow" not in source, "generic elliptical mob shadows must stay removed"
     assert "|| _entityShadowMesh == null" not in source, "an empty entity list must not rebuild every frame"
@@ -92,7 +101,7 @@ def main() -> None:
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows 0.5.3 exact element poses, full hierarchy transforms, complete model bounds and render-cost diagnostics")
+    print("PASS: CARL Shadows 0.5.4 Android reflection-safe API collections, exact element poses, full hierarchy transforms and render-cost diagnostics")
 
 
 if __name__ == "__main__":
