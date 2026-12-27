@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.11 texel-snapped native silhouette capture stability and GLES compatibility."""
+"""Validate CARL Shadows 0.6.12 texel-snapped native silhouette stability and in-game compiler compatibility."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.11"
+    assert info["version"] == "0.6.12"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -93,7 +93,8 @@ def main() -> None:
         "IsDesktopOpenGl43OrNewer", "GLDepthMask(true)",
         "player.CameraPos", "ShadowMapResolution = 1024",
         "SilhouetteReceiverHeightOffset = 0.035f",
-        "render.ScissorStack != null",
+        "TryGetScissorStackState(render, out scissorWasActive)",
+        'GetProperty("ScissorStack")',
         "render.GlScissorFlag(false);",
         "if (scissorAdjusted) render.GlScissorFlag(restoreScissor);",
         "MaxBlockShadowCasters = 144",
@@ -181,6 +182,9 @@ def main() -> None:
     assert scissor_disable_index < clear_index
     assert "true,\n                    false);" in source[clear_index:clear_index + 300]
     assert "if (scissorAdjusted) render.GlScissorFlag(restoreScissor);" in source
+    assert "render.ScissorStack" not in source
+    assert 'PropertyInfo stackProperty = render.GetType().GetProperty("ScissorStack");' in source
+    assert "System.Collections.Generic.Stack<T>" in source
     assert "build.SurfaceHeights[index] + SilhouetteReceiverHeightOffset" in source
 
     # The native shader references preserve real joint transforms and alpha cutout.
@@ -239,7 +243,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.11 texel snapping, clean full-depth captures, complete entity capture guard and GLES compatibility")
+    print("PASS: CARL Shadows 0.6.12 texel snapping, clean depth clear, reflection-only scissor query and capture guard")
 
 
 if __name__ == "__main__":

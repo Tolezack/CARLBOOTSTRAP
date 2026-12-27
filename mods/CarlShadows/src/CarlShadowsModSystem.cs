@@ -1011,6 +1011,41 @@ void main()
             return result;
         }
 
+        private static bool TryGetScissorStackState(IRenderAPI render, out bool isActive)
+        {
+            isActive = false;
+            if (render == null) return false;
+
+            try
+            {
+                // Read ScissorStack by reflection. Its public API signature exposes
+                // System.Collections.Generic.Stack<T>, which is not referenced by
+                // the Vintage Story in-game mod compiler on all supported runtimes.
+                // Reflection keeps the optional state query without binding this mod
+                // to the generic collection assembly at compile time.
+                PropertyInfo stackProperty = render.GetType().GetProperty("ScissorStack");
+                if (stackProperty == null) return false;
+
+                object stack = stackProperty.GetValue(render, null);
+                if (stack == null) return true;
+
+                PropertyInfo countProperty = stack.GetType().GetProperty("Count");
+                if (countProperty == null) return false;
+
+                object count = countProperty.GetValue(stack, null);
+                if (count == null) return false;
+
+                isActive = Convert.ToInt32(count) > 0;
+                return true;
+            }
+            catch
+            {
+                // If the current renderer implementation cannot expose the stack,
+                // do not change scissor state because it could not be restored safely.
+                return false;
+            }
+        }
+
         private static void CreateTexelSnappedLightCamera(
             Vec3d camera,
             float sunX,
@@ -1162,10 +1197,14 @@ void main()
                 // A previous engine/mod pass can leave depth writes disabled or a
                 // partial scissor active, which would retain stale silhouettes.
                 render.GLDepthMask(true);
-                restoreScissor = render.ScissorStack != null
-                    && render.ScissorStack.Count > 0;
-                render.GlScissorFlag(false);
-                scissorAdjusted = true;
+                bool scissorWasActive;
+                bool scissorStateKnown = TryGetScissorStackState(render, out scissorWasActive);
+                restoreScissor = scissorWasActive;
+                if (scissorStateKnown)
+                {
+                    render.GlScissorFlag(false);
+                    scissorAdjusted = true;
+                }
                 render.ClearFrameBuffer(
                     buildFramebuffer,
                     new float[] { 1f, 1f, 1f, 1f },

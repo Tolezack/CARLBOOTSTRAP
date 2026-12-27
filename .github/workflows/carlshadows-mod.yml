@@ -16,6 +16,7 @@ on:
       - carlshadows-0.6.8-isolate-shadow-layers
       - carlshadows-0.6.9-native-flicker-isolation
       - carlshadows-0.6.11-texel-stability
+      - carlshadows-0.6.12-fix-scissor-compile
     paths:
       - 'mods/CarlShadows/**'
       - 'tools/test_carl_shadows_mod.py'
@@ -97,7 +98,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Stabilizes the private orthographic Native Silhouette map with light-space texel snapping, forces depth writes and disables scissor before clearing the depth attachment, rejects incomplete entity captures and reduces the native receiver lift. Voxel/DDA, game CSM settings and APK unchanged.",
+              "notes": "Fixes the 0.6.11 in-game compiler error by querying the scissor stack through reflection instead of binding System.Collections.Generic.Stack<T>; retains texel snapping, safe depth clearing, incomplete-capture rejection and reduced native receiver lift. Voxel/DDA, game CSM settings and APK unchanged.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
