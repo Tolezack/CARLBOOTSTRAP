@@ -1,4 +1,29 @@
-# CARL Shadows 0.6.27
+# CARL Shadows 0.6.28
+
+## 0.6.28 — Restaura o fallback Voxel quando Native não desenha
+
+- Corrige uma falha de caminho: o Voxel era construído somente em modo Voxel-only. Com Native e Voxel selecionados, o código criava apenas o receptor combinado; se o mapa Native estivesse inválido ou o receptor falhasse, o método retornava antes de desenhar também a máscara Voxel.
+- Agora a malha Voxel independente é construída sempre que `UseVoxelTerrainShadows=true`, e o shader Voxel é compilado mesmo com Native ligado.
+- O receptor Native é tentado primeiro. Se não conseguir desenhar, a malha Voxel é exibida como reserva. Quando Native desenha normalmente, as duas máscaras continuam combinadas no mesmo receptor, sem duplicar o overlay.
+- `NativeDebugView=true` continua isolando exclusivamente o Native em magenta e suprime o fallback Voxel durante esse teste. Para sombras normais, deixe `NativeDebugView=false`.
+- Não altera a projeção, a frequência de captura, o PCF, o bias nem o APK.
+
+## Configuração necessária para o fallback
+
+No arquivo `Mods/CarlShadows/carlshadows.json`, use:
+
+```json
+{
+  "Enabled": true,
+  "UseNativeSilhouetteShadows": true,
+  "UseVoxelTerrainShadows": true,
+  "EnableNativeDiagnostics": true,
+  "NativeDebugView": false
+}
+```
+
+Para testar apenas o Voxel, defina `UseNativeSilhouetteShadows=false` e mantenha `UseVoxelTerrainShadows=true`.
+
 
 ## 0.6.27 — Diagnóstico do flicker Native
 
