@@ -45,7 +45,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.29"
+    assert info["version"] == "0.6.30"
     assert info["dependencies"]["game"] == "1.22.8"
     # Native flicker diagnostics: counters, timing, texture-pair and projection deltas.
     assert "EnableNativeDiagnostics" in source
@@ -63,6 +63,15 @@ def main() -> None:
     assert "LogNativeDiagnostics(player, _api.ElapsedMilliseconds, sunX, sunY, sunZ);" in source
     assert "config.EnableNativeDiagnostics" in source
     assert "config.NativeDebugView" in source
+    assert "EnableInGameGui" in source
+    assert "RegisterHotKey" in source and "GlKeys.F7" in source
+    assert "class CarlShadowsSettingsDialog : GuiDialogGeneric" in source
+    assert "SyncNativeShadowToCamera" in source
+    assert "_syncNativeShadowToCamera" in source
+    assert "_nativeShadowRefreshMs" in source
+    assert "_voxelEntityRefreshMs" in source
+    assert "_terrainRefreshMs" in source
+    assert "SetValues(" in source and "Salvar configurações" in source
 
     # All mod-owned programs target Android OpenGL ES 3.0, not desktop GLSL 330.
     assert source.count('#version 300 es') == 4
