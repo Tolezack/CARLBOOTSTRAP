@@ -72,6 +72,9 @@ def main() -> None:
     assert "_voxelEntityRefreshMs" in source
     assert "_terrainRefreshMs" in source
     assert "SetValues(" in source and "Salvar configurações" in source
+    assert "ElementBounds.Fixed(0, 0, 590, 565)" in source
+    assert "private bool OnSettingsChanged(CarlShadowsConfig config, bool saveToDisk)" in source
+    assert "bool saved = _onChanged != null && _onChanged(_config, true);" in source
 
     # All mod-owned programs target Android OpenGL ES 3.0, not desktop GLSL 330.
     assert source.count('#version 300 es') == 4
