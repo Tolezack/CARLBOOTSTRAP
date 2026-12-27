@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.29 Native and expanded Voxel shadow paths."""
+"""Validate CARL Shadows 0.6.31 GUI, Native and expanded Voxel shadow paths."""
 from pathlib import Path
 import ast
 import json
@@ -45,7 +45,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.30"
+    assert info["version"] == "0.6.31"
     assert info["dependencies"]["game"] == "1.22.8"
     # Native flicker diagnostics: counters, timing, texture-pair and projection deltas.
     assert "EnableNativeDiagnostics" in source
