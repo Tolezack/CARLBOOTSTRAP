@@ -18,6 +18,8 @@ namespace CarlShadows
     {
         public bool Enabled = true;
         public float ShadowOpacity = 0.40f;
+        public bool UseNativeSilhouetteShadows = true;
+        public bool UseVoxelTerrainShadows = true;
     }
 
     public sealed class CarlShadowsModSystem : ModSystem
@@ -39,14 +41,14 @@ namespace CarlShadows
             try
             {
                 CarlShadowsConfig config;
+                bool configLoadedSafely = true;
                 try
                 {
                     config = api.LoadModConfig<CarlShadowsConfig>(ConfigFileName);
-                    if (config == null)
-                    {
-                        config = new CarlShadowsConfig();
-                        api.StoreModConfig(config, ConfigFileName);
-                    }
+                    if (config == null) config = new CarlShadowsConfig();
+                    // Persist newly introduced layer switches so the launcher config editor
+                    // can display them for existing installations as well as fresh installs.
+                    api.StoreModConfig(config, ConfigFileName);
                 }
                 catch (Exception configError)
                 {
@@ -54,6 +56,7 @@ namespace CarlShadows
                     api.Logger.Error("[CARL Shadows] Could not read {0}; using defaults without saving: {1}",
                         ConfigFileName, configError);
                     config = new CarlShadowsConfig();
+                    configLoadedSafely = false;
                 }
 
                 if (!config.Enabled)
@@ -64,11 +67,16 @@ namespace CarlShadows
 
                 float opacity = float.IsNaN(config.ShadowOpacity)
                     ? 0.40f : Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
-                _renderer = new CarlShadowsRenderer(api, opacity);
+                _renderer = new CarlShadowsRenderer(
+                    api, opacity,
+                    config.UseNativeSilhouetteShadows,
+                    config.UseVoxelTerrainShadows);
                 api.Event.ReloadShader += OnReloadShader;
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
-                api.Logger.Notification("[CARL Shadows] Hybrid shadows active; animated entity silhouettes, "
-                    + "alpha-tested block meshes and voxel fallback; opacity {0:F2}.", opacity);
+                api.Logger.Notification(
+                    "[CARL Shadows] Layer isolation: native silhouettes={0}, voxel terrain fallback={1}.",
+                    config.UseNativeSilhouetteShadows, config.UseVoxelTerrainShadows);
+                api.Logger.Notification("[CARL Shadows] Hybrid shadows active; opacity {0:F2}.", opacity);
             }
             catch (Exception exception)
             {
@@ -221,6 +229,8 @@ void main()
 
         private readonly ICoreClientAPI _api;
         private readonly float _shadowOpacity;
+        private readonly bool _useNativeSilhouetteShadows;
+        private readonly bool _useVoxelTerrainShadows;
         private IShaderProgram _program;
         private IShaderProgram _silhouetteReceiverProgram;
         private FrameBufferRef _silhouetteFramebuffer;
@@ -284,23 +294,32 @@ void main()
         public double RenderOrder => 0.48;
         public int RenderRange => 48;
 
-        public CarlShadowsRenderer(ICoreClientAPI api, float shadowOpacity)
+        public CarlShadowsRenderer(
+            ICoreClientAPI api,
+            float shadowOpacity,
+            bool useNativeSilhouetteShadows,
+            bool useVoxelTerrainShadows)
         {
             _api = api ?? throw new ArgumentNullException(nameof(api));
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
+            _useNativeSilhouetteShadows = useNativeSilhouetteShadows;
+            _useVoxelTerrainShadows = useVoxelTerrainShadows;
             CreateShader();
 
-            try
+            if (_useNativeSilhouetteShadows)
             {
-                CreateSilhouetteReceiverShader();
-            }
-            catch (Exception exception)
-            {
-                _receiverShaderRebuildPending = true;
-                _nextReceiverShaderRetryMs = _api.ElapsedMilliseconds + 2500;
-                _api.Logger.Warning(
-                    "[CARL Shadows] Silhouette receiver shader unavailable; native mesh shadows are temporarily disabled: {0}",
-                    exception.Message);
+                try
+                {
+                    CreateSilhouetteReceiverShader();
+                }
+                catch (Exception exception)
+                {
+                    _receiverShaderRebuildPending = true;
+                    _nextReceiverShaderRetryMs = _api.ElapsedMilliseconds + 2500;
+                    _api.Logger.Warning(
+                        "[CARL Shadows] Silhouette receiver shader unavailable; native mesh shadows are temporarily disabled: {0}",
+                        exception.Message);
+                }
             }
         }
 
@@ -427,7 +446,8 @@ void main()
             {
                 if (!_loggedGraphicsRuntime) LogGraphicsRuntime();
 
-                if (_silhouetteFramebuffer == null && !_nativeShadowMapUnavailable)
+                if (_useNativeSilhouetteShadows
+                    && _silhouetteFramebuffer == null && !_nativeShadowMapUnavailable)
                 {
                     try
                     {
@@ -442,7 +462,8 @@ void main()
                     }
                 }
 
-                if ((_silhouetteReceiverProgram == null || _receiverShaderRebuildPending)
+                if (_useNativeSilhouetteShadows
+                    && (_silhouetteReceiverProgram == null || _receiverShaderRebuildPending)
                     && frameNow >= _nextReceiverShaderRetryMs)
                 {
                     try
@@ -466,6 +487,7 @@ void main()
 
                 EntityPlayer player = _api.World?.Player?.Entity;
                 if (player == null || player.Pos == null) return;
+                if (!_useNativeSilhouetteShadows && !_useVoxelTerrainShadows) return;
 
                 // The height-map APIs used by this prototype describe the main world only.
                 if (player.Pos.Dimension != 0)
@@ -558,7 +580,8 @@ void main()
 
                 if (_terrainBuild != null) ProcessTerrainShadowBuild();
 
-                if (now - _lastNativeShadowRefreshMs >= (long)EntityRefreshIntervalMs)
+                if (_useNativeSilhouetteShadows
+                    && now - _lastNativeShadowRefreshMs >= (long)EntityRefreshIntervalMs)
                 {
                     RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now);
                 }
@@ -589,7 +612,8 @@ void main()
                 render.GLDepthMask(true);
                 _program.Stop();
 
-                DrawNativeShadowReceiver(player, render);
+                if (_useNativeSilhouetteShadows)
+                    DrawNativeShadowReceiver(player, render);
             }
             catch (Exception exception)
             {
@@ -1371,14 +1395,16 @@ void main()
                     }
 
                     build.SurfaceHeights[index] = surfaceY;
-                    if (Math.Abs(x - GridSize / 2) <= BlockCasterRadius
+                    if (_useNativeSilhouetteShadows
+                        && Math.Abs(x - GridSize / 2) <= BlockCasterRadius
                         && Math.Abs(z - GridSize / 2) <= BlockCasterRadius)
                     {
                         CollectBlockShadowCasters(build, blocks, worldX, topBlockY, worldZ);
                     }
-                    build.RawShadowMask[index] = IsPointOccluded(
-                        blocks, worldX, surfaceY, worldZ,
-                        build.SunX, build.SunY, build.SunZ)
+                    build.RawShadowMask[index] = _useVoxelTerrainShadows
+                        && IsPointOccluded(
+                            blocks, worldX, surfaceY, worldZ,
+                            build.SunX, build.SunY, build.SunZ)
                         ? TerrainShadowStrength : 0f;
                 }
             }
@@ -1392,19 +1418,21 @@ void main()
         private void FinishTerrainShadowBuild(TerrainBuildState build)
         {
             long meshStart = Stopwatch.GetTimestamp();
-            MeshData meshData = BuildTerrainMesh(build);
-            MeshData receiverData = BuildSilhouetteReceiverMesh(build);
+            MeshData meshData = _useVoxelTerrainShadows
+                ? BuildTerrainMesh(build) : null;
+            MeshData receiverData = _useNativeSilhouetteShadows
+                ? BuildSilhouetteReceiverMesh(build) : null;
             MeshRef newMesh = null;
             MeshRef newReceiverMesh = null;
             try
             {
-                newMesh = _api.Render.UploadMesh(meshData);
-                newReceiverMesh = _api.Render.UploadMesh(receiverData);
+                if (meshData != null) newMesh = _api.Render.UploadMesh(meshData);
+                if (receiverData != null) newReceiverMesh = _api.Render.UploadMesh(receiverData);
             }
             finally
             {
-                meshData.Dispose();
-                receiverData.Dispose();
+                meshData?.Dispose();
+                receiverData?.Dispose();
             }
             double meshMilliseconds =
                 (Stopwatch.GetTimestamp() - meshStart) * 1000.0 / Stopwatch.Frequency;
