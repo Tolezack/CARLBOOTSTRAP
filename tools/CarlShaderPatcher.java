@@ -374,9 +374,13 @@ public final class CarlShaderPatcher {
                 if (fragmentSource != null) {
                     String fragmentWithPrecision = ensureEsslDefaultPrecision(
                             fragment, "game/shaders/" + fragmentPath);
+                    if (volumetricCloud) {
+                        fragmentWithPrecision = patchCloudVolumetricFragment(fragmentWithPrecision);
+                    }
                     if (!fragmentWithPrecision.equals(fragment)) {
                         writePatchedAsset(assetsRoot, backupRoot,
                                 fragmentSource.toFile(), fragmentWithPrecision);
+                        if (volumetricCloud) generated.add("game/shaders/" + fragmentPath);
                         count++;
                     }
                 }
