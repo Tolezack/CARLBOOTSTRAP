@@ -132,7 +132,7 @@ namespace CarlShadows
         private const int MaxShadowPolygons = 320;
         private const float EntityShadowStrength = 0.74f;
         private const float TerrainShadowStrength = 0.96f;
-        private const int ShadowMapResolution = 512;
+        private const int ShadowMapResolution = 1024;
         private const float ShadowMapRadius = 31f;
         private const int BlockCasterRadius = 13;
         private const int MaxBlockShadowCasters = 144;
@@ -267,6 +267,7 @@ void main()
         private long _nextShaderRetryMs;
         private long _nextReceiverShaderRetryMs;
         private long _lastNativeShadowRefreshMs;
+        private long _lastEntityRasterFailureMs;
 
         public double RenderOrder => 0.48;
         public int RenderRange => 48;
@@ -969,6 +970,9 @@ void main()
                 entityProgram.Use();
                 entityProgram.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
                 entityProgram.Uniform("addRenderFlags", 0);
+                // RenderEntitySilhouettes starts with Chunkshadowmap for attachments.
+                // Do not leave the animated shader active while it switches programs.
+                entityProgram.Stop();
 
                 int renderedEntities = RenderEntitySilhouettes(
                     player, entityProgram, blockProgram, renderDeltaTime);
@@ -979,7 +983,6 @@ void main()
                         renderedEntities, MaxEntityShadows);
                     _loggedNativeEntityCount = true;
                 }
-                entityProgram.Stop();
 
                 // Draw the nearby non-cubic block meshes using the same atlas alpha
                 // test and vertex-warp uniforms that the engine's native pass uses.
@@ -1169,16 +1172,20 @@ void main()
                 EntityRenderer renderer = entity.Properties.Client.Renderer;
                 if (renderer == null) continue;
 
+                string renderPhase = "preparation shader activation";
                 try
                 {
                     // Native EntityShapeRenderer uses the chunk shadow shader for the
                     // preparation pass (held items/attachments) and the animated entity
                     // shader only for the skinned body mesh.
                     preparationProgram.Use();
+                    renderPhase = "player preparation renderer";
                     renderer.DoRender3DOpaque(renderDelta, true);
                     preparationProgram.Stop();
 
+                    renderPhase = "animated body shader activation";
                     shadowProgram.Use();
+                    renderPhase = "animated body renderer";
                     renderer.DoRender3DOpaqueBatched(renderDelta, true);
                     shadowProgram.Stop();
                     rendered++;
@@ -1192,9 +1199,15 @@ void main()
                     }
                     catch { }
 
-                    _api.Logger.Debug(
-                        "[CARL Shadows] Could not rasterize entity {0} ({1}) into the silhouette map: {2}",
-                        entity.EntityId, entity.Code, exception.Message);
+                    long failureNow = _api.ElapsedMilliseconds;
+                    if (_lastEntityRasterFailureMs == 0
+                        || failureNow - _lastEntityRasterFailureMs >= 2500)
+                    {
+                        _api.Logger.Debug(
+                            "[CARL Shadows] Could not rasterize entity {0} ({1}) during {2}: {3}",
+                            entity.EntityId, entity.Code, renderPhase, exception.Message);
+                        _lastEntityRasterFailureMs = failureNow;
+                    }
                 }
             }
 
