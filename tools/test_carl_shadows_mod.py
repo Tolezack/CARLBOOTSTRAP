@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.22 native capture restoration and combined receiver layers."""
+"""Validate CARL Shadows 0.6.24 independent voxel compositing and caster coverage diagnostics."""
 from pathlib import Path
 import ast
 import json
@@ -39,10 +39,10 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.23"
+    assert info["version"] == "0.6.24"
     assert info["dependencies"]["game"] == "1.22.8"
-    assert "visible 0.6.10 entity-atlas binding behavior" in info["description"].lower()
-    assert "masks are combined on one receiver mesh" in info["description"].lower()
+    assert "voxel shadow masks" in info["description"].lower()
+    assert "voxel/dda shadows remain visible" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
     assert "30 hz refresh" in info["description"].lower()
 
@@ -70,7 +70,11 @@ def main() -> None:
         "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows",
         "Preserve the texture state used by the known-visible 0.6.10",
         "localPlayer.CameraPos.X, localPlayer.CameraPos.Y, localPlayer.CameraPos.Z",
-        "voxelShadowOpacity",
+        "voxelShadowOpacity", "Voxel receiver mask probe:",
+        "Native block raster probe:", "renderedBlockMeshes", "skippedBlockMeshes",
+        "out int renderedMeshes", "out int skippedWithoutGeometry",
+        "bool insideNativeMap =", "nativeAlpha = 0.0;",
+        "if (shadowPosition.w > 0.0)",
         "if (_useNativeSilhouetteShadows)",
         "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows" ,
         "_shadowMapSunY = sunY;",
@@ -184,11 +188,20 @@ def main() -> None:
     ):
         assert token in source, f"missing camera-origin compensation: {token}"
 
+    # Native projection failure must not discard voxel/DDA receiver fragments.
+    receiver_fragment_start = source.index("private const string SilhouetteReceiverFragmentShader")
+    receiver_fragment_end = source.index("private void CreateSilhouetteReceiverShader(", receiver_fragment_start)
+    receiver_fragment = source[receiver_fragment_start:receiver_fragment_end]
+    assert "if (shadowPosition.w <= 0.0 || receiverAlpha <= 0.002) discard;" not in receiver_fragment
+    assert receiver_fragment.index("float nativeAlpha = 0.0;") < receiver_fragment.index("if (shadowPosition.w > 0.0)")
+    assert receiver_fragment.index("float voxelAlpha = clamp(voxelShadowAmount") > receiver_fragment.index("if (shadowPosition.w > 0.0)")
+    assert "if (insideNativeMap)" in receiver_fragment
+
     # The engine's existing atlas binding is preserved; atlas lookup is diagnostic.
     # Cached block casters still render when the animated entity shader is unavailable.
     capture_start = source.index("bool entityCaptureEnabled = entityProgram != null;")
     entity_branch = source.index("if (entityCaptureEnabled)", capture_start)
-    block_draw = source.index("DrawBlockShadowCasters(blockProgram, renderOrigin, render);", entity_branch)
+    block_draw = source.index("DrawBlockShadowCasters(\n                    blockProgram, renderOrigin, render,", entity_branch)
     assert "else if (!_loggedNativeEntityUnavailable)" in source[entity_branch:block_draw]
     assert "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);" in source[block_draw - 500:block_draw]
     assert 'entityProgram.BindTexture2D("entityTex"' not in source
@@ -245,7 +258,7 @@ def main() -> None:
     assert depth_formats.index("33190") < depth_formats.index("DepthComponent32")
 
     # Restore the block shadow shader state after the entity renderer.
-    block_pass = source.index("DrawBlockShadowCasters(blockProgram, renderOrigin, render);")
+    block_pass = source.index("DrawBlockShadowCasters(\n                    blockProgram, renderOrigin, render,")
     assert "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);" in source[:block_pass][-300:]
     assert "_shadowMapSunY" in source and "_lastSunY" not in source[source.index("float depthBias = 0.00025f") - 150:source.index("float depthBias = 0.00025f") + 200]
     assert "GL_VERSION" not in source or 'ReadGlString("Version")' in source
@@ -331,7 +344,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.22 texel lock, 0.6.10 entity texture behavior, independent layer options and combined receiver")
+    print("PASS: CARL Shadows 0.6.24 independent voxel compositing, active-mask diagnostics, actual block draw counts and texel-locked native capture")
 
 
 if __name__ == "__main__":

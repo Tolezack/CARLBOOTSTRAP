@@ -1,4 +1,12 @@
-# CARL Shadows 0.6.23
+# CARL Shadows 0.6.24
+
+## 0.6.24 — Corrige o descarte cruzado das camadas e mede os casters
+
+- Corrige a composição Native + Voxel/DDA: uma coordenada nativa inválida ou fora do mapa de profundidade não descarta mais o fragmento inteiro. O shader calcula a sombra nativa somente quando a projeção é válida e mantém a máscara voxel independente.
+- Adiciona o diagnóstico `Voxel receiver mask probe`, com a quantidade de células DDA efetivamente não nulas e a força máxima da máscara.
+- Adiciona o diagnóstico `Native block raster probe`, separando a quantidade de casters em cache, as chamadas de desenho de meshes e os casters sem geometria.
+- Mantém as configurações salvas sem alterar Native/Voxel, a projeção travada por texel, o framebuffer duplo e a recuperação do shader receptor.
+- Não altera o APK.
 
 ## 0.6.23 — Recupera o shader descartado e estabiliza o receptor
 

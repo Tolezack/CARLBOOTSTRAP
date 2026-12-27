@@ -22,6 +22,7 @@ on:
       - carlshadows-0.6.15-blocks-without-entity-atlas
       - carlshadows-0.6.19-voxel-stability
       - carlshadows-0.6.20-native-silhouette-default
+      - carlshadows-0.6.24-voxel-composite-diagnostics
     paths:
       - 'mods/CarlShadows/**'
       - 'tools/test_carl_shadows_mod.py'
@@ -103,7 +104,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Recovers a disposed native receiver shader on the next render frame while preserving the last valid depth map. Keeps Native and Voxel/DDA masks composited on one receiver mesh to prevent coplanar flicker; retains the camera-relative texel-locked projection and CameraPos compensation. Saved layer options remain independent and unchanged. Keeps 30 Hz entity capture and 0.075-block receiver offset. No APK changes.",
+              "notes": "Keeps Voxel/DDA mask fragments independent from native light-space projection validity so native out-of-range coordinates cannot discard voxel shadows. Adds runtime probes for active voxel-mask cells and actual block mesh draw calls. Keeps native/voxel options and the combined receiver mesh, camera-relative texel lock, double-buffered depth capture and disposed-shader recovery. No APK changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
