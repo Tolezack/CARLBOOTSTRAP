@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.26 stable native projection and anti-acne sampling."""
+"""Validate CARL Shadows 0.6.27 stable native projection and anti-acne sampling."""
 from pathlib import Path
 import ast
 import json
@@ -45,8 +45,25 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.26"
+    assert info["version"] == "0.6.27"
     assert info["dependencies"]["game"] == "1.22.8"
+    # Native flicker diagnostics: counters, timing, texture-pair and projection deltas.
+    assert "EnableNativeDiagnostics" in source
+    assert "NativeDebugView" in source
+    assert "nativeDebugView" in source
+    assert "[CARL Shadows][NATIVE-DIAG]" in source
+    assert "sampleIsActive={15}" in source
+    assert "delta(matrix/anchor/camera/sun)" in source
+    assert "diagnosticCaptureStartTicks" in source
+    assert "_nativeDiagCaptureFailures++" in source
+    assert "_nativeDiagReceiverFailures++" in source
+    assert "fragColor = vec4(1.0, 0.0, 0.72, 0.88);" in source
+    assert "if (nativeAlpha < 0.004) discard;" in source
+    assert 'program.Uniform("nativeDebugView", _nativeDebugView ? 1 : 0);' in source
+    assert "LogNativeDiagnostics(player, _api.ElapsedMilliseconds, sunX, sunY, sunZ);" in source
+    assert "config.EnableNativeDiagnostics" in source
+    assert "config.NativeDebugView" in source
+
     # All mod-owned programs target Android OpenGL ES 3.0, not desktop GLSL 330.
     assert source.count('#version 300 es') == 4
     assert source.count('precision highp float;') == 4
@@ -379,7 +396,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.26 independent masks, caster diagnostics, stable texel anchor and anti-acne PCF")
+    print("PASS: CARL Shadows 0.6.27 independent masks, caster diagnostics, stable texel anchor and anti-acne PCF")
 
 
 if __name__ == "__main__":
