@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Native terrain shadow projection stabilized on a player-position texel grid while preserving CameraPos-relative rendering. Uses Vintage Story's native Chunkshadowmap and Shadowmapentityanimated programs from the repository, preserving engine shader includes, animation UBOs and SSBO/no-SSBO variants. Retains Chunkshadowmap uniform compatibility. Voxel/DDA shadows remain visible when native light-space projection coordinates are invalid or outside the depth map. Converts CARL Shadows receiver and voxel shaders to GLSL ES 3.0 with explicit high precision, and delays shader compilation until the first active render frame to avoid OpenGL work during mod startup. Keeps independent native/voxel shadow masks, receiver-normal offset sampling, restrained depth bias, weighted 3x3 PCF, 30 Hz refresh for animated entity capture and double-buffered 1024x1024 depth maps. No APK changes.",
+  "description": "Native terrain shadow projection stabilized on a player-position texel grid while preserving CameraPos-relative rendering. Uses Vintage Story's native Chunkshadowmap and Shadowmapentityanimated programs with Chunkshadowmap uniform compatibility, GLSL ES 3.0 receiver/voxel shaders and delayed shader compilation during the first active render frame. Keeps independent native/voxel shadow masks; voxel shadow masks and Voxel/DDA shadows remain visible when native light-space coordinates are invalid or outside the depth map. Adds configurable Native diagnostics: periodic capture/receiver counters, capture timing, framebuffer texture IDs, sampled-map validation, entity/block caster counts, matrix/player/camera/sun deltas and last failure reason. Adds a Native-only magenta mask view that bypasses the voxel mask to isolate shadow-map comparison flicker. Preserves receiver-normal offset sampling, weighted 3x3 PCF, 30 Hz refresh for animated entity capture and double-buffered 1024x1024 depth maps. No APK changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.26",
+  "version": "0.6.27",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"

@@ -20,6 +20,8 @@ namespace CarlShadows
         public float ShadowOpacity = 0.40f;
         public bool UseNativeSilhouetteShadows = true;
         public bool UseVoxelTerrainShadows = false;
+        public bool EnableNativeDiagnostics = true;
+        public bool NativeDebugView = false;
     }
 
     public sealed class CarlShadowsModSystem : ModSystem
@@ -86,7 +88,9 @@ namespace CarlShadows
                 _renderer = new CarlShadowsRenderer(
                     api, opacity,
                     useNativeSilhouetteShadows,
-                    useVoxelTerrainShadows);
+                    useVoxelTerrainShadows,
+                    config.EnableNativeDiagnostics,
+                    config.NativeDebugView);
                 api.Event.ReloadShader += OnReloadShader;
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
                 api.Logger.Notification(
@@ -97,7 +101,9 @@ namespace CarlShadows
                     api.Logger.Notification(
                         "[CARL Shadows] Both masks will be composited on one native receiver mesh; no duplicate terrain overlay.");
                 }
-                api.Logger.Notification("[CARL Shadows] Shadow renderer active; opacity {0:F2}.", opacity);
+                api.Logger.Notification(
+                    "[CARL Shadows] Shadow renderer active; opacity {0:F2}; Native diagnostics={1}; Native mask debug view={2}.",
+                    opacity, config.EnableNativeDiagnostics, config.NativeDebugView);
             }
             catch (Exception exception)
             {
@@ -329,6 +335,44 @@ void main()
         private float _smoothedSunZ;
         private bool _hasSmoothedSunDirection;
 
+        private readonly bool _enableNativeDiagnostics;
+        private readonly bool _nativeDebugView;
+        private long _nativeDiagLastReportMs;
+        private long _nativeDiagCaptureAttempts;
+        private long _nativeDiagCaptureSuccesses;
+        private long _nativeDiagCaptureFailures;
+        private long _nativeDiagReceiverDraws;
+        private long _nativeDiagReceiverSkips;
+        private long _nativeDiagReceiverFailures;
+        private long _nativeDiagTotalCaptureTicks;
+        private long _nativeDiagLastCaptureTicks;
+        private long _nativeDiagMaxCaptureTicks;
+        private long _nativeDiagLastSuccessMs;
+        private long _nativeDiagLastCaptureIntervalMs;
+        private int _nativeDiagEntityCasters;
+        private int _nativeDiagBlockDraws;
+        private int _nativeDiagBlockSkips;
+        private int _nativeDiagActiveDepthTextureId;
+        private int _nativeDiagBuildDepthTextureId;
+        private int _nativeDiagLastSampledTextureId;
+        private double _nativeDiagMatrixDelta;
+        private double _nativeDiagAnchorDelta;
+        private double _nativeDiagCameraDelta;
+        private double _nativeDiagSunDelta;
+        private double _nativeDiagReceiverCameraOffset;
+        private double _nativeDiagPreviousAnchorX;
+        private double _nativeDiagPreviousAnchorY;
+        private double _nativeDiagPreviousAnchorZ;
+        private double _nativeDiagPreviousCameraX;
+        private double _nativeDiagPreviousCameraY;
+        private double _nativeDiagPreviousCameraZ;
+        private float _nativeDiagPreviousSunX;
+        private float _nativeDiagPreviousSunY;
+        private float _nativeDiagPreviousSunZ;
+        private bool _nativeDiagHasPreviousCapture;
+        private string _nativeDiagLastFailure = "none";
+        private string _nativeDiagLastReceiverSkip = "none";
+
         public double RenderOrder => 0.48;
         public int RenderRange => 48;
 
@@ -336,12 +380,16 @@ void main()
             ICoreClientAPI api,
             float shadowOpacity,
             bool useNativeSilhouetteShadows,
-            bool useVoxelTerrainShadows)
+            bool useVoxelTerrainShadows,
+            bool enableNativeDiagnostics,
+            bool nativeDebugView)
         {
             _api = api ?? throw new ArgumentNullException(nameof(api));
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
             _useNativeSilhouetteShadows = useNativeSilhouetteShadows;
             _useVoxelTerrainShadows = useVoxelTerrainShadows;
+            _enableNativeDiagnostics = enableNativeDiagnostics;
+            _nativeDebugView = nativeDebugView;
             // Do not compile or touch OpenGL during StartClientSide. The renderer
             // first creates its programs from the active render callback, where the
             // GLES context is guaranteed to be current.
@@ -654,6 +702,9 @@ void main()
 
                 if (_useNativeSilhouetteShadows)
                     DrawNativeShadowReceiver(player, render);
+
+                if (_useNativeSilhouetteShadows)
+                    LogNativeDiagnostics(player, _api.ElapsedMilliseconds, sunX, sunY, sunZ);
             }
             catch (Exception exception)
             {
@@ -724,6 +775,7 @@ uniform vec2 shadowTexelSize;
 uniform float shadowOpacity;
 uniform float voxelShadowOpacity;
 uniform float depthBias;
+uniform int nativeDebugView;
 
 out vec4 fragColor;
 
@@ -776,6 +828,16 @@ void main()
                 nativeAlpha = shadowAmount * receiverAlpha * shadowOpacity;
             }
         }
+    }
+
+    // Diagnostic mode isolates the Native depth-map comparison from the voxel
+    // layer and normal dark overlay. A solid magenta silhouette makes flicker
+    // in the native mask immediately visible without changing the capture pass.
+    if (nativeDebugView != 0)
+    {
+        if (nativeAlpha < 0.004) discard;
+        fragColor = vec4(1.0, 0.0, 0.72, 0.88);
+        return;
     }
 
     float voxelAlpha = clamp(voxelShadowAmount, 0.0, 1.0)
@@ -1314,7 +1376,18 @@ void main()
             float renderDeltaTime = Math.Min(0.05f, Math.Max(0f, deltaTime));
             if (_nativeShadowMapUnavailable || _silhouetteFramebuffer == null
                 || _silhouetteFramebufferBuild == null
-                || player == null || sunY <= 0.015f) return;
+                || player == null || sunY <= 0.015f)
+            {
+                if (_enableNativeDiagnostics)
+                    _nativeDiagLastFailure = "capture precondition: unavailable framebuffer/player or sun below horizon";
+                return;
+            }
+
+            long diagnosticCaptureStartTicks = Stopwatch.GetTimestamp();
+            if (_enableNativeDiagnostics) _nativeDiagCaptureAttempts++;
+            int diagnosticEntityCasters = 0;
+            int diagnosticBlockDraws = 0;
+            int diagnosticBlockSkips = 0;
 
             IRenderAPI render = _api.Render;
             FrameBufferRef previousFramebuffer = render.CurrentFrameBuffer;
@@ -1438,6 +1511,7 @@ void main()
                     int renderedEntities = RenderEntitySilhouettes(
                         player, entityProgram, blockProgram, renderDeltaTime,
                         out localPlayerRendered, out allEntityCastersSucceeded);
+                    diagnosticEntityCasters = renderedEntities;
                     if (!localPlayerRendered || !allEntityCastersSucceeded)
                     {
                         throw new InvalidOperationException(
@@ -1472,6 +1546,8 @@ void main()
                 DrawBlockShadowCasters(
                     blockProgram, renderOrigin, render,
                     out renderedBlockMeshes, out skippedBlockMeshes);
+                diagnosticBlockDraws = renderedBlockMeshes;
+                diagnosticBlockSkips = skippedBlockMeshes;
                 if (!_loggedNativeBlockRasterProbe && _blockShadowCasters.Count > 0)
                 {
                     _api.Logger.Notification(
@@ -1480,6 +1556,35 @@ void main()
                     _loggedNativeBlockRasterProbe = true;
                 }
                 blockProgram.Stop();
+
+                // Compare this capture with the previous committed map. Matrix movement
+                // is reported separately from actual player/camera/sun movement so camera
+                // bob can be distinguished from a changing light-space projection.
+                double diagnosticMatrixDelta = 0.0;
+                double diagnosticAnchorDelta = 0.0;
+                double diagnosticCameraDelta = 0.0;
+                double diagnosticSunDelta = 0.0;
+                if (_enableNativeDiagnostics && _nativeDiagHasPreviousCapture)
+                {
+                    for (int i = 0; i < 16; i++)
+                    {
+                        diagnosticMatrixDelta = Math.Max(
+                            diagnosticMatrixDelta,
+                            Math.Abs(lightViewProjection[i] - _lastLightViewProjection[i]));
+                    }
+                    double adx = stableShadowAnchor.X - _nativeDiagPreviousAnchorX;
+                    double ady = stableShadowAnchor.Y - _nativeDiagPreviousAnchorY;
+                    double adz = stableShadowAnchor.Z - _nativeDiagPreviousAnchorZ;
+                    diagnosticAnchorDelta = Math.Sqrt(adx * adx + ady * ady + adz * adz);
+                    double cdx = renderOrigin.X - _nativeDiagPreviousCameraX;
+                    double cdy = renderOrigin.Y - _nativeDiagPreviousCameraY;
+                    double cdz = renderOrigin.Z - _nativeDiagPreviousCameraZ;
+                    diagnosticCameraDelta = Math.Sqrt(cdx * cdx + cdy * cdy + cdz * cdz);
+                    double sdx = sunX - _nativeDiagPreviousSunX;
+                    double sdy = sunY - _nativeDiagPreviousSunY;
+                    double sdz = sunZ - _nativeDiagPreviousSunZ;
+                    diagnosticSunDelta = Math.Sqrt(sdx * sdx + sdy * sdy + sdz * sdz);
+                }
 
                 // Save the exact camera origin paired with this map. The player/camera
                 // can move before the next 33 ms map refresh; the receiver shader compensates.
@@ -1501,6 +1606,38 @@ void main()
                 _nativeShadowMapValid = true;
                 _shadowMapSunY = sunY;
 
+                if (_enableNativeDiagnostics)
+                {
+                    long elapsedTicks = Math.Max(0L, Stopwatch.GetTimestamp() - diagnosticCaptureStartTicks);
+                    _nativeDiagCaptureSuccesses++;
+                    _nativeDiagTotalCaptureTicks += elapsedTicks;
+                    _nativeDiagLastCaptureTicks = elapsedTicks;
+                    _nativeDiagMaxCaptureTicks = Math.Max(_nativeDiagMaxCaptureTicks, elapsedTicks);
+                    _nativeDiagLastCaptureIntervalMs = _nativeDiagLastSuccessMs == 0
+                        ? 0 : Math.Max(0, now - _nativeDiagLastSuccessMs);
+                    _nativeDiagLastSuccessMs = now;
+                    _nativeDiagEntityCasters = diagnosticEntityCasters;
+                    _nativeDiagBlockDraws = diagnosticBlockDraws;
+                    _nativeDiagBlockSkips = diagnosticBlockSkips;
+                    _nativeDiagActiveDepthTextureId = _silhouetteFramebuffer.DepthTextureId;
+                    _nativeDiagBuildDepthTextureId = _silhouetteFramebufferBuild.DepthTextureId;
+                    _nativeDiagMatrixDelta = diagnosticMatrixDelta;
+                    _nativeDiagAnchorDelta = diagnosticAnchorDelta;
+                    _nativeDiagCameraDelta = diagnosticCameraDelta;
+                    _nativeDiagSunDelta = diagnosticSunDelta;
+                    _nativeDiagPreviousAnchorX = stableShadowAnchor.X;
+                    _nativeDiagPreviousAnchorY = stableShadowAnchor.Y;
+                    _nativeDiagPreviousAnchorZ = stableShadowAnchor.Z;
+                    _nativeDiagPreviousCameraX = renderOrigin.X;
+                    _nativeDiagPreviousCameraY = renderOrigin.Y;
+                    _nativeDiagPreviousCameraZ = renderOrigin.Z;
+                    _nativeDiagPreviousSunX = sunX;
+                    _nativeDiagPreviousSunY = sunY;
+                    _nativeDiagPreviousSunZ = sunZ;
+                    _nativeDiagHasPreviousCapture = true;
+                    _nativeDiagLastFailure = "none";
+                }
+
                 if (!_loggedNativeShadowReady)
                 {
                     _api.Logger.Notification(
@@ -1512,6 +1649,11 @@ void main()
             }
             catch (Exception exception)
             {
+                if (_enableNativeDiagnostics)
+                {
+                    _nativeDiagCaptureFailures++;
+                    _nativeDiagLastFailure = "capture " + exception.GetType().Name + ": " + exception.Message;
+                }
                 if (exception.Message != null && exception.Message.IndexOf(
                     "disposed shader", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
@@ -1554,6 +1696,62 @@ void main()
                 catch { }
                 try { previousShader?.Use(); } catch { }
             }
+        }
+
+        private void LogNativeDiagnostics(
+            EntityPlayer player,
+            long now,
+            float sunX,
+            float sunY,
+            float sunZ)
+        {
+            if (!_enableNativeDiagnostics || player == null
+                || now - _nativeDiagLastReportMs < 1500) return;
+
+            long reportInterval = _nativeDiagLastReportMs == 0
+                ? 1500 : Math.Max(1, now - _nativeDiagLastReportMs);
+            _nativeDiagLastReportMs = now;
+
+            double averageCaptureMs = _nativeDiagCaptureSuccesses == 0
+                ? 0.0
+                : (_nativeDiagTotalCaptureTicks * 1000.0)
+                    / Stopwatch.Frequency / _nativeDiagCaptureSuccesses;
+            double lastCaptureMs = (_nativeDiagLastCaptureTicks * 1000.0) / Stopwatch.Frequency;
+            double maxCaptureMs = (_nativeDiagMaxCaptureTicks * 1000.0) / Stopwatch.Frequency;
+            long mapAgeMs = _nativeDiagLastSuccessMs == 0
+                ? -1 : Math.Max(0, now - _nativeDiagLastSuccessMs);
+            bool sampledCurrentMap = _nativeDiagLastSampledTextureId > 0
+                && _nativeDiagLastSampledTextureId == _nativeDiagActiveDepthTextureId;
+
+            _api.Logger.Notification(
+                "[CARL Shadows][NATIVE-DIAG] windowMs={0} captures(attempt/ok/fail)={1}/{2}/{3} receiver(draw/skip/fail)={4}/{5}/{6} captureMs(last/avg/max)={7:F2}/{8:F2}/{9:F2} mapAgeMs={10} refreshMs={11} depthTex(active/build/sampled)={12}/{13}/{14} sampleIsActive={15} casters(entity/blockDraw/blockSkip/cache)={16}/{17}/{18}/{19} delta(matrix/anchor/camera/sun)={20:F6}/{21:F4}/{22:F4}/{23:F6} receiverCameraOffset={24:F4} player=({25:F2},{26:F2},{27:F2}) camera=({28:F2},{29:F2},{30:F2}) sun=({31:F4},{32:F4},{33:F4}) debugMask={34} lastFailure={35} receiverSkip={36}.",
+                reportInterval,
+                _nativeDiagCaptureAttempts, _nativeDiagCaptureSuccesses, _nativeDiagCaptureFailures,
+                _nativeDiagReceiverDraws, _nativeDiagReceiverSkips, _nativeDiagReceiverFailures,
+                lastCaptureMs, averageCaptureMs, maxCaptureMs, mapAgeMs,
+                _nativeDiagLastCaptureIntervalMs,
+                _nativeDiagActiveDepthTextureId, _nativeDiagBuildDepthTextureId,
+                _nativeDiagLastSampledTextureId, sampledCurrentMap,
+                _nativeDiagEntityCasters, _nativeDiagBlockDraws, _nativeDiagBlockSkips,
+                _blockShadowCasters.Count,
+                _nativeDiagMatrixDelta, _nativeDiagAnchorDelta,
+                _nativeDiagCameraDelta, _nativeDiagSunDelta,
+                _nativeDiagReceiverCameraOffset,
+                player.Pos.X, player.Pos.Y, player.Pos.Z,
+                player.CameraPos.X, player.CameraPos.Y, player.CameraPos.Z,
+                sunX, sunY, sunZ, _nativeDebugView,
+                _nativeDiagLastFailure, _nativeDiagLastReceiverSkip);
+
+            // The counters above describe the just-finished window; keep the last
+            // successful map details while resetting only interval counters.
+            _nativeDiagCaptureAttempts = 0;
+            _nativeDiagCaptureSuccesses = 0;
+            _nativeDiagCaptureFailures = 0;
+            _nativeDiagReceiverDraws = 0;
+            _nativeDiagReceiverSkips = 0;
+            _nativeDiagReceiverFailures = 0;
+            _nativeDiagTotalCaptureTicks = 0;
+            _nativeDiagMaxCaptureTicks = 0;
         }
 
         private void ConfigureChunkShadowProgram(
@@ -1765,6 +1963,14 @@ void main()
             if (_silhouetteReceiverProgram == null || _silhouetteReceiverMesh == null
                 || _silhouetteFramebuffer == null || !_nativeShadowMapValid)
             {
+                if (_enableNativeDiagnostics)
+                {
+                    _nativeDiagReceiverSkips++;
+                    _nativeDiagLastReceiverSkip = "shader=" + (_silhouetteReceiverProgram != null)
+                        + ",mesh=" + (_silhouetteReceiverMesh != null)
+                        + ",framebuffer=" + (_silhouetteFramebuffer != null)
+                        + ",mapValid=" + _nativeShadowMapValid;
+                }
                 if (!_loggedNativeReceiverSkip)
                 {
                     _api.Logger.Warning(
@@ -1805,6 +2011,7 @@ void main()
                 float depthBias = 0.00008f + (1f - clampedSunY) * 0.00006f;
                 program.Uniform("normalBias", normalBias);
                 program.Uniform("depthBias", depthBias);
+                program.Uniform("nativeDebugView", _nativeDebugView ? 1 : 0);
                 if (!_loggedNativeBiasProbe)
                 {
                     _api.Logger.Notification(
@@ -1813,11 +2020,25 @@ void main()
                     _loggedNativeBiasProbe = true;
                 }
                 program.BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0);
+                if (_enableNativeDiagnostics)
+                {
+                    _nativeDiagLastSampledTextureId = _silhouetteFramebuffer.DepthTextureId;
+                    double cameraDx = player.CameraPos.X - _shadowMapOriginX;
+                    double cameraDy = player.CameraPos.Y - _shadowMapOriginY;
+                    double cameraDz = player.CameraPos.Z - _shadowMapOriginZ;
+                    _nativeDiagReceiverCameraOffset = Math.Sqrt(
+                        cameraDx * cameraDx + cameraDy * cameraDy + cameraDz * cameraDz);
+                }
 
                 render.GLEnableDepthTest();
                 render.GLDepthMask(false);
                 render.GlToggleBlend(true, EnumBlendMode.Standard);
                 render.RenderMesh(_silhouetteReceiverMesh);
+                if (_enableNativeDiagnostics)
+                {
+                    _nativeDiagReceiverDraws++;
+                    _nativeDiagLastReceiverSkip = "none";
+                }
                 if (!_loggedNativeReceiverDrawn)
                 {
                     _api.Logger.Notification(
@@ -1830,6 +2051,11 @@ void main()
             }
             catch (Exception exception)
             {
+                if (_enableNativeDiagnostics)
+                {
+                    _nativeDiagReceiverFailures++;
+                    _nativeDiagLastFailure = "receiver " + exception.GetType().Name + ": " + exception.Message;
+                }
                 if (exception.Message != null && exception.Message.IndexOf(
                     "disposed shader", StringComparison.OrdinalIgnoreCase) >= 0)
                 {

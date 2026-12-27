@@ -105,7 +105,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Uses Vintage Story's native Chunkshadowmap and Shadowmapentityanimated programs from the repository. Converts CARL Shadows receiver/voxel shaders to GLSL ES 3.0 with explicit high precision and defers program creation until the first active Opaque render callback, avoiding OpenGL compilation during StartClientSide. Preserves the stable player.Pos texel anchor, CameraPos render origin, receiver-normal bias, weighted 3x3 PCF, independent Native/Voxel masks and double-buffered 1024x1024 depth capture. No APK changes.",
+              "notes": "Adds configurable Native flicker diagnostics: periodic capture/receiver counters, capture timings, active/build/sampled framebuffer texture IDs, sampled-map validation, caster counts, matrix/player/camera/sun deltas and last failure reason. Adds a Native-only magenta mask debug view to isolate native depth-map comparison from Voxel composition. Keeps the GLES 3.0 shaders, native Vintage Story Chunkshadowmap/Shadowmapentityanimated programs, stable texel anchor, weighted 3x3 PCF, independent masks and double-buffered 1024x1024 capture. No APK changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

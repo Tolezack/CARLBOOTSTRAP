@@ -1,4 +1,14 @@
-# CARL Shadows 0.6.26
+# CARL Shadows 0.6.27
+
+## 0.6.27 — Diagnóstico do flicker Native
+
+- Adiciona `EnableNativeDiagnostics`: registra a cada 1,5 s tentativas/sucessos/falhas de captura, tempo de captura, idade e intervalo do último mapa, IDs das texturas ativa/em construção/amostrada, verificação de que o receptor amostrou o framebuffer ativo, contagem de casters de entidades/blocos, falhas do receptor e motivo da última falha.
+- Registra a variação entre capturas da matriz light-space, posição do jogador, CameraPos e direção solar, além do deslocamento atual da câmera desde a origem armazenada no mapa. Isso separa movimento real de câmera/jogador de mudanças inesperadas da projeção.
+- Adiciona `NativeDebugView`: exibe somente a máscara Native em magenta, sem camada Voxel/DDA nem o overlay escuro normal. Se o magenta piscar, a oscilação está no mapa Native ou na comparação/projeção; se ficar estável enquanto o modo normal pisca, o problema está na composição/estado visual após a comparação.
+- O diagnóstico não altera frequência de captura, matrizes, PCF ou bias. Não faz leitura de pixels da GPU e não cria APK novo.
+
+**Como usar:** em Mods instalados, abra a engrenagem do CARL Shadows e deixe `EnableNativeDiagnostics=true`. Primeiro teste com `NativeDebugView=false`; depois ative `NativeDebugView=true` para o teste magenta. Reinicie o Vintage Story após salvar e reproduza o flicker por alguns segundos. Procure no log por `[CARL Shadows][NATIVE-DIAG]`.
+
 
 ## 0.6.26 — Usa GLSL ES 3.0 e adia a criação dos shaders
 
