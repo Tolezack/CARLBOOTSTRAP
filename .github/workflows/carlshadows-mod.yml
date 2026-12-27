@@ -79,7 +79,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Fixes animated entity shadow centering and missing terrain cells; block-aligned quads, frame-budgeted DDA terrain sampling and lower-frequency entity mesh updates. No APK rebuild.",
+              "notes": "Fixes Android CS0012 mod-compiler errors by accessing API List<T> collections through reflection while preserving exact animated pose matching; includes the 0.5.3 entity transform, frame-budget and terrain shadow fixes. No APK rebuild.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
