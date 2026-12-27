@@ -1,13 +1,23 @@
-# CARL Shadows 0.5.4
+# CARL Shadows 0.5.5
 
 Mod independente de sombras simuladas para Vintage Story 1.22.8.
+
+## Correções da versão 0.5.5
+
+- A árvore de poses do animador agora é percorrida uma única vez por entidade a cada atualização. As matrizes das partes são armazenadas em um mapa pela identidade do próprio `ShapeElement`, evitando a busca recursiva repetida que fazia cada reconstrução levar dezenas de milissegundos.
+- Os dados estáticos do modelo (peças, matrizes hierárquicas e limites) são calculados uma vez por objeto `Shape` e mantidos em cache limitado.
+- O jogador local é adicionado explicitamente à lista de candidatos mesmo quando a consulta espacial não o retorna. Em primeira pessoa, ele não depende de `IsRendered` nem de `IsCreature` para receber sombra.
+- A rotação da sombra de entidades usa `BodyYaw` quando disponível, em vez do yaw da câmera/posição.
+- A atualização das sombras de entidades agora pode ocorrer a até 30 Hz. O mod registra uma única mensagem com a quantidade de partes do modelo do jogador e quantas poses animadas encontrou.
+- Cada polígono projetado usa uma amostra de altura do terreno, em vez de consultar a altura em cada vértice das três camadas de suavização.
+- A suavização do terreno não cria sombra em células cuja própria amostra do raio solar está limpa e não mistura células com alturas diferentes. Isso evita o vazamento de sombra para o bloco vizinho atrás de outro bloco na mesma altura.
 
 ## Correções da versão 0.5.4
 
 - Corrige o erro Android `CS0012` que aparecia três vezes ao compilar o mod: o compilador dinâmico não disponibilizava a referência `System.Collections, Version=10.0.0.0` exigida pelas propriedades de coleção expostas pela API.
 - A busca pelas poses animadas continua usando identidade exata de `ShapeElement`, mas acessa `RootPoses` e `ChildElementPoses` por reflexão para não exigir que a assinatura genérica `List<T>` seja resolvida durante a compilação do mod.
 - O fallback das transformações ancestrais também consulta `GetParentPath` por reflexão, preservando a hierarquia sem expor o tipo de coleção da API ao compilador.
-- Mantém a atualização limitada a 10 Hz e as medições de custo já adicionadas na versão anterior.
+- A 0.5.4 corrigiu o erro Android `CS0012`; a 0.5.5 substitui a atualização de entidades de 10 Hz por até 30 Hz.
 
 
 ## Correções da versão 0.5.3
