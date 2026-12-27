@@ -120,7 +120,7 @@ def main() -> None:
         "if (_useNativeSilhouetteShadows)",
         "nativeDebugIsolationActive",
         "bool nativeReceiverDrawn = false;",
-        "if (_useVoxelTerrainShadows && _terrainShadowMesh != null",
+        "if (_useVoxelTerrainShadows\n                    && (!_useNativeSilhouetteShadows || !nativeReceiverDrawn)",
         "&& (!_useNativeSilhouetteShadows || !nativeReceiverDrawn)",
         "_shadowMapSunY = sunY;",
         "float mapSunY = float.IsNaN(_shadowMapSunY) ? 0.5f : _shadowMapSunY;",
