@@ -357,6 +357,7 @@ public final class CarlShaderPatcher {
             boolean needsFogColorInterface = standardShader || importsFogVertex
                     || fragmentNeedsFog || referencesFogColor;
             boolean cloudMap = shaderPath.equals("cloudmap.vsh");
+            boolean volumetricCloud = shaderPath.equals("cloudvolumetric.vsh");
 
             // Every effective root shader is given a safe ESSL default precision,
             // including shaders that do not need the stage-interface repair below.
@@ -373,9 +374,13 @@ public final class CarlShaderPatcher {
                 if (fragmentSource != null) {
                     String fragmentWithPrecision = ensureEsslDefaultPrecision(
                             fragment, "game/shaders/" + fragmentPath);
+                    if (volumetricCloud) {
+                        fragmentWithPrecision = patchCloudVolumetricFragment(fragmentWithPrecision);
+                    }
                     if (!fragmentWithPrecision.equals(fragment)) {
                         writePatchedAsset(assetsRoot, backupRoot,
                                 fragmentSource.toFile(), fragmentWithPrecision);
+                        if (volumetricCloud) generated.add("game/shaders/" + fragmentPath);
                         count++;
                     }
                 }
@@ -457,6 +462,9 @@ public final class CarlShaderPatcher {
                 if (shaderPath.equals("celestialobject.vsh")) {
                     fragmentPatched = patchCelestialFragment(fragmentPatched);
                 }
+                if (cloudMap) {
+                    fragmentPatched = patchCloudMapFragment(fragmentPatched);
+                }
                 String overlayFragmentPath = "game/shaders/" + fragmentPath;
                 fragmentPatched = ensureEsslDefaultPrecision(fragmentPatched, overlayFragmentPath);
                 writePatchedAsset(assetsRoot, backupRoot, fragmentSource.toFile(), fragmentPatched);
@@ -465,9 +473,13 @@ public final class CarlShaderPatcher {
             } else if (fragmentSource != null) {
                 String overlayFragmentPath = "game/shaders/" + fragmentPath;
                 String fragmentWithPrecision = ensureEsslDefaultPrecision(fragment, overlayFragmentPath);
+                if (volumetricCloud) {
+                    fragmentWithPrecision = patchCloudVolumetricFragment(fragmentWithPrecision);
+                }
                 if (!fragmentWithPrecision.equals(fragment)) {
                     writePatchedAsset(assetsRoot, backupRoot,
                             fragmentSource.toFile(), fragmentWithPrecision);
+                    if (volumetricCloud) generated.add(overlayFragmentPath);
                     count++;
                 }
             }
@@ -609,6 +621,101 @@ public final class CarlShaderPatcher {
                 + "#endif\n";
         return insertAfterVersionOrAtStart(source, precision,
                 path + " ESSL default precision");
+    }
+
+    private static String replaceShaderSnippet(String source, String original,
+                                               String replacement, String label) throws IOException {
+        if (source.contains(replacement)) return source;
+        int index = source.indexOf(original);
+        if (index < 0 || source.indexOf(original, index + original.length()) >= 0) {
+            throw new IOException("Não foi possível localizar uma única ocorrência para " + label);
+        }
+        return source.substring(0, index) + replacement + source.substring(index + original.length());
+    }
+
+    private static String patchCloudMapFragment(String source) throws IOException {
+        return replaceShaderSnippet(source,
+                "opaque *= smoothstep(0.95, 0.9, linearfade);",
+                "opaque *= 1.0 - smoothstep(0.9, 0.95, linearfade);",
+                "cloudmap edge fade");
+    }
+
+    private static String patchCloudVolumetricFragment(String source) throws IOException {
+        source = replaceShaderSnippet(source,
+                "float volume(float o, float d, vec2 m, float t, float f){\n"
+                + "    m = (m - o) / d;\n"
+                + "    return 1.0 - exp(-max(0.0, min(max(m.x, m.y), t) - max(0.0, min(m.x, m.y))) * f);\n"
+                + "}",
+                "float volume(float o, float d, vec2 m, float t, float f){\n"
+                + "    float low = min(m.x, m.y);\n"
+                + "    float high = max(m.x, m.y);\n\n"
+                + "    // Horizontal view rays still pass through the cloud slab.\n"
+                + "    if (abs(d) < 0.0001) {\n"
+                + "        if (o < low || o > high) return 0.0;\n"
+                + "        return 1.0 - exp(-max(0.0, t) * f);\n"
+                + "    }\n\n"
+                + "    m = (m - o) / d;\n"
+                + "    return 1.0 - exp(-max(0.0, min(max(m.x, m.y), t) - max(0.0, min(m.x, m.y))) * f);\n"
+                + "}",
+                "volumetric horizontal-ray integration");
+
+        source = replaceShaderSnippet(source,
+                "vec2 intersect(float o, float d, vec2 m){\n"
+                + "    m = (m - o) / d;\n"
+                + "    float near = min(m.x, m.y);\n"
+                + "    float far = max(m.x, m.y);\n"
+                + "    if(near > far || far < 0.0) return vec2(-1.0);\n"
+                + "    return vec2(max(0.0, near), max(0.0, far - max(0.0, near)));\n"
+                + "}",
+                "vec2 intersect(float o, float d, vec2 m){\n"
+                + "    if (abs(d) < 0.0001) {\n"
+                + "        float low = min(m.x, m.y);\n"
+                + "        float high = max(m.x, m.y);\n"
+                + "        if (o < low || o > high) return vec2(-1.0);\n"
+                + "        return vec2(0.0, 1.0e20);\n"
+                + "    }\n\n"
+                + "    m = (m - o) / d;\n"
+                + "    float near = min(m.x, m.y);\n"
+                + "    float far = max(m.x, m.y);\n"
+                + "    if(near > far || far < 0.0) return vec2(-1.0);\n"
+                + "    return vec2(max(0.0, near), max(0.0, far - max(0.0, near)));\n"
+                + "}",
+                "volumetric horizontal-ray intersection");
+
+        source = replaceShaderSnippet(source,
+                "    ivec2 p = ivec2(floor(o.xz));\n"
+                + "    ivec2 istep = ivec2(sign(d.xz));",
+                "    ivec2 p = ivec2(floor(o.xz));\n"
+                + "    ivec2 cloudMapSize = min(textureSize(cloudMap, 0), textureSize(cloudCol, 0));\n"
+                + "    ivec2 istep = ivec2(sign(d.xz));",
+                "volumetric cloud-map size");
+
+        source = replaceShaderSnippet(source,
+                "    for(int i = 0; i < 200; i++){\n\n"
+                + "        vec4 map = texelFetch(cloudMap, p, 0);",
+                "    for(int i = 0; i < 200; i++){\n\n"
+                + "        // Do not read outside either cloud lookup texture.\n"
+                + "        if (any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, cloudMapSize))) break;\n\n"
+                + "        vec4 map = texelFetch(cloudMap, p, 0);",
+                "volumetric cloud-map bounds");
+
+        source = replaceShaderSnippet(source,
+                "    vec3 world = unproject(iMvpMatrix * vec4(ndc, texelFetch(depthTex, ivec2(gl_FragCoord), 0).r * 2.0 - 1.0, 1.0));\n"
+                + "    vec3 liquid = unproject(iMvpMatrix * vec4(ndc, texelFetch(liquidDepth, ivec2(gl_FragCoord / 4.0), 0).r * 2.0 - 1.0, 1.0));",
+                "    ivec2 depthSize = max(textureSize(depthTex, 0), ivec2(1));\n"
+                + "    ivec2 liquidSize = max(textureSize(liquidDepth, 0), ivec2(1));\n"
+                + "    ivec2 depthPixel = clamp(ivec2(gl_FragCoord.xy), ivec2(0), depthSize - ivec2(1));\n"
+                + "    ivec2 liquidPixel = clamp(\n"
+                + "        ivec2((vec2(depthPixel) + 0.5) * vec2(liquidSize) / vec2(depthSize)),\n"
+                + "        ivec2(0),\n"
+                + "        liquidSize - ivec2(1)\n"
+                + "    );\n"
+                + "    float sceneDepth = texelFetch(depthTex, depthPixel, 0).r;\n"
+                + "    float waterDepth = texelFetch(liquidDepth, liquidPixel, 0).r;\n"
+                + "    vec3 world = unproject(iMvpMatrix * vec4(ndc, sceneDepth * 2.0 - 1.0, 1.0));\n"
+                + "    vec3 liquid = unproject(iMvpMatrix * vec4(ndc, waterDepth * 2.0 - 1.0, 1.0));",
+                "volumetric scaled depth sampling");
+        return source;
     }
 
     private static String patchShadowCoords(String source) throws IOException {

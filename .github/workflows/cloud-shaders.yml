@@ -1,0 +1,61 @@
+name: Validate volumetric cloud shaders
+
+on:
+  pull_request:
+    paths:
+      - 'shaders/cloudmap.fsh'
+      - 'shaders/cloudvolumetric.fsh'
+      - 'tools/CarlShaderPatcher.java'
+      - 'tools/CarlShaderPatcherTest.java'
+      - '.github/workflows/cloud-shaders.yml'
+  push:
+    branches:
+      - fix/volumetric-clouds
+    paths:
+      - 'shaders/cloudmap.fsh'
+      - 'shaders/cloudvolumetric.fsh'
+      - 'tools/CarlShaderPatcher.java'
+      - 'tools/CarlShaderPatcherTest.java'
+      - '.github/workflows/cloud-shaders.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Test the runtime shader patcher
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/carl-cloud-shader-test
+          javac -encoding UTF-8 -d /tmp/carl-cloud-shader-test tools/CarlShaderPatcher.java tools/CarlShaderPatcherTest.java
+          java -cp /tmp/carl-cloud-shader-test git.artdeell.dnbootstrap.CarlShaderPatcherTest
+
+      - name: Validate the checked-in cloud shader sources
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          cloud_map = Path("shaders/cloudmap.fsh").read_text(encoding="utf-8")
+          volumetric = Path("shaders/cloudvolumetric.fsh").read_text(encoding="utf-8")
+
+          assert "1.0 - smoothstep(0.9, 0.95, linearfade)" in cloud_map
+          assert "smoothstep(0.95, 0.9, linearfade)" not in cloud_map
+          assert "if (abs(d) < 0.0001)" in volumetric
+          assert "greaterThanEqual(p, cloudMapSize)" in volumetric
+          assert "vec2(liquidSize) / vec2(depthSize)" in volumetric
+          assert "gl_FragCoord / 4.0" not in volumetric
+          print("Volumetric cloud shader checks passed.")
+          PY
