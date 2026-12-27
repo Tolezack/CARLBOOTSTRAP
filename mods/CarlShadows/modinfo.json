@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Configurable translucent shadow overlay for terrain top surfaces. Uses the real sun direction and block occlusion. For dynamic shadows on vertical block faces and creatures, enable the Vintage Story native shadow-map quality in the launcher graphics settings.",
+  "description": "Independent simulated shadows for terrain and nearby entities. Uses CPU block occlusion, a softened ground mask and projected soft entity silhouettes. Does not use the Vintage Story native shadow-map pipeline; keep native shadow-map quality disabled for this mode.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.3.0",
+  "version": "0.4.0",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
