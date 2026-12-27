@@ -1,6 +1,13 @@
-# CARL Shadows 0.6.1
+# CARL Shadows 0.6.2
 
 Mod client-side de sombras híbridas para Vintage Story 1.22.8.
+
+## 0.6.2 — Correção do passe nativo no OpenGL ES
+
+- Corrige a falha que impedia a criação de sombras reais no Galaxy A16: o `Chunkshadowmap` recebia `addRenderFlags` e `dontWarpVertices`, uniforms que não existem nesse shader. O Vintage Story lançava `KeyNotFoundException` e interrompia o passe nativo antes de desenhar qualquer entidade ou bloco.
+- Remove essas duas atribuições apenas do shader de blocos. `addRenderFlags` continua configurado no `Shadowmapentityanimated`, onde o uniform existe e é necessário.
+- Acrescenta uma verificação automatizada para garantir que o shader de blocos não volte a receber uniforms de outros passes.
+- Mantém as correções de projeção, preparação de entidades, seleção estável de casters e atualização de 30 Hz da versão 0.6.1.
 
 ## 0.6.1 — Correções de projeção e estabilidade
 
@@ -29,7 +36,7 @@ Procure no log por:
 - `[CARL Shadows] Native silhouette pass active:` — confirma os passes de silhueta.
 - `Native silhouette pass failed` ou `Could not composite` — indica em qual etapa o mapa falhou.
 
-A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16.
+A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.2, o log deve mostrar `Native silhouette pass active` sem `KeyNotFoundException` em `ConfigureChunkShadowProgram`.
 
 ## Configuração
 
