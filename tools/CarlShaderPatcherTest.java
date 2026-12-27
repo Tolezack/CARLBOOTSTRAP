@@ -364,7 +364,48 @@ public final class CarlShaderPatcherTest {
                 + "#include fogandlight.vsh\n"
                 + "void main(){ gl_Position = vec4(0.0); uv = vec2(0.0); ndc = vec2(0.0); }\n");
         put(assets, "game/shaders/cloudmap.fsh",
-                "#version 330 core\n#include fogandlight.fsh\nvoid main() {}\n");
+                "#version 330 core\n#include fogandlight.fsh\n"
+                + "void main() { float linearfade = 0.5; float opaque = 1.0; "
+                + "opaque *= smoothstep(0.95, 0.9, linearfade); }\n");
+
+        put(assets, "game/shaders/cloudvolumetric.vsh",
+                "#version 330 core\n"
+                + "layout(location = 0) in vec2 p;\n"
+                + "out vec2 uv;\n"
+                + "out vec2 ndc;\n"
+                + "void main(){ gl_Position = vec4(p, 0.0, 1.0); uv = p * 0.5 + 0.5; ndc = p; }\n");
+        put(assets, "game/shaders/cloudvolumetric.fsh",
+                "#version 330 core\n"
+                + "uniform mat4 iMvpMatrix;\n"
+                + "uniform sampler2D depthTex;\n"
+                + "uniform sampler2D cloudMap;\n"
+                + "uniform sampler2D cloudCol;\n"
+                + "uniform sampler2D liquidDepth;\n"
+                + "vec3 unproject(vec4 x){ return x.xyz / max(x.w, 0.0001); }\n"
+                + "float volume(float o, float d, vec2 m, float t, float f){\n"
+                + "    m = (m - o) / d;\n"
+                + "    return 1.0 - exp(-max(0.0, min(max(m.x, m.y), t) - max(0.0, min(m.x, m.y))) * f);\n"
+                + "}\n"
+                + "vec2 intersect(float o, float d, vec2 m){\n"
+                + "    m = (m - o) / d;\n"
+                + "    float near = min(m.x, m.y);\n"
+                + "    float far = max(m.x, m.y);\n"
+                + "    if(near > far || far < 0.0) return vec2(-1.0);\n"
+                + "    return vec2(max(0.0, near), max(0.0, far - max(0.0, near)));\n"
+                + "}\n"
+                + "vec4 traverse(vec3 o, vec3 d, float far, float T){\n"
+                + "    ivec2 p = ivec2(floor(o.xz));\n"
+                + "    ivec2 istep = ivec2(sign(d.xz));\n"
+                + "    for(int i = 0; i < 200; i++){\n\n"
+                + "        vec4 map = texelFetch(cloudMap, p, 0);\n"
+                + "        vec4 col = texelFetch(cloudCol, p, 0);\n"
+                + "    }\n"
+                + "    return vec4(0.0);\n"
+                + "}\n"
+                + "void main(){\n"
+                + "    vec3 world = unproject(iMvpMatrix * vec4(vec2(0.0), texelFetch(depthTex, ivec2(gl_FragCoord), 0).r * 2.0 - 1.0, 1.0));\n"
+                + "    vec3 liquid = unproject(iMvpMatrix * vec4(vec2(0.0), texelFetch(liquidDepth, ivec2(gl_FragCoord / 4.0), 0).r * 2.0 - 1.0, 1.0));\n"
+                + "}\n");
 
         put(assets, "survival/shaders/machinegear.vsh",
                 "#version 330 core\n"
@@ -675,6 +716,24 @@ public final class CarlShaderPatcherTest {
             contains(cloud, "out vec4 shadowCoordsFar;", "cloud map root shadow output");
             contains(cloud, "out float blockBrightness;", "cloud map root block brightness");
             contains(cloud, "shadowCoordsFar = vec4(0.0);", "cloud map defaults");
+
+            String cloudFragment = get(assets, "game/shaders/cloudmap.fsh");
+            contains(cloudFragment, "1.0 - smoothstep(0.9, 0.95, linearfade)",
+                    "cloud map edge fade has valid smoothstep limits");
+            notContains(cloudFragment, "smoothstep(0.95, 0.9, linearfade)",
+                    "cloud map has no reversed smoothstep limits");
+
+            String cloudVolumetric = get(assets, "game/shaders/cloudvolumetric.fsh");
+            contains(cloudVolumetric, "if (abs(d) < 0.0001)",
+                    "volumetric clouds handle horizontal rays");
+            contains(cloudVolumetric, "textureSize(cloudMap, 0)",
+                    "volumetric clouds query cloud map dimensions");
+            contains(cloudVolumetric, "greaterThanEqual(p, cloudMapSize)",
+                    "volumetric clouds stop before out-of-range map reads");
+            contains(cloudVolumetric, "vec2(liquidSize) / vec2(depthSize)",
+                    "volumetric clouds scale liquid depth samples");
+            notContains(cloudVolumetric, "gl_FragCoord / 4.0",
+                    "volumetric clouds do not hardcode quarter-resolution depth");
 
             String fogVertexOnly = get(assets, "survival/shaders/fogvertexonly.vsh");
             contains(fogVertexOnly, "#include shadowcoords.vsh", "survival fog-only shared shadow include");
