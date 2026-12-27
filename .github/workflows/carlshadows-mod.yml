@@ -17,6 +17,7 @@ on:
       - carlshadows-0.6.9-native-flicker-isolation
       - carlshadows-0.6.11-texel-stability
       - carlshadows-0.6.12-fix-scissor-compile
+      - carlshadows-0.6.13-gles-shadow-program-fix
     paths:
       - 'mods/CarlShadows/**'
       - 'tools/test_carl_shadows_mod.py'
@@ -98,7 +99,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Fixes the 0.6.11 in-game compiler error by querying the scissor stack through reflection instead of binding System.Collections.Generic.Stack<T>; retains texel snapping, safe depth clearing, incomplete-capture rejection and reduced native receiver lift. Voxel/DDA, game CSM settings and APK unchanged.",
+              "notes": "Matches Vintage Story's SSBO-aware Chunkshadowmap_NoSSBOs selection for native casters, explicitly binds the entity texture atlas for animated silhouettes, and records the actual runtime shader path. Retains texel snapping, safe depth clearing and complete-capture publication. Voxel/DDA, game CSM settings and APK unchanged.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
