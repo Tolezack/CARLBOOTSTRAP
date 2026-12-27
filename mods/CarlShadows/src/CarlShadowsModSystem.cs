@@ -1197,8 +1197,9 @@ void main()
                 // A previous engine/mod pass can leave depth writes disabled or a
                 // partial scissor active, which would retain stale silhouettes.
                 render.GLDepthMask(true);
-                bool scissorStateKnown;
-                restoreScissor = TryGetScissorStackState(render, out scissorStateKnown);
+                bool scissorWasActive;
+                bool scissorStateKnown = TryGetScissorStackState(render, out scissorWasActive);
+                restoreScissor = scissorWasActive;
                 if (scissorStateKnown)
                 {
                     render.GlScissorFlag(false);
