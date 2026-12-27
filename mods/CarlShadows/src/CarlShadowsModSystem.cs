@@ -1047,6 +1047,73 @@ void main()
             }
         }
 
+        private bool TryGetEntityAtlasTextureInfo(out int textureId, out int pageCount)
+        {
+            textureId = 0;
+            pageCount = 0;
+            if (_api == null) return false;
+
+            try
+            {
+                // ITextureAtlasAPI.AtlasTextures exposes List<LoadedTexture>.
+                // The in-game mod compiler may not reference System.Collections,
+                // so inspect the atlas, collection, indexer and TextureId only
+                // through reflection instead of binding the generic return type.
+                PropertyInfo atlasProperty = typeof(ICoreClientAPI).GetProperty("EntityTextureAtlas");
+                if (atlasProperty == null) return false;
+
+                object atlas = atlasProperty.GetValue(_api, null);
+                if (atlas == null) return false;
+
+                PropertyInfo texturesProperty = atlas.GetType().GetProperty("AtlasTextures");
+                if (texturesProperty == null) return false;
+
+                object textures = texturesProperty.GetValue(atlas, null);
+                if (textures == null) return false;
+
+                Type collectionType = textures.GetType();
+                PropertyInfo countProperty = collectionType.GetProperty("Count");
+                if (countProperty == null) return false;
+
+                object countValue = countProperty.GetValue(textures, null);
+                if (countValue == null) return false;
+
+                pageCount = Convert.ToInt32(countValue);
+                if (pageCount <= 0) return false;
+
+                PropertyInfo itemProperty = collectionType.GetProperty("Item", new Type[] { typeof(int) });
+                if (itemProperty == null) return false;
+
+                object firstTexture = itemProperty.GetValue(textures, new object[] { 0 });
+                if (firstTexture == null) return false;
+
+                Type textureType = firstTexture.GetType();
+                FieldInfo textureIdField = textureType.GetField("TextureId");
+                if (textureIdField != null)
+                {
+                    object value = textureIdField.GetValue(firstTexture);
+                    if (value != null) textureId = Convert.ToInt32(value);
+                }
+                else
+                {
+                    PropertyInfo textureIdProperty = textureType.GetProperty("TextureId");
+                    if (textureIdProperty == null) return false;
+                    object value = textureIdProperty.GetValue(firstTexture, null);
+                    if (value != null) textureId = Convert.ToInt32(value);
+                }
+
+                return textureId > 0;
+            }
+            catch
+            {
+                // Atlas data can be unavailable during startup or asset reload.
+                // Reject only this capture and preserve the last valid depth map.
+                textureId = 0;
+                pageCount = 0;
+                return false;
+            }
+        }
+
         private static void CreateTexelSnappedLightCamera(
             Vec3d camera,
             float sunX,
@@ -1236,14 +1303,13 @@ void main()
                 if (entityProgram == null)
                     throw new InvalidOperationException("Vintage Story did not provide Shadowmapentityanimated.");
 
-                ITextureAtlasAPI entityAtlas = _api.EntityTextureAtlas;
-                if (entityAtlas == null || entityAtlas.AtlasTextures == null
-                    || entityAtlas.AtlasTextures.Count == 0
-                    || entityAtlas.AtlasTextures[0] == null
-                    || entityAtlas.AtlasTextures[0].TextureId <= 0)
+                int entityAtlasTextureId;
+                int entityAtlasPageCount;
+                if (!TryGetEntityAtlasTextureInfo(
+                    out entityAtlasTextureId, out entityAtlasPageCount))
                 {
                     throw new InvalidOperationException(
-                        "Vintage Story's entity texture atlas is not ready for native shadow capture.");
+                        "Vintage Story's entity texture atlas is not ready or could not be read through reflection.");
                 }
 
                 ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);
@@ -1256,7 +1322,7 @@ void main()
                 // animated entity draw; do not rely on whichever texture a previous
                 // render pass happened to leave on texture unit zero.
                 entityProgram.BindTexture2D(
-                    "entityTex", entityAtlas.AtlasTextures[0].TextureId, 0);
+                    "entityTex", entityAtlasTextureId, 0);
                 entityProgram.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
                 entityProgram.Uniform("addRenderFlags", 0);
                 // RenderEntitySilhouettes starts with Chunkshadowmap for attachments.
@@ -1280,7 +1346,7 @@ void main()
                     _api.Logger.Notification(
                         "[CARL Shadows] Animated entity silhouette casters rendered: {0} (limit {1}); attachment shader={2}, UseSSBOs={3}, entity atlas pages={4}.",
                         renderedEntities, MaxEntityShadows, chunkShadowProgram,
-                        render.UseSSBOs, entityAtlas.AtlasTextures.Count);
+                        render.UseSSBOs, entityAtlasPageCount);
                     _loggedNativeEntityCount = true;
                 }
 
