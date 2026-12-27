@@ -14,6 +14,14 @@ on:
       - carlshadows-0.6.6-solid-receiver-height
       - carlshadows-0.6.7-compile-fix-no-apk-on-logs
       - carlshadows-0.6.8-isolate-shadow-layers
+      - carlshadows-0.6.9-native-flicker-isolation
+    paths:
+      - 'mods/CarlShadows/**'
+      - 'tools/test_carl_shadows_mod.py'
+      - '.github/workflows/carlshadows-mod.yml'
+  pull_request:
+    branches:
+      - main
     paths:
       - 'mods/CarlShadows/**'
       - 'tools/test_carl_shadows_mod.py'
