@@ -1,6 +1,13 @@
-# CARL Shadows 0.6.4
+# CARL Shadows 0.6.5
 
 Mod client-side de sombras híbridas para Vintage Story 1.22.8.
+
+## 0.6.5 — Estabiliza as sombras conforme o sol se move
+
+- Suaviza exponencialmente o vetor solar (resposta temporal aproximada de 0,2 s) antes de usá-lo tanto no mapa nativo quanto no fallback DDA.
+- Reduz o limite que dispara uma reconstrução angular da grade DDA de `0.0008` para `0.00002` em diferença vetorial ao quadrado: o salto angular cai de aproximadamente 1,62° para 0,26°.
+- Reduz o intervalo mínimo entre atualizações do fallback de 650 ms para 500 ms. A reconstrução continua distribuída por 36 frames e a malha anterior permanece visível até a nova estar pronta.
+- Mantém o mapa de silhuetas 1024×1024, a atualização das entidades em 30 Hz e o PCF 3×3. Não altera o APK nem as opções de compatibilidade GLSL.
 
 ## 0.6.4 — Corrige a renderização da sombra do jogador e melhora a definição
 
@@ -51,7 +58,7 @@ Procure no log por:
 - `[CARL Shadows] Native silhouette pass active:` — confirma os passes de silhueta.
 - `Native silhouette pass failed` ou `Could not composite` — indica em qual etapa o mapa falhou.
 
-A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.4, o log deve mostrar `Animated entity silhouette casters rendered: 1` ou mais e `Native silhouette pass active`, sem `Already a different shader`. A CI não substitui o teste visual no Galaxy A16.
+A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.5, o log deve continuar mostrando `Animated entity silhouette casters rendered: 1` ou mais e `Native silhouette pass active`, sem `Already a different shader`. A CI não substitui o teste visual no Galaxy A16.
 
 ## Configuração
 
