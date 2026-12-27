@@ -1,4 +1,13 @@
-# CARL Shadows 0.6.17
+# CARL Shadows 0.6.18
+
+## 0.6.18 — Restaura a projeção que exibia sombras
+
+- Comparação do histórico: a 0.6.10 usava o light view camera-relative simples e gerava sombra, embora apresentasse jitter/flicker ao acompanhar o movimento da câmera. A 0.6.11 introduziu `CreateTexelSnappedLightCamera`; depois dessa mudança o passe continuava reportando captura de entidades, mas a sombra deixou de aparecer no aparelho.
+- Restaura a matriz de luz da 0.6.10: olho em `sunDirection * 72`, alvo na origem e `CameraPos` como origem do mapa. Mantém a compensação do movimento entre a captura e o receptor e mantém o framebuffer duplo.
+- Preserva a recuperação do atlas pela interface `ITextureAtlasAPI`, o shader de entidade, o clamp das amostras PCF e as correções de estado do framebuffer.
+- Acrescenta logs de diagnóstico para distinguir: receptor não criado, receptor ignorado por estado inválido e submissão do mesh receptor à renderização.
+- A reversão do texel snapping pode reintroduzir o jitter que existia na 0.6.10; a prioridade desta versão é recuperar a sombra visível antes de estabilizar o movimento sem deslocar a projeção.
+
 
 ## 0.6.17 — Corrige a origem da matriz da câmera
 
