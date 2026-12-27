@@ -80,6 +80,478 @@ namespace CarlShadows
         }
 
 
+        private bool OnReloadShader()
+        {
+            if (_api == null || _renderer == null) return true;
+
+            // The engine disposes compiled programs during a graphics reload.
+            // Recreate ours on the main thread after that reload has completed.
+            try
+            {
+                _api.Event.RegisterCallback(_ =>
+                {
+                    if (_renderer != null) _renderer.NotifyShaderReload();
+                }, 150, true);
+            }
+            catch (Exception exception)
+            {
+                _api.Logger.Warning("[CARL Shadows] Could not schedule shader recovery: {0}", exception.Message);
+            }
+
+            return true;
+        }
+
+        public override void Dispose()
+        {
+            if (_api != null) _api.Event.ReloadShader -= OnReloadShader;
+            if (_api != null && _renderer != null)
+            {
+                _api.Event.UnregisterRenderer(_renderer, EnumRenderStage.Opaque);
+                _renderer.Dispose();
+            }
+
+            _renderer = null;
+            _api = null;
+            base.Dispose();
+        }
+    }
+
+    internal sealed class CarlShadowsRenderer : IRenderer
+    {
+        // One cell per world block. Each cell owns a flat quad at its own height,
+        // so height-map steps cannot delete whole patches or stretch across cliffs.
+        private const int GridSize = 36;
+        private const float GridRadius = 18f;
+        private const float RayLength = 36f;
+        private const float RefreshIntervalMs = 650f;
+        private const float MaxPlayerDrift = 7.5f;
+        private const int TerrainRowsPerFrame = 1;
+        private const float EntityRefreshIntervalMs = 66f;
+        private const int MaxEntityShadows = 8;
+        private const int MaxShapePartsPerEntity = 48;
+        private const int MaxShadowPolygons = 320;
+        private const float EntityShadowStrength = 0.74f;
+        private const float TerrainShadowStrength = 0.96f;
+        private const int ShadowMapResolution = 512;
+        private const float ShadowMapRadius = 31f;
+        private const int BlockCasterRadius = 13;
+        private const int MaxBlockShadowCasters = 144;
+        private static int _programSequence;
+
+        private struct BlockShadowCaster
+        {
+            public Block Block;
+            public int X;
+            public int Y;
+            public int Z;
+
+            public BlockShadowCaster(Block block, int x, int y, int z)
+            {
+                Block = block;
+                X = x;
+                Y = y;
+                Z = z;
+            }
+        }
+
+        private sealed class TerrainBuildState
+        {
+            public readonly double OriginX;
+            public readonly double OriginY;
+            public readonly double OriginZ;
+            public readonly float SunX;
+            public readonly float SunY;
+            public readonly float SunZ;
+            public readonly float[] RawShadowMask = new float[GridSize * GridSize];
+            public readonly int[] SurfaceHeights = new int[GridSize * GridSize];
+            public readonly List<BlockShadowCaster> BlockCasters =
+                new List<BlockShadowCaster>(MaxBlockShadowCasters * 3);
+            public int NextRow;
+            public int FramesProcessed;
+            public long WorkTicks;
+
+            public TerrainBuildState(
+                double originX, double originY, double originZ,
+                float sunX, float sunY, float sunZ)
+            {
+                OriginX = originX;
+                OriginY = originY;
+                OriginZ = originZ;
+                SunX = sunX;
+                SunY = sunY;
+                SunZ = sunZ;
+            }
+        }
+
+        private const string VertexShaderSource = @"#version 330 core
+layout(location = 0) in vec3 vertexPosition;
+layout(location = 2) in vec4 vertexColor;
+
+uniform mat4 projectionMatrix;
+uniform mat4 viewMatrix;
+uniform mat4 modelMatrix;
+
+out float shadowVertexAlpha;
+
+void main()
+{
+    shadowVertexAlpha = vertexColor.a;
+    gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(vertexPosition, 1.0);
+}";
+
+        private const string FragmentShaderSource = @"#version 330 core
+in float shadowVertexAlpha;
+
+uniform float shadowOpacity;
+
+out vec4 fragColor;
+
+void main()
+{
+    float alpha = clamp(shadowVertexAlpha * shadowOpacity, 0.0, 1.0);
+    fragColor = vec4(0.012, 0.016, 0.012, alpha);
+}";
+
+        private readonly ICoreClientAPI _api;
+        private readonly float _shadowOpacity;
+        private IShaderProgram _program;
+        private IShaderProgram _silhouetteReceiverProgram;
+        private FrameBufferRef _silhouetteFramebuffer;
+        private MeshRef _terrainShadowMesh;
+        private MeshRef _entityShadowMesh;
+        private MeshRef _silhouetteReceiverMesh;
+        private readonly List<BlockShadowCaster> _blockShadowCasters =
+            new List<BlockShadowCaster>(MaxBlockShadowCasters);
+        private readonly Dictionary<int, MultiTextureMeshRef> _blockShadowMeshes =
+            new Dictionary<int, MultiTextureMeshRef>(32);
+        private readonly float[] _lastLightViewProjection = IdentityMatrix();
+        private TerrainBuildState _terrainBuild;
+        private readonly Dictionary<long, int> _entityGroundHeightCache =
+            new Dictionary<long, int>(2048);
+        private readonly Dictionary<Shape, ShapeModelCache> _shapeModelCache =
+            new Dictionary<Shape, ShapeModelCache>(32);
+        private readonly Dictionary<ShapeElement[], ShapeModelCache> _animatorShapeModelCache =
+            new Dictionary<ShapeElement[], ShapeModelCache>(8);
+        private double _entityMeshOriginX;
+        private double _entityMeshOriginY;
+        private double _entityMeshOriginZ;
+        private long _lastEntityRefreshMs;
+        private double _meshOriginX;
+        private double _meshOriginY;
+        private double _meshOriginZ;
+        private long _lastRefreshMs;
+        private float _lastSunX = float.NaN;
+        private float _lastSunY = float.NaN;
+        private float _lastSunZ = float.NaN;
+        private bool _disposed;
+        private bool _loggedFirstMesh;
+        private bool _loggedSunVector;
+        private bool _loggedLocalPlayerShadowProbe;
+        private bool _hasGeneratedAtLeastOnce;
+        private bool _shaderRebuildPending;
+        private bool _loggedShaderFailure;
+        private bool _loggedGraphicsRuntime;
+        private bool _loggedNativeShadowFailure;
+        private bool _loggedNativeShadowReady;
+        private bool _receiverShaderRebuildPending;
+        private bool _loggedReceiverShaderFailure;
+        private bool _nativeShadowMapUnavailable;
+        private long _nextShaderRetryMs;
+        private long _nextReceiverShaderRetryMs;
+        private long _lastNativeShadowRefreshMs;
+
+        public double RenderOrder => 0.48;
+        public int RenderRange => 48;
+
+        public CarlShadowsRenderer(ICoreClientAPI api, float shadowOpacity)
+        {
+            _api = api ?? throw new ArgumentNullException(nameof(api));
+            _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
+            CreateShader();
+
+            try
+            {
+                CreateSilhouetteReceiverShader();
+            }
+            catch (Exception exception)
+            {
+                _receiverShaderRebuildPending = true;
+                _nextReceiverShaderRetryMs = _api.ElapsedMilliseconds + 2500;
+                _api.Logger.Warning(
+                    "[CARL Shadows] Silhouette receiver shader unavailable; native mesh shadows are temporarily disabled: {0}",
+                    exception.Message);
+            }
+        }
+
+        private void CreateShader()
+        {
+            IShaderProgram program = null;
+            try
+            {
+                IShader vertex = _api.Shader.NewShader(EnumShaderType.VertexShader);
+                vertex.Code = VertexShaderSource;
+
+                IShader fragment = _api.Shader.NewShader(EnumShaderType.FragmentShader);
+                fragment.Code = FragmentShaderSource;
+
+                program = _api.Shader.NewShaderProgram();
+                program.VertexShader = vertex;
+                program.FragmentShader = fragment;
+
+                // Use a fresh registry name after each engine shader reload. The previous
+                // program may already have been disposed by the engine's shader manager.
+                string shaderName = "carlshadows-" +
+                    System.Threading.Interlocked.Increment(ref _programSequence).ToString();
+                _api.Shader.RegisterMemoryShaderProgram(shaderName, program);
+
+                if (!program.Compile())
+                {
+                    throw new InvalidOperationException("The CARL Shadows GLSL program did not compile.");
+                }
+
+                _program = program;
+                _shaderRebuildPending = false;
+                _loggedShaderFailure = false;
+            }
+            catch
+            {
+                try { program?.Dispose(); } catch { }
+                throw;
+            }
+        }
+
+        public void NotifyShaderReload()
+        {
+            if (_disposed) return;
+
+            // The engine may already have disposed registered shader programs.
+            // Keep the framebuffer and uploaded meshes, but rebuild our receiver shader.
+            _program = null;
+            _shaderRebuildPending = true;
+            _nextShaderRetryMs = 0;
+            _silhouetteReceiverProgram = null;
+            _receiverShaderRebuildPending = true;
+            _nextReceiverShaderRetryMs = 0;
+        }
+
+        public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
+        {
+            if (_disposed || stage != EnumRenderStage.Opaque) return;
+
+            long frameNow = _api.ElapsedMilliseconds;
+            if (_program == null || _shaderRebuildPending)
+            {
+                if (frameNow < _nextShaderRetryMs) return;
+                _shaderRebuildPending = false;
+                try
+                {
+                    CreateShader();
+                }
+                catch (Exception shaderError)
+                {
+                    _program = null;
+                    _shaderRebuildPending = true;
+                    _nextShaderRetryMs = frameNow + 2500;
+                    if (!_loggedShaderFailure)
+                    {
+                        _api.Logger.Warning("[CARL Shadows] Shader recreation failed; retrying safely: {0}",
+                            shaderError.Message);
+                        _loggedShaderFailure = true;
+                    }
+                    return;
+                }
+            }
+
+            if (_program == null) return;
+
+            try
+            {
+                if (!_loggedGraphicsRuntime) LogGraphicsRuntime();
+
+                if (_silhouetteFramebuffer == null && !_nativeShadowMapUnavailable)
+                {
+                    try
+                    {
+                        CreateSilhouetteFramebuffer();
+                    }
+                    catch (Exception framebufferError)
+                    {
+                        _nativeShadowMapUnavailable = true;
+                        _api.Logger.Warning(
+                            "[CARL Shadows] Private silhouette framebuffer could not be created on the active GL context; voxel fallback remains available: {0}",
+                            framebufferError.Message);
+                    }
+                }
+
+                if ((_silhouetteReceiverProgram == null || _receiverShaderRebuildPending)
+                    && frameNow >= _nextReceiverShaderRetryMs)
+                {
+                    try
+                    {
+                        CreateSilhouetteReceiverShader();
+                    }
+                    catch (Exception receiverShaderError)
+                    {
+                        _silhouetteReceiverProgram = null;
+                        _receiverShaderRebuildPending = true;
+                        _nextReceiverShaderRetryMs = frameNow + 2500;
+                        if (!_loggedReceiverShaderFailure)
+                        {
+                            _api.Logger.Warning(
+                                "[CARL Shadows] Receiver shader recreation failed; retrying safely: {0}",
+                                receiverShaderError.Message);
+                            _loggedReceiverShaderFailure = true;
+                        }
+                    }
+                }
+
+                EntityPlayer player = _api.World?.Player?.Entity;
+                if (player == null || player.Pos == null) return;
+
+                // The height-map APIs used by this prototype describe the main world only.
+                if (player.Pos.Dimension != 0)
+                {
+                    _terrainBuild = null;
+                    DeleteTerrainMesh();
+                    DeleteEntityShadowMesh();
+                    _hasGeneratedAtLeastOnce = true;
+                    _lastRefreshMs = _api.ElapsedMilliseconds;
+                    return;
+                }
+
+                IClientGameCalendar calendar = _api.World.Calendar as IClientGameCalendar;
+                if (calendar == null)
+                {
+                    _terrainBuild = null;
+                    DeleteTerrainMesh();
+                    DeleteEntityShadowMesh();
+                    _hasGeneratedAtLeastOnce = true;
+                    return;
+                }
+
+                // Use the exact vector used by the client sky, including latitude and season.
+                Vec3f sunDirection = calendar.SunPositionNormalized;
+                float sunLength = (float)Math.Sqrt(
+                    sunDirection.X * sunDirection.X +
+                    sunDirection.Y * sunDirection.Y +
+                    sunDirection.Z * sunDirection.Z);
+
+                if (sunLength < 0.001f)
+                {
+                    _terrainBuild = null;
+                    DeleteTerrainMesh();
+                    DeleteEntityShadowMesh();
+                    _hasGeneratedAtLeastOnce = true;
+                    return;
+                }
+
+                float sunX = sunDirection.X / sunLength;
+                float sunY = sunDirection.Y / sunLength;
+                float sunZ = sunDirection.Z / sunLength;
+                float daylight = calendar.DayLightStrength;
+                long now = _api.ElapsedMilliseconds;
+
+                // No direct sunlight below the horizon: remove the daytime terrain overlay.
+                if (daylight <= 0.015f || sunY <= 0.015f)
+                {
+                    _terrainBuild = null;
+                    DeleteTerrainMesh();
+                    DeleteEntityShadowMesh();
+                    _lastEntityRefreshMs = now;
+                    _meshOriginX = player.Pos.X;
+                    _meshOriginY = player.Pos.Y;
+                    _meshOriginZ = player.Pos.Z;
+                    _lastSunX = sunX;
+                    _lastSunY = sunY;
+                    _lastSunZ = sunZ;
+                    _lastRefreshMs = now;
+                    _hasGeneratedAtLeastOnce = true;
+                    return;
+                }
+
+                // _meshOriginX/Z are the lower-left block-cell corner of the grid.
+                double dx = player.Pos.X - (_meshOriginX + GridRadius);
+                double dz = player.Pos.Z - (_meshOriginZ + GridRadius);
+                bool recenter = !_hasGeneratedAtLeastOnce
+                    || dx * dx + dz * dz >= MaxPlayerDrift * MaxPlayerDrift;
+                float sunDeltaX = sunX - _lastSunX;
+                float sunDeltaY = sunY - _lastSunY;
+                float sunDeltaZ = sunZ - _lastSunZ;
+                bool sunMoved = float.IsNaN(_lastSunX)
+                    || sunDeltaX * sunDeltaX + sunDeltaY * sunDeltaY + sunDeltaZ * sunDeltaZ > 0.0008f;
+
+                // DDA sampling is deliberately spread over frames. The old 64x64
+                // build queried thousands of voxel cells synchronously in one frame.
+                if (_terrainBuild == null
+                    && (recenter || sunMoved || now - _lastRefreshMs >= (long)RefreshIntervalMs))
+                {
+                    double originX = Math.Floor(player.Pos.X - GridRadius);
+                    double originZ = Math.Floor(player.Pos.Z - GridRadius);
+                    StartTerrainShadowBuild(originX, player.Pos.Y, originZ, sunX, sunY, sunZ);
+                }
+
+                if (_terrainBuild != null) ProcessTerrainShadowBuild();
+
+                if (now - _lastNativeShadowRefreshMs >= (long)EntityRefreshIntervalMs)
+                {
+                    RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now);
+                }
+
+                if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;
+
+                IRenderAPI render = _api.Render;
+                _program.Use();
+                _program.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
+                _program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
+                _program.Uniform("shadowOpacity", _shadowOpacity);
+
+                render.GLEnableDepthTest();
+                render.GLDepthMask(false);
+                render.GlToggleBlend(true, EnumBlendMode.Standard);
+
+                if (_terrainShadowMesh != null)
+                {
+                    float[] terrainModel = IdentityMatrix();
+                    terrainModel[12] = (float)(_meshOriginX - player.CameraPos.X);
+                    terrainModel[13] = (float)(_meshOriginY - player.CameraPos.Y);
+                    terrainModel[14] = (float)(_meshOriginZ - player.CameraPos.Z);
+                    _program.UniformMatrix("modelMatrix", terrainModel);
+                    render.RenderMesh(_terrainShadowMesh);
+                }
+
+                render.GlToggleBlend(false, EnumBlendMode.Standard);
+                render.GLDepthMask(true);
+                _program.Stop();
+
+                DrawNativeShadowReceiver(player, render);
+            }
+            catch (Exception exception)
+            {
+                if (exception.Message != null && exception.Message.IndexOf(
+                    "disposed shader", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    NotifyShaderReload();
+                }
+
+                try
+                {
+                    _api.Render.GlToggleBlend(false, EnumBlendMode.Standard);
+                    _api.Render.GLDepthMask(true);
+                    if (_program != null) _program.Stop();
+                }
+                catch
+                {
+                    // A failed frame must not terminate the game render loop.
+                }
+
+                if (!_loggedFirstMesh)
+                {
+                    _api.Logger.Warning("[CARL Shadows] Shadow frame skipped: {0}", exception.Message);
+                    _loggedFirstMesh = true;
+                }
+            }
+        }
+
         private const string SilhouetteReceiverVertexShader = @"#version 330 core
 layout(location = 0) in vec3 vertexPosition;
 layout(location = 2) in vec4 vertexColor;
@@ -413,7 +885,6 @@ void main()
                 modelViewPushed = true;
                 render.PMatrix.Push(ToDoubleMatrix(lightProjection));
                 projectionPushed = true;
-                _lastLightViewProjection[0] = lightViewProjection[0];
                 for (int i = 0; i < 16; i++)
                     _lastLightViewProjection[i] = lightViewProjection[i];
 
@@ -463,7 +934,9 @@ void main()
                         MultiTextureMeshRef mesh;
                         if (!_blockShadowMeshes.TryGetValue(caster.Block.Id, out mesh) || mesh == null)
                         {
-                            mesh = _api.TesselatorManager.GetDefaultBlockMeshRef(caster.Block);
+                            MeshData blockMeshData = _api.TesselatorManager.GetDefaultBlockMesh(caster.Block);
+                            if (blockMeshData == null || blockMeshData.VerticesCount <= 0) continue;
+                            mesh = render.UploadMultiTextureMesh(blockMeshData);
                             if (mesh == null) continue;
                             _blockShadowMeshes[caster.Block.Id] = mesh;
                         }
@@ -634,475 +1107,6 @@ void main()
                         "[CARL Shadows] Could not composite the native silhouette map onto terrain: {0}",
                         exception.Message);
                     _loggedNativeShadowFailure = true;
-                }
-            }
-        }
-
-        private bool OnReloadShader()
-        {
-            if (_api == null || _renderer == null) return true;
-
-            // The engine disposes compiled programs during a graphics reload.
-            // Recreate ours on the main thread after that reload has completed.
-            try
-            {
-                _api.Event.RegisterCallback(_ =>
-                {
-                    if (_renderer != null) _renderer.NotifyShaderReload();
-                }, 150, true);
-            }
-            catch (Exception exception)
-            {
-                _api.Logger.Warning("[CARL Shadows] Could not schedule shader recovery: {0}", exception.Message);
-            }
-
-            return true;
-        }
-
-        public override void Dispose()
-        {
-            if (_api != null) _api.Event.ReloadShader -= OnReloadShader;
-            if (_api != null && _renderer != null)
-            {
-                _api.Event.UnregisterRenderer(_renderer, EnumRenderStage.Opaque);
-                _renderer.Dispose();
-            }
-
-            _renderer = null;
-            _api = null;
-            base.Dispose();
-        }
-    }
-
-    internal sealed class CarlShadowsRenderer : IRenderer
-    {
-        // One cell per world block. Each cell owns a flat quad at its own height,
-        // so height-map steps cannot delete whole patches or stretch across cliffs.
-        private const int GridSize = 36;
-        private const float GridRadius = 18f;
-        private const float RayLength = 36f;
-        private const float RefreshIntervalMs = 650f;
-        private const float MaxPlayerDrift = 7.5f;
-        private const int TerrainRowsPerFrame = 1;
-        private const float EntityRefreshIntervalMs = 66f;
-        private const int MaxEntityShadows = 8;
-        private const int MaxShapePartsPerEntity = 48;
-        private const int MaxShadowPolygons = 320;
-        private const float EntityShadowStrength = 0.74f;
-        private const float TerrainShadowStrength = 0.96f;
-        private const int ShadowMapResolution = 512;
-        private const float ShadowMapRadius = 31f;
-        private const int BlockCasterRadius = 13;
-        private const int MaxBlockShadowCasters = 144;
-        private static int _programSequence;
-
-        private struct BlockShadowCaster
-        {
-            public Block Block;
-            public int X;
-            public int Y;
-            public int Z;
-
-            public BlockShadowCaster(Block block, int x, int y, int z)
-            {
-                Block = block;
-                X = x;
-                Y = y;
-                Z = z;
-            }
-        }
-
-        private sealed class TerrainBuildState
-        {
-            public readonly double OriginX;
-            public readonly double OriginY;
-            public readonly double OriginZ;
-            public readonly float SunX;
-            public readonly float SunY;
-            public readonly float SunZ;
-            public readonly float[] RawShadowMask = new float[GridSize * GridSize];
-            public readonly int[] SurfaceHeights = new int[GridSize * GridSize];
-            public readonly List<BlockShadowCaster> BlockCasters =
-                new List<BlockShadowCaster>(MaxBlockShadowCasters * 3);
-            public int NextRow;
-            public int FramesProcessed;
-            public long WorkTicks;
-
-            public TerrainBuildState(
-                double originX, double originY, double originZ,
-                float sunX, float sunY, float sunZ)
-            {
-                OriginX = originX;
-                OriginY = originY;
-                OriginZ = originZ;
-                SunX = sunX;
-                SunY = sunY;
-                SunZ = sunZ;
-            }
-        }
-
-        private const string VertexShaderSource = @"#version 330 core
-layout(location = 0) in vec3 vertexPosition;
-layout(location = 2) in vec4 vertexColor;
-
-uniform mat4 projectionMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 modelMatrix;
-
-out float shadowVertexAlpha;
-
-void main()
-{
-    shadowVertexAlpha = vertexColor.a;
-    gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(vertexPosition, 1.0);
-}";
-
-        private const string FragmentShaderSource = @"#version 330 core
-in float shadowVertexAlpha;
-
-uniform float shadowOpacity;
-
-out vec4 fragColor;
-
-void main()
-{
-    float alpha = clamp(shadowVertexAlpha * shadowOpacity, 0.0, 1.0);
-    fragColor = vec4(0.012, 0.016, 0.012, alpha);
-}";
-
-        private readonly ICoreClientAPI _api;
-        private readonly float _shadowOpacity;
-        private IShaderProgram _program;
-        private IShaderProgram _silhouetteReceiverProgram;
-        private FrameBufferRef _silhouetteFramebuffer;
-        private MeshRef _terrainShadowMesh;
-        private MeshRef _entityShadowMesh;
-        private MeshRef _silhouetteReceiverMesh;
-        private readonly List<BlockShadowCaster> _blockShadowCasters =
-            new List<BlockShadowCaster>(MaxBlockShadowCasters);
-        private readonly Dictionary<int, MultiTextureMeshRef> _blockShadowMeshes =
-            new Dictionary<int, MultiTextureMeshRef>(32);
-        private readonly float[] _lastLightViewProjection = IdentityMatrix();
-        private TerrainBuildState _terrainBuild;
-        private readonly Dictionary<long, int> _entityGroundHeightCache =
-            new Dictionary<long, int>(2048);
-        private readonly Dictionary<Shape, ShapeModelCache> _shapeModelCache =
-            new Dictionary<Shape, ShapeModelCache>(32);
-        private readonly Dictionary<ShapeElement[], ShapeModelCache> _animatorShapeModelCache =
-            new Dictionary<ShapeElement[], ShapeModelCache>(8);
-        private double _entityMeshOriginX;
-        private double _entityMeshOriginY;
-        private double _entityMeshOriginZ;
-        private long _lastEntityRefreshMs;
-        private double _meshOriginX;
-        private double _meshOriginY;
-        private double _meshOriginZ;
-        private long _lastRefreshMs;
-        private float _lastSunX = float.NaN;
-        private float _lastSunY = float.NaN;
-        private float _lastSunZ = float.NaN;
-        private bool _disposed;
-        private bool _loggedFirstMesh;
-        private bool _loggedSunVector;
-        private bool _loggedLocalPlayerShadowProbe;
-        private bool _hasGeneratedAtLeastOnce;
-        private bool _shaderRebuildPending;
-        private bool _loggedShaderFailure;
-        private bool _loggedGraphicsRuntime;
-        private bool _loggedNativeShadowFailure;
-        private bool _loggedNativeShadowReady;
-        private bool _receiverShaderRebuildPending;
-        private bool _loggedReceiverShaderFailure;
-        private bool _nativeShadowMapUnavailable;
-        private long _nextShaderRetryMs;
-        private long _nextReceiverShaderRetryMs;
-        private long _lastNativeShadowRefreshMs;
-
-        public double RenderOrder => 0.48;
-        public int RenderRange => 48;
-
-        public CarlShadowsRenderer(ICoreClientAPI api, float shadowOpacity)
-        {
-            _api = api ?? throw new ArgumentNullException(nameof(api));
-            _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
-            CreateShader();
-
-            try
-            {
-                CreateSilhouetteFramebuffer();
-            }
-            catch (Exception exception)
-            {
-                _nativeShadowMapUnavailable = true;
-                _api.Logger.Warning(
-                    "[CARL Shadows] Private silhouette framebuffer unavailable; solid-terrain fallback remains active: {0}",
-                    exception.Message);
-            }
-
-            try
-            {
-                CreateSilhouetteReceiverShader();
-            }
-            catch (Exception exception)
-            {
-                _receiverShaderRebuildPending = true;
-                _nextReceiverShaderRetryMs = _api.ElapsedMilliseconds + 2500;
-                _api.Logger.Warning(
-                    "[CARL Shadows] Silhouette receiver shader unavailable; native mesh shadows are temporarily disabled: {0}",
-                    exception.Message);
-            }
-        }
-
-        private void CreateShader()
-        {
-            IShaderProgram program = null;
-            try
-            {
-                IShader vertex = _api.Shader.NewShader(EnumShaderType.VertexShader);
-                vertex.Code = VertexShaderSource;
-
-                IShader fragment = _api.Shader.NewShader(EnumShaderType.FragmentShader);
-                fragment.Code = FragmentShaderSource;
-
-                program = _api.Shader.NewShaderProgram();
-                program.VertexShader = vertex;
-                program.FragmentShader = fragment;
-
-                // Use a fresh registry name after each engine shader reload. The previous
-                // program may already have been disposed by the engine's shader manager.
-                string shaderName = "carlshadows-" +
-                    System.Threading.Interlocked.Increment(ref _programSequence).ToString();
-                _api.Shader.RegisterMemoryShaderProgram(shaderName, program);
-
-                if (!program.Compile())
-                {
-                    throw new InvalidOperationException("The CARL Shadows GLSL program did not compile.");
-                }
-
-                _program = program;
-                _shaderRebuildPending = false;
-                _loggedShaderFailure = false;
-            }
-            catch
-            {
-                try { program?.Dispose(); } catch { }
-                throw;
-            }
-        }
-
-        public void NotifyShaderReload()
-        {
-            if (_disposed) return;
-
-            // The engine may already have disposed registered shader programs.
-            // Keep the framebuffer and uploaded meshes, but rebuild our receiver shader.
-            _program = null;
-            _shaderRebuildPending = true;
-            _nextShaderRetryMs = 0;
-            _silhouetteReceiverProgram = null;
-            _receiverShaderRebuildPending = true;
-            _nextReceiverShaderRetryMs = 0;
-        }
-
-        public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
-        {
-            if (_disposed || stage != EnumRenderStage.Opaque) return;
-
-            long frameNow = _api.ElapsedMilliseconds;
-            if (_program == null || _shaderRebuildPending)
-            {
-                if (frameNow < _nextShaderRetryMs) return;
-                _shaderRebuildPending = false;
-                try
-                {
-                    CreateShader();
-                }
-                catch (Exception shaderError)
-                {
-                    _program = null;
-                    _shaderRebuildPending = true;
-                    _nextShaderRetryMs = frameNow + 2500;
-                    if (!_loggedShaderFailure)
-                    {
-                        _api.Logger.Warning("[CARL Shadows] Shader recreation failed; retrying safely: {0}",
-                            shaderError.Message);
-                        _loggedShaderFailure = true;
-                    }
-                    return;
-                }
-            }
-
-            if (_program == null) return;
-
-            try
-            {
-                if (!_loggedGraphicsRuntime) LogGraphicsRuntime();
-
-                if ((_silhouetteReceiverProgram == null || _receiverShaderRebuildPending)
-                    && frameNow >= _nextReceiverShaderRetryMs)
-                {
-                    try
-                    {
-                        CreateSilhouetteReceiverShader();
-                    }
-                    catch (Exception receiverShaderError)
-                    {
-                        _silhouetteReceiverProgram = null;
-                        _receiverShaderRebuildPending = true;
-                        _nextReceiverShaderRetryMs = frameNow + 2500;
-                        if (!_loggedReceiverShaderFailure)
-                        {
-                            _api.Logger.Warning(
-                                "[CARL Shadows] Receiver shader recreation failed; retrying safely: {0}",
-                                receiverShaderError.Message);
-                            _loggedReceiverShaderFailure = true;
-                        }
-                    }
-                }
-
-                EntityPlayer player = _api.World?.Player?.Entity;
-                if (player == null || player.Pos == null) return;
-
-                // The height-map APIs used by this prototype describe the main world only.
-                if (player.Pos.Dimension != 0)
-                {
-                    _terrainBuild = null;
-                    DeleteTerrainMesh();
-                    DeleteEntityShadowMesh();
-                    _hasGeneratedAtLeastOnce = true;
-                    _lastRefreshMs = _api.ElapsedMilliseconds;
-                    return;
-                }
-
-                IClientGameCalendar calendar = _api.World.Calendar as IClientGameCalendar;
-                if (calendar == null)
-                {
-                    _terrainBuild = null;
-                    DeleteTerrainMesh();
-                    DeleteEntityShadowMesh();
-                    _hasGeneratedAtLeastOnce = true;
-                    return;
-                }
-
-                // Use the exact vector used by the client sky, including latitude and season.
-                Vec3f sunDirection = calendar.SunPositionNormalized;
-                float sunLength = (float)Math.Sqrt(
-                    sunDirection.X * sunDirection.X +
-                    sunDirection.Y * sunDirection.Y +
-                    sunDirection.Z * sunDirection.Z);
-
-                if (sunLength < 0.001f)
-                {
-                    _terrainBuild = null;
-                    DeleteTerrainMesh();
-                    DeleteEntityShadowMesh();
-                    _hasGeneratedAtLeastOnce = true;
-                    return;
-                }
-
-                float sunX = sunDirection.X / sunLength;
-                float sunY = sunDirection.Y / sunLength;
-                float sunZ = sunDirection.Z / sunLength;
-                float daylight = calendar.DayLightStrength;
-                long now = _api.ElapsedMilliseconds;
-
-                // No direct sunlight below the horizon: remove the daytime terrain overlay.
-                if (daylight <= 0.015f || sunY <= 0.015f)
-                {
-                    _terrainBuild = null;
-                    DeleteTerrainMesh();
-                    DeleteEntityShadowMesh();
-                    _lastEntityRefreshMs = now;
-                    _meshOriginX = player.Pos.X;
-                    _meshOriginY = player.Pos.Y;
-                    _meshOriginZ = player.Pos.Z;
-                    _lastSunX = sunX;
-                    _lastSunY = sunY;
-                    _lastSunZ = sunZ;
-                    _lastRefreshMs = now;
-                    _hasGeneratedAtLeastOnce = true;
-                    return;
-                }
-
-                // _meshOriginX/Z are the lower-left block-cell corner of the grid.
-                double dx = player.Pos.X - (_meshOriginX + GridRadius);
-                double dz = player.Pos.Z - (_meshOriginZ + GridRadius);
-                bool recenter = !_hasGeneratedAtLeastOnce
-                    || dx * dx + dz * dz >= MaxPlayerDrift * MaxPlayerDrift;
-                float sunDeltaX = sunX - _lastSunX;
-                float sunDeltaY = sunY - _lastSunY;
-                float sunDeltaZ = sunZ - _lastSunZ;
-                bool sunMoved = float.IsNaN(_lastSunX)
-                    || sunDeltaX * sunDeltaX + sunDeltaY * sunDeltaY + sunDeltaZ * sunDeltaZ > 0.0008f;
-
-                // DDA sampling is deliberately spread over frames. The old 64x64
-                // build queried thousands of voxel cells synchronously in one frame.
-                if (_terrainBuild == null
-                    && (recenter || sunMoved || now - _lastRefreshMs >= (long)RefreshIntervalMs))
-                {
-                    double originX = Math.Floor(player.Pos.X - GridRadius);
-                    double originZ = Math.Floor(player.Pos.Z - GridRadius);
-                    StartTerrainShadowBuild(originX, player.Pos.Y, originZ, sunX, sunY, sunZ);
-                }
-
-                if (_terrainBuild != null) ProcessTerrainShadowBuild();
-
-                if (now - _lastNativeShadowRefreshMs >= (long)EntityRefreshIntervalMs)
-                {
-                    RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now);
-                }
-
-                if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;
-
-                IRenderAPI render = _api.Render;
-                _program.Use();
-                _program.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
-                _program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
-                _program.Uniform("shadowOpacity", _shadowOpacity);
-
-                render.GLEnableDepthTest();
-                render.GLDepthMask(false);
-                render.GlToggleBlend(true, EnumBlendMode.Standard);
-
-                if (_terrainShadowMesh != null)
-                {
-                    float[] terrainModel = IdentityMatrix();
-                    terrainModel[12] = (float)(_meshOriginX - player.CameraPos.X);
-                    terrainModel[13] = (float)(_meshOriginY - player.CameraPos.Y);
-                    terrainModel[14] = (float)(_meshOriginZ - player.CameraPos.Z);
-                    _program.UniformMatrix("modelMatrix", terrainModel);
-                    render.RenderMesh(_terrainShadowMesh);
-                }
-
-                render.GlToggleBlend(false, EnumBlendMode.Standard);
-                render.GLDepthMask(true);
-                _program.Stop();
-
-                DrawNativeShadowReceiver(player, render);
-            }
-            catch (Exception exception)
-            {
-                if (exception.Message != null && exception.Message.IndexOf(
-                    "disposed shader", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    NotifyShaderReload();
-                }
-
-                try
-                {
-                    _api.Render.GlToggleBlend(false, EnumBlendMode.Standard);
-                    _api.Render.GLDepthMask(true);
-                    if (_program != null) _program.Stop();
-                }
-                catch
-                {
-                    // A failed frame must not terminate the game render loop.
-                }
-
-                if (!_loggedFirstMesh)
-                {
-                    _api.Logger.Warning("[CARL Shadows] Shadow frame skipped: {0}", exception.Message);
-                    _loggedFirstMesh = true;
                 }
             }
         }
@@ -2405,6 +2409,10 @@ void main()
             _animatorShapeModelCache.Clear();
             _entityGroundHeightCache.Clear();
             _blockShadowCasters.Clear();
+            foreach (KeyValuePair<int, MultiTextureMeshRef> entry in _blockShadowMeshes)
+            {
+                try { entry.Value?.Dispose(); } catch { }
+            }
             _blockShadowMeshes.Clear();
             try { _silhouetteReceiverProgram?.Dispose(); } catch { }
             _silhouetteReceiverProgram = null;
