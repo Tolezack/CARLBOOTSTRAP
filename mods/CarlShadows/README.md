@@ -1,4 +1,12 @@
-# CARL Shadows 0.6.14
+# CARL Shadows 0.6.15
+
+## 0.6.15 — Mantém sombras de blocos sem o atlas de entidades
+
+- A falha de leitura do atlas de entidades agora desativa somente os casters de entidades nessa atualização. Ela não cancela mais a captura nativa inteira.
+- O mod continua a configurar o shader de chunks e rasterizar os blocos em cache; a sombra no terreno pode aparecer mesmo enquanto o atlas do jogador/mobs não está disponível.
+- O log informa o motivo exato pelo qual a etapa de entidades foi ignorada e confirma quantos casters de blocos foram usados.
+- Quando o atlas e o shader animado estiverem disponíveis, o passe de entidades é executado normalmente. O mapa alternado só é publicado após a captura concluída.
+- Não altera o fallback voxel/DDA nem o APK.
 
 ## 0.6.14 — Corrige a compilação do atlas de entidades
 

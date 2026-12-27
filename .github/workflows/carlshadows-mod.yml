@@ -19,6 +19,7 @@ on:
       - carlshadows-0.6.12-fix-scissor-compile
       - carlshadows-0.6.13-gles-shadow-program-fix
       - carlshadows-0.6.14-reflection-entity-atlas
+      - carlshadows-0.6.15-blocks-without-entity-atlas
     paths:
       - 'mods/CarlShadows/**'
       - 'tools/test_carl_shadows_mod.py'
@@ -100,7 +101,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Fixes the in-game compiler CS0012 by reading the entity texture atlas, page count and first GL texture ID through reflection instead of accessing List<LoadedTexture> at compile time. Retains SSBO-aware native caster shader selection and explicit entity atlas binding. Voxel/DDA, game CSM settings and APK unchanged.",
+              "notes": "Keeps native block silhouette capture running when the entity texture atlas cannot be read: only animated player/mob casters are skipped, while cached alpha-tested block casters are still drawn and published to the depth map. Logs the exact atlas reflection failure. Retains reflection-only atlas access and SSBO-aware shadow shaders. Voxel/DDA and APK unchanged.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
