@@ -276,7 +276,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.18 interface atlas lookup, player-origin projection, clamped PCF sampling and double-buffered depth capture")
+    print("PASS: CARL Shadows 0.6.18 restored 0.6.10 camera-relative projection, interface atlas lookup, receiver diagnostics and clamped PCF sampling")
 
 
 if __name__ == "__main__":
