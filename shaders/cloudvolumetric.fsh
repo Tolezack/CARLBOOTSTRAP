@@ -76,11 +76,27 @@ vec3 unproject(vec4 x){
 }
 
 float volume(float o, float d, vec2 m, float t, float f){
+    float low = min(m.x, m.y);
+    float high = max(m.x, m.y);
+
+    // Horizontal view rays still pass through the cloud slab.
+    if (abs(d) < 0.0001) {
+        if (o < low || o > high) return 0.0;
+        return 1.0 - exp(-max(0.0, t) * f);
+    }
+
     m = (m - o) / d;
     return 1.0 - exp(-max(0.0, min(max(m.x, m.y), t) - max(0.0, min(m.x, m.y))) * f);
 }
 
 vec2 intersect(float o, float d, vec2 m){
+    if (abs(d) < 0.0001) {
+        float low = min(m.x, m.y);
+        float high = max(m.x, m.y);
+        if (o < low || o > high) return vec2(-1.0);
+        return vec2(0.0, 1.0e20);
+    }
+
     m = (m - o) / d;
     float near = min(m.x, m.y);
     float far = max(m.x, m.y);
@@ -95,6 +111,7 @@ float halfsmooth(float x, float t){
 vec4 traverse(vec3 o, vec3 d, float far, float T){
 
     ivec2 p = ivec2(floor(o.xz));
+    ivec2 cloudMapSize = min(textureSize(cloudMap, 0), textureSize(cloudCol, 0));
     ivec2 istep = ivec2(sign(d.xz));
     vec2 tdelta, tmax;
     tdelta.x = 1.0 / max(0.0001, abs(d.x));
@@ -105,6 +122,9 @@ vec4 traverse(vec3 o, vec3 d, float far, float T){
     vec4 k = vec4(0.0);
 
     for(int i = 0; i < 200; i++){
+
+        // Do not read outside either cloud lookup texture.
+        if (any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, cloudMapSize))) break;
 
         vec4 map = texelFetch(cloudMap, p, 0);
 
@@ -161,8 +181,18 @@ void main(){
 
     vec3 origin = unproject(iMvpMatrix * vec4(ndc, -1.0, 1.0));
     vec3 direction = normalize(unproject(iMvpMatrix * vec4(ndc, 1.0, 1.0)) - origin);
-    vec3 world = unproject(iMvpMatrix * vec4(ndc, texelFetch(depthTex, ivec2(gl_FragCoord), 0).r * 2.0 - 1.0, 1.0));
-    vec3 liquid = unproject(iMvpMatrix * vec4(ndc, texelFetch(liquidDepth, ivec2(gl_FragCoord / 4.0), 0).r * 2.0 - 1.0, 1.0));
+    ivec2 depthSize = max(textureSize(depthTex, 0), ivec2(1));
+    ivec2 liquidSize = max(textureSize(liquidDepth, 0), ivec2(1));
+    ivec2 depthPixel = clamp(ivec2(gl_FragCoord.xy), ivec2(0), depthSize - ivec2(1));
+    ivec2 liquidPixel = clamp(
+        ivec2((vec2(depthPixel) + 0.5) * vec2(liquidSize) / vec2(depthSize)),
+        ivec2(0),
+        liquidSize - ivec2(1)
+    );
+    float sceneDepth = texelFetch(depthTex, depthPixel, 0).r;
+    float waterDepth = texelFetch(liquidDepth, liquidPixel, 0).r;
+    vec3 world = unproject(iMvpMatrix * vec4(ndc, sceneDepth * 2.0 - 1.0, 1.0));
+    vec3 liquid = unproject(iMvpMatrix * vec4(ndc, waterDepth * 2.0 - 1.0, 1.0));
 
     float far = min(
         distance(origin, world),
