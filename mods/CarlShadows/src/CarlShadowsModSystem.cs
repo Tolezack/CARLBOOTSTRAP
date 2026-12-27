@@ -455,7 +455,7 @@ void main()
             float[] rawShadowMask = new float[vertexCount];
             float[] surfaceHeights = new float[vertexCount];
             List<EntityShadow> entityShadows = CollectEntityShadows(
-                originX, originZ, sunX, sunY, sunZ);
+                originX, originY, originZ, sunX, sunY, sunZ);
 
             // Build the terrain occlusion mask on the CPU. A tiny blur pass softens
             // the binary ray-march result without requiring a render target or native
@@ -541,6 +541,7 @@ void main()
 
         private List<EntityShadow> CollectEntityShadows(
             double originX,
+            double originY,
             double originZ,
             float sunX,
             float sunY,
@@ -556,7 +557,18 @@ void main()
             float projectionDenominator = Math.Max(0.18f, sunY);
             double maxDistance = GridRadius + 8.0;
 
-            foreach (Entity entity in clientWorld.LoadedEntities.Values)
+            // Do not enumerate IClientWorldAccessor.LoadedEntities directly here.
+            // That property exposes Dictionary<long, Entity> from System.Collections;
+            // the in-game mod compiler on the Android/.NET 10 runtime does not include
+            // that reference when compiling standalone source mods. The public
+            // IWorldAccessor query returns an Entity[] and keeps the scan local.
+            Entity[] nearbyEntities = clientWorld.GetEntitiesAround(
+                new Vec3d(originX, originY, originZ),
+                (float)(maxDistance + 7.0),
+                48f);
+            if (nearbyEntities == null) return shadows;
+
+            foreach (Entity entity in nearbyEntities)
             {
                 if (shadows.Count >= MaxEntityShadows) break;
                 if (entity == null || entity.Pos == null || !entity.IsRendered) continue;
