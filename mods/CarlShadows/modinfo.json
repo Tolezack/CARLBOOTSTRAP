@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Native silhouette shadows are enabled by default for Vintage Story 1.22.8 testing; Voxel/DDA terrain shadows are off by default. Existing 0.6.19 configurations are migrated once from voxel-only to native-only, and when both layer switches are enabled native silhouettes take priority to prevent overlapping receiver-plane flicker. The separate Voxel/DDA fallback remains available when native silhouettes are disabled. Retains the private 1024x1024 depth framebuffer, animated entity and alpha-tested block casters, SSBO-aware shaders, ITextureAtlasAPI atlas lookup, CameraMatrixOriginf-safe translation, clamped depth sampling, Chunkshadowmap uniform compatibility, 30 Hz refresh, and the visible camera-relative projection restored from 0.6.10. Native movement jitter still requires device-side validation. No APK changes.",
+  "description": "Native silhouette and Voxel/DDA terrain shadow switches are independent; saved layer selections are respected without migration or forced disabling. New installs default to native silhouettes enabled and Voxel/DDA disabled. The native 1024x1024 depth map locks its light-space translation to whole texels using the exact Mat4f.LookAt basis (about 0.060547 blocks per texel), preventing sub-texel camera-motion swimming while keeping capture and receiver projections identical. Retains animated entity and alpha-tested block casters, SSBO-aware shaders, ITextureAtlasAPI atlas lookup, CameraMatrixOriginf-safe translation, clamped PCF sampling, Chunkshadowmap uniform compatibility, double-buffered capture, and 30 Hz entity refresh. No APK changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.20",
+  "version": "0.6.21",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
