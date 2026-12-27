@@ -151,25 +151,27 @@ namespace CarlShadows
             return true;
         }
 
-        private void OnSettingsChanged(CarlShadowsConfig config, bool saveToDisk)
+        private bool OnSettingsChanged(CarlShadowsConfig config, bool saveToDisk)
         {
-            if (config == null) return;
+            if (config == null) return false;
             _config = config;
             if (_renderer != null) _renderer.ApplyRuntimeSettings(config);
-            if (!saveToDisk) return;
+            if (!saveToDisk) return true;
             if (!_configWritable)
             {
                 _api?.Logger.Warning("[CARL Shadows] Settings changed for this session, but the original config could not be parsed; refusing to overwrite it.");
-                return;
+                return false;
             }
             try
             {
                 _api?.StoreModConfig(config, ConfigFileName);
                 _api?.Logger.Notification("[CARL Shadows] In-game settings saved to {0}.", ConfigFileName);
+                return true;
             }
             catch (Exception exception)
             {
                 _api?.Logger.Warning("[CARL Shadows] Could not save in-game settings: {0}", exception.Message);
+                return false;
             }
         }
 
@@ -219,7 +221,7 @@ namespace CarlShadows
     internal sealed class CarlShadowsSettingsDialog : GuiDialogGeneric
     {
         private readonly CarlShadowsConfig _config;
-        private readonly Action<CarlShadowsConfig, bool> _onChanged;
+        private readonly Func<CarlShadowsConfig, bool, bool> _onChanged;
         private readonly bool _canPersist;
 
         public override string ToggleKeyCombinationCode => null;
@@ -228,7 +230,7 @@ namespace CarlShadows
         public CarlShadowsSettingsDialog(
             ICoreClientAPI capi,
             CarlShadowsConfig config,
-            Action<CarlShadowsConfig, bool> onChanged,
+            Func<CarlShadowsConfig, bool, bool> onChanged,
             bool canPersist)
             : base("CARL Shadows - configurações", capi)
         {
@@ -240,7 +242,7 @@ namespace CarlShadows
 
         private void SetupDialog()
         {
-            ElementBounds dialogBounds = ElementBounds.Fixed(0, 0, 590, 535)
+            ElementBounds dialogBounds = ElementBounds.Fixed(0, 0, 590, 565)
                 .WithAlignment(EnumDialogArea.CenterMiddle);
             ElementBounds backgroundBounds = ElementBounds.Fill.WithFixedPadding(8);
 
@@ -443,9 +445,11 @@ namespace CarlShadows
                 return true;
             }
 
-            if (_onChanged != null) _onChanged(_config, true);
+            bool saved = _onChanged != null && _onChanged(_config, true);
             SingleComposer.GetDynamicText("saveStatus").SetNewText(
-                "Configurações salvas em Mods/CarlShadows/carlshadows.json.");
+                saved
+                    ? "Salvo em Mods/CarlShadows/carlshadows.json."
+                    : "Falha ao salvar. Veja o log; os ajustes continuam ativos nesta sessão.");
             return true;
         }
 
