@@ -6,6 +6,7 @@
 - Mantém Native e Voxel/DDA combinados em uma única malha receptora quando ambas as opções estão marcadas. A 0.6.12 desenhava dois planos separados no mesmo offset, o que podia causar z-fighting/flicker; a composição evita essa sobreposição.
 - Mantém a projeção camera-relative com grade de luz travada por texel. A mesma matriz e a compensação entre a `CameraPos` da captura e a atual são usadas para que o receptor permaneça no mesmo ponto do mundo enquanto a câmera se move.
 - Não altera as opções salvas, mantém a captura dupla e o offset de 0,075 bloco. Não altera o APK.
+- Se o renderer perder o programa do receptor após um reload do shader, o mod descarta a referência antiga e recria o programa sem apagar o último mapa de profundidade válido.
 
 - Mantém a projeção estabilizada por texel da 0.6.21.
 - Restaura o comportamento de textura do commit 0.6.10: o passe animado mantém o atlas que o renderer do Vintage Story já vinculou, sem substituir manualmente `entityTex` no meio da captura. O log informa se o atlas foi encontrado e seu ID.
