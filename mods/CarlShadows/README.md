@@ -1,4 +1,12 @@
-# CARL Shadows 0.6.20
+# CARL Shadows 0.6.21
+
+## 0.6.21 — Trava a grade da projeção sem alterar as opções salvas
+
+- Mantém a projeção camera-relative conhecida da 0.6.10, mas ajusta a translação do light view em frações de texel calculadas diretamente dos eixos da própria `Mat4f.LookAt`.
+- O mapa de 1024×1024 cobre 62 blocos; o espaçamento de aproximadamente `0.060547` bloco por texel impede que pequenos movimentos da câmera façam a sombra deslizar continuamente entre texels.
+- A matriz já estabilizada é compartilhada pela captura de entidades/blocos e pelo receptor, sem recalcular uma segunda base de luz.
+- Remove a migração de configurações e a normalização que desligava Voxel quando as duas opções estavam marcadas. `UseNativeSilhouetteShadows` e `UseVoxelTerrainShadows` agora são lidas e respeitadas de forma independente; o mod não troca os valores salvos.
+- Mantém captura nativa dupla e atualização dos casters animados em 30 Hz. Não altera o APK.
 
 ## 0.6.20 — Reativa a silhueta nativa por padrão para teste
 
@@ -175,6 +183,8 @@ A CI valida estrutura, código e pacote; ela não substitui o teste visual no Ga
 
 ## Configuração
 
+A partir da 0.6.21, as duas opções de camada são independentes. Os valores existentes em `carlshadows.json` são usados sem migração automática e sem desligar uma opção quando ambas estão marcadas.
+
 Mantenha **Sombras dinâmicas do Vintage Story = Desativadas (0)**. O CARL Shadows usa os shaders nativos de silhueta em um framebuffer próprio; não precisa habilitar o shadow map global.
 
 A configuração `Mods/CarlShadows/carlshadows.json` continua aceitando:
@@ -184,8 +194,7 @@ A configuração `Mods/CarlShadows/carlshadows.json` continua aceitando:
   "Enabled": true,
   "ShadowOpacity": 0.40,
   "UseNativeSilhouetteShadows": true,
-  "UseVoxelTerrainShadows": false,
-  "LayerSelectionVersion": 1
+  "UseVoxelTerrainShadows": false
 }
 ```
 
