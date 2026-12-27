@@ -1,5 +1,5 @@
 CARLBOOTSTRAP • RELATÓRIO DE DIAGNÓSTICO
-Gerado: Sun Dec 27 18:12:20 GMT-04:00 2026
+Gerado: Sun Dec 27 18:12:41 GMT-04:00 2026
 Dispositivo: samsung SM-A166M
 Android: 16 (API 36)
 Instância: Principal
@@ -10,18 +10,18 @@ Vintage Story / .NET exigido: 10.0.0
 ================ LOGS DO JOGO ================
 
 --- /data/user/0/org.carlbootstrap.arm64test/log.txt ---
-Tamanho: 18557 bytes • Modificado: Sun Dec 27 18:12:20 GMT-04:00 2026
-27.12.2026 18:12:12 [Client Notification] Client logger started.
-27.12.2026 18:12:12 [Client Notification] Game Version: v1.22.8 (Stable)
-27.12.2026 18:12:12 [Client Notification] Process path: /system/bin/app_process64
-27.12.2026 18:12:12 [Client Notification] Operating System: Linux (Unknown) [Kernel 36.0.0.0]
-27.12.2026 18:12:12 [Client Notification] CPU Cores: 8
-27.12.2026 18:12:12 [Client Notification] CPU: Unknown
-27.12.2026 18:12:12 [Client Notification] Available RAM: 7462 MB
-27.12.2026 18:12:13 [Client Debug] Creating game window with window mode Fullscreen
+Tamanho: 18392 bytes • Modificado: Sun Dec 27 18:12:41 GMT-04:00 2026
+27.12.2026 18:12:39 [Client Notification] Client logger started.
+27.12.2026 18:12:39 [Client Notification] Game Version: v1.22.8 (Stable)
+27.12.2026 18:12:39 [Client Notification] Process path: /system/bin/app_process64
+27.12.2026 18:12:39 [Client Notification] Operating System: Linux (Unknown) [Kernel 36.0.0.0]
+27.12.2026 18:12:39 [Client Notification] CPU Cores: 8
+27.12.2026 18:12:39 [Client Notification] CPU: Unknown
+27.12.2026 18:12:39 [Client Notification] Available RAM: 7462 MB
+27.12.2026 18:12:39 [Client Debug] Creating game window with window mode Fullscreen
 LTW will force dynamic storage buffers to be coherent.
 LTW will prevent all explicit buffer flushes.
-27.12.2026 18:12:13 [Client Error] GLFW Exception: ErrorCode:VersionUnavailable EGL: Failed to create context: Arguments are inconsistent
+27.12.2026 18:12:39 [Client Error] GLFW Exception: ErrorCode:VersionUnavailable EGL: Failed to create context: Arguments are inconsistent
 LTW: Running on OpenGL ES 3.2 with ESSL 320
 LTW: BaseVertex render calls will use the host driver implementation
 LTW: Overridden glGetIntegerv
@@ -335,87 +335,120 @@ LTW: Overridden glVertexAttribI4bv
 LTW: Overridden glVertexAttribI4sv
 LTW: Overridden glVertexAttribI4ubv
 LTW: Overridden glVertexAttribI4usv
-27.12.2026 18:12:14 [Client Notification] OpenAL Initialized. Available Mono/Stereo Sources: 255/1
-27.12.2026 18:12:14 [Client Notification] Graphics Card Vendor: artDev, SerpentSpirale, CADIndie
-27.12.2026 18:12:14 [Client Notification] Graphics Card Version: 3.3 OpenLTW (Built on: Feb  7 2026/13:07:37)
-27.12.2026 18:12:14 [Client Notification] Graphics Card Renderer: ANGLE (ARM, Vulkan 1.3.219 (Mali-G68 (0x92041010)), Mali-G68-38.1.0)
-27.12.2026 18:12:14 [Client Notification] Graphics Card ShadingLanguageVersion: 4.60 LTW
-27.12.2026 18:12:14 [Client Notification] GL.MaxVertexUniformComponents: 16384
-27.12.2026 18:12:14 [Client Notification] GL.MaxUniformBlockSize: 65536
-27.12.2026 18:12:14 [Client Notification] C# Framework: .net 10.0.16
-27.12.2026 18:12:14 [Client Notification] Cairo Graphics Version: 1.18.4
-27.12.2026 18:12:14 [Client Notification] OpenAL Version: 1.1 ALSOFT 1.24.3
-27.12.2026 18:12:14 [Client Notification] Zstd Version: 1.5.7
+27.12.2026 18:12:40 [Client Notification] OpenAL Initialized. Available Mono/Stereo Sources: 255/1
+27.12.2026 18:12:40 [Client Notification] Graphics Card Vendor: artDev, SerpentSpirale, CADIndie
+27.12.2026 18:12:40 [Client Notification] Graphics Card Version: 3.3 OpenLTW (Built on: Feb  7 2026/13:07:37)
+27.12.2026 18:12:40 [Client Notification] Graphics Card Renderer: ANGLE (ARM, Vulkan 1.3.219 (Mali-G68 (0x92041010)), Mali-G68-38.1.0)
+27.12.2026 18:12:40 [Client Notification] Graphics Card ShadingLanguageVersion: 4.60 LTW
+27.12.2026 18:12:40 [Client Notification] GL.MaxVertexUniformComponents: 16384
+27.12.2026 18:12:40 [Client Notification] GL.MaxUniformBlockSize: 65536
+27.12.2026 18:12:40 [Client Notification] C# Framework: .net 10.0.16
+27.12.2026 18:12:40 [Client Notification] Cairo Graphics Version: 1.18.4
+27.12.2026 18:12:40 [Client Notification] OpenAL Version: 1.1 ALSOFT 1.24.3
+27.12.2026 18:12:40 [Client Notification] Zstd Version: 1.5.7
 GL_NUM_EXTENSIONS: 194
-27.12.2026 18:12:14 [Client Notification] Start discovering assets
-27.12.2026 18:12:14 [Client Notification] Found 35 base assets in category lang
-27.12.2026 18:12:14 [Client Notification] Found 0 base assets in category patches
-27.12.2026 18:12:14 [Client Notification] Found 24 base assets in category config
-27.12.2026 18:12:14 [Client Notification] Found 0 base assets in category worldproperties
-27.12.2026 18:12:14 [Client Notification] Found 49 base assets in category sounds
-27.12.2026 18:12:14 [Client Notification] Found 230 base assets in category shapes
-27.12.2026 18:12:14 [Client Notification] Found 84 base assets in category shaders
-27.12.2026 18:12:14 [Client Notification] Found 19 base assets in category shaderincludes
-27.12.2026 18:12:14 [Client Notification] Found 182 base assets in category textures
-27.12.2026 18:12:14 [Client Notification] Found 4 base assets in category music
-27.12.2026 18:12:14 [Client Notification] Found 0 base assets in category dialog
-27.12.2026 18:12:14 [Client Notification] Found 627 base assets in total
-27.12.2026 18:12:14 [Client Notification] Loading sounds
-27.12.2026 18:12:14 [Client Notification] (Re-)loaded frame buffers
-27.12.2026 18:12:14 [Client Notification] Sounds loaded
-27.12.2026 18:12:14 [Client Notification] Loaded Shaderprogramm for render pass .
-27.12.2026 18:12:14 [Client Notification] Begin loading shaders
-27.12.2026 18:12:14 [Client Notification] Load shaders now
-27.12.2026 18:12:14 [Client Notification] Loading shaders...
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass standard.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass particlescube.
-27.12.2026 18:12:15 [Client Error] Link error in shader program for pass particlesquad: Fragment shader is not compiled.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass sky.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass nightsky.
-27.12.2026 18:12:15 [Client Error] Link error in shader program for pass woittest: Fragment shader is not compiled.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass transparentcompose.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass debugdepthbuffer.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass helditem.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass chunkopaque.
-27.12.2026 18:12:15 [Client Error] Link error in shader program for pass chunkliquid: Fragment shader is not compiled.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass decals.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass final.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass gui.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass blur.
-27.12.2026 18:12:16 [Client Error] Link error in shader program for pass chunktransparent: Fragment shader is not compiled.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass findbright.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass chunktopsoil.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass godrays.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass autocamera.
-27.12.2026 18:12:16 [Client Error] Link error in shader program for pass blockhighlights: Fragment shader is not compiled.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass wireframe.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass entityanimated.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass luma.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass blit.
-27.12.2026 18:12:16 [Client Error] Link error in shader program for pass particlesquad2d: Fragment shader is not compiled.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass shadowmapentityanimated.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass chunkshadowmap.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass texture2texture.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass celestialobject.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass guitopsoil.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass colorgrade.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass guigear.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass ssao.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass bilateralblur.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass chunkliquiddepth.
-27.12.2026 18:12:16 [Client Error] Link error in shader program for pass aurora: Fragment shader is not compiled.
-27.12.2026 18:12:17 [Client Notification] Loaded Shaderprogramm for render pass cloudmap.
-27.12.2026 18:12:17 [Client Error] Link error in shader program for pass cloudvolumetric: Fragment shader is not compiled.
-27.12.2026 18:12:17 [Client Notification] Loaded Shaderprogramm for render pass instanced.
-27.12.2026 18:12:17 [Client Notification] Loaded Shaderprogramm for render pass lines.
-27.12.2026 18:12:17 [Client Error] Link error in shader program for pass entityanimated: Fragment shader is not compiled.
-27.12.2026 18:12:17 [Client Notification] Cached session key is valid, validating with server
-27.12.2026 18:12:17 [Client Notification] Server validation response: Good
-27.12.2026 18:12:17 [Client Notification] Will search the following paths for mods:
-27.12.2026 18:12:17 [Client Notification]     /data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Mods
-27.12.2026 18:12:17 [Client Notification]     ~/.config/VintagestoryData/Mods
-27.12.2026 18:12:20 [Client Notification] Exiting game now. Server running=False. Exit reason: Main screen quit button was pressed
-27.12.2026 18:12:20 [Client Debug] After gamewindow.Run()
+27.12.2026 18:12:40 [Client Notification] Start discovering assets
+27.12.2026 18:12:41 [Client Notification] Found 35 base assets in category lang
+27.12.2026 18:12:41 [Client Notification] Found 0 base assets in category patches
+27.12.2026 18:12:41 [Client Notification] Found 24 base assets in category config
+27.12.2026 18:12:41 [Client Notification] Found 0 base assets in category worldproperties
+27.12.2026 18:12:41 [Client Notification] Found 49 base assets in category sounds
+27.12.2026 18:12:41 [Client Notification] Found 230 base assets in category shapes
+27.12.2026 18:12:41 [Client Notification] Found 84 base assets in category shaders
+27.12.2026 18:12:41 [Client Notification] Found 19 base assets in category shaderincludes
+27.12.2026 18:12:41 [Client Notification] Found 182 base assets in category textures
+27.12.2026 18:12:41 [Client Notification] Found 4 base assets in category music
+27.12.2026 18:12:41 [Client Notification] Found 0 base assets in category dialog
+27.12.2026 18:12:41 [Client Notification] Found 627 base assets in total
+27.12.2026 18:12:41 [Client Notification] Loading sounds
+27.12.2026 18:12:41 [Client Notification] (Re-)loaded frame buffers
+27.12.2026 18:12:41 [Client Notification] Sounds loaded
+27.12.2026 18:12:41 [Client Notification] Loaded Shaderprogramm for render pass .
+27.12.2026 18:12:41 [Client Notification] Begin loading shaders
+27.12.2026 18:12:41 [Client Notification] Load shaders now
+27.12.2026 18:12:41 [Client Notification] Loading shaders...
+MESA: 0:719(33): error: `rgbaFog' undeclared
+MESA: 0:719(33): error: type mismatch
+MESA: 0:719(14): error: no matching function for call to `mix(vec3, error, float)'; candidates are:
+MESA: 0:719(14): error:    float mix(float, float, float)
+MESA: 0:719(14): error:    vec2 mix(vec2, vec2, float)
+MESA: 0:719(14): error:    vec3 mix(vec3, vec3, float)
+MESA: 0:719(14): error:    vec4 mix(vec4, vec4, float)
+MESA: 0:719(14): error:    vec2 mix(vec2, vec2, vec2)
+MESA: 0:719(14): error:    vec3 mix(vec3, vec3, vec3)
+MESA: 0:719(14): error:    vec4 mix(vec4, vec4, vec4)
+MESA: 0:719(14): error:    float mix(float, float, bool)
+MESA: 0:719(14): error:    vec2 mix(vec2, vec2, bvec2)
+MESA: 0:719(14): error:    vec3 mix(vec3, vec3, bvec3)
+MESA: 0:719(14): error:    vec4 mix(vec4, vec4, bvec4)
+MESA: 0:719(9): error: cannot construct `vec4' from a non-numeric data type
+MESA: 0:719(2): error: `return' with wrong type error, in function `applyFog' returning vec4
+Shader conversion failed!
+0:719(33): error: `rgbaFog' undeclared
+0:719(33): error: type mismatch
+0:719(14): error: no matching function for call to `mix(vec3, error, float)'; candidates are:
+0:719(14): error:    float mix(float, float, float)
+0:719(14): error:    vec2 mix(vec2, vec2, float)
+0:719(14): error:    vec3 mix(vec3, vec3, float)
+0:719(14): error:    vec4 mix(vec4, vec4, float)
+0:719(14): error:    vec2 mix(vec2, vec2, vec2)
+0:719(14): error:    vec3 mix(vec3, vec3, vec3)
+0:719(14): error:    vec4 mix(vec4, vec4, vec4)
+0:719(14): error:    float mix(float, float, bool)
+0:719(14): error:    vec2 mix(vec2, vec2, bvec2)
+0:719(14): error:    vec3 mix(vec3, vec3, bvec3)
+0:719(14): error:    vec4 mix(vec4, vec4, bvec4)
+0:719(9): error: cannot construct `vec4' from a non-numeric data type
+0:719(2): error: `return' with wrong type error, in function `applyFog' returning vec4
+
+
+=================================================================
+	Native Crash Reporting
+=================================================================
+Got a SIGSEGV while executing native code. This usually indicates
+a fatal error in the mono runtime or one of the native libraries 
+used by your application.
+=================================================================
+
+No native Android stacktrace (see debuggerd output).
+
+=================================================================
+	Basic Fault Address Reporting
+=================================================================
+Memory around native instruction pointer (0x770b0c65d0):0x770b0c65c0  5f 24 03 d5 04 2c 40 92 9f 80 3f f1 c8 06 00 54  _$...,@...?....T
+0x770b0c65d0  02 0c 40 a9 e8 c3 00 b2 44 00 08 cb 45 d8 00 b2  ..@.....D...E...
+0x770b0c65e0  66 00 08 cb 67 d8 00 b2 84 00 25 ea c5 00 27 8a  f...g.....%...'.
+0x770b0c65f0  a0 08 40 fa 00 01 00 54 84 30 85 9a 00 01 80 d2  ..@....T.0......
+
+=================================================================
+	Managed Stacktrace:
+=================================================================
+	  at <unknown> <0xffffffff>
+	  at <Module>:wrapper_native_indirect_void_uint_int_intptr_int* <0x00007>
+	  at OpenTK.Graphics.OpenGL.GL:ShaderSource <0x0007b>
+	  at OpenTK.Graphics.OpenGL.GL:ShaderSource <0x00073>
+	  at Vintagestory.Client.NoObf.ClientPlatformWindows:CompileShader <0x001f7>
+	  at Vintagestory.Client.NoObf.Shader:Compile <0x00047>
+	  at Vintagestory.Client.NoObf.ShaderProgram:Compile <0x00117>
+	  at Vintagestory.Client.NoObf.ShaderRegistry:loadRegisteredShaderPrograms <0x002eb>
+	  at Vintagestory.Client.NoObf.ShaderRegistry:Load <0x00023>
+	  at Vintagestory.Client.ScreenManager:DoGameInitStage2 <0x0002b>
+	  at Vintagestory.Client.GuiScreenLoadingGame:RenderToDefaultFramebuffer <0x0026f>
+	  at Vintagestory.Client.ScreenManager:Render <0x00537>
+	  at Vintagestory.Client.ScreenManager:OnNewFrame <0x002db>
+	  at Vintagestory.Client.NoObf.ClientPlatformWindows:window_RenderFrame <0x0029f>
+	  at OpenTK.Windowing.Desktop.GameWindow:OnRenderFrame <0x0004b>
+	  at OpenTK.Windowing.Desktop.GameWindow:Run <0x005e3>
+	  at Vintagestory.Client.ClientProgram:Start <0x00f57>
+	  at <>c__DisplayClass10_0:<.ctor>b__1 <0x00043>
+	  at Vintagestory.ClientNative.CrashReporter:Start <0x00047>
+	  at Vintagestory.Client.ClientProgram:.ctor <0x0078f>
+	  at Vintagestory.Client.ClientProgram:Main <0x000ff>
+	  at Vintagestory.ClientLinux:Main <0x0002b>
+	  at <Module>:runtime_invoke_void_object <0x00087>
+=================================================================
+FORTIFY: pthread_mutex_lock called on a destroyed mutex (0x76d49ab928)
+FORTIFY: pthread_mutex_lock called on a destroyed mutex (0x76d49ab928)
 
 
 [ÍNDICE DE LINHAS RELACIONADAS A SHADERS / CÉU / SOMBRAS / ÁGUA / NUVENS / OPENGL]
@@ -492,60 +525,30 @@ LTW: Overridden glGetShaderiv
 LTW: Overridden glLinkProgram
 LTW: Overridden glShaderSource
 LTW: Overridden glUseProgram
-27.12.2026 18:12:14 [Client Notification] Graphics Card Renderer: ANGLE (ARM, Vulkan 1.3.219 (Mali-G68 (0x92041010)), Mali-G68-38.1.0)
-27.12.2026 18:12:14 [Client Notification] Found 84 base assets in category shaders
-27.12.2026 18:12:14 [Client Notification] Found 19 base assets in category shaderincludes
-27.12.2026 18:12:14 [Client Notification] Loaded Shaderprogramm for render pass .
-27.12.2026 18:12:14 [Client Notification] Begin loading shaders
-27.12.2026 18:12:14 [Client Notification] Load shaders now
-27.12.2026 18:12:14 [Client Notification] Loading shaders...
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass standard.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass particlescube.
-27.12.2026 18:12:15 [Client Error] Link error in shader program for pass particlesquad: Fragment shader is not compiled.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass sky.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass nightsky.
-27.12.2026 18:12:15 [Client Error] Link error in shader program for pass woittest: Fragment shader is not compiled.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass transparentcompose.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass debugdepthbuffer.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass helditem.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass chunkopaque.
-27.12.2026 18:12:15 [Client Error] Link error in shader program for pass chunkliquid: Fragment shader is not compiled.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass decals.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass final.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass gui.
-27.12.2026 18:12:15 [Client Notification] Loaded Shaderprogramm for render pass blur.
-27.12.2026 18:12:16 [Client Error] Link error in shader program for pass chunktransparent: Fragment shader is not compiled.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass findbright.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass chunktopsoil.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass godrays.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass autocamera.
-27.12.2026 18:12:16 [Client Error] Link error in shader program for pass blockhighlights: Fragment shader is not compiled.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass wireframe.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass entityanimated.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass luma.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass blit.
-27.12.2026 18:12:16 [Client Error] Link error in shader program for pass particlesquad2d: Fragment shader is not compiled.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass shadowmapentityanimated.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass chunkshadowmap.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass texture2texture.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass celestialobject.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass guitopsoil.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass colorgrade.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass guigear.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass ssao.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass bilateralblur.
-27.12.2026 18:12:16 [Client Notification] Loaded Shaderprogramm for render pass chunkliquiddepth.
-27.12.2026 18:12:16 [Client Error] Link error in shader program for pass aurora: Fragment shader is not compiled.
-27.12.2026 18:12:17 [Client Notification] Loaded Shaderprogramm for render pass cloudmap.
-27.12.2026 18:12:17 [Client Error] Link error in shader program for pass cloudvolumetric: Fragment shader is not compiled.
-27.12.2026 18:12:17 [Client Notification] Loaded Shaderprogramm for render pass instanced.
-27.12.2026 18:12:17 [Client Notification] Loaded Shaderprogramm for render pass lines.
-27.12.2026 18:12:17 [Client Error] Link error in shader program for pass entityanimated: Fragment shader is not compiled.
+27.12.2026 18:12:40 [Client Notification] Graphics Card Renderer: ANGLE (ARM, Vulkan 1.3.219 (Mali-G68 (0x92041010)), Mali-G68-38.1.0)
+27.12.2026 18:12:41 [Client Notification] Found 84 base assets in category shaders
+27.12.2026 18:12:41 [Client Notification] Found 19 base assets in category shaderincludes
+27.12.2026 18:12:41 [Client Notification] Loaded Shaderprogramm for render pass .
+27.12.2026 18:12:41 [Client Notification] Begin loading shaders
+27.12.2026 18:12:41 [Client Notification] Load shaders now
+27.12.2026 18:12:41 [Client Notification] Loading shaders...
+Shader conversion failed!
+	  at OpenTK.Graphics.OpenGL.GL:ShaderSource <0x0007b>
+	  at OpenTK.Graphics.OpenGL.GL:ShaderSource <0x00073>
+	  at Vintagestory.Client.NoObf.ClientPlatformWindows:CompileShader <0x001f7>
+	  at Vintagestory.Client.NoObf.Shader:Compile <0x00047>
+	  at Vintagestory.Client.NoObf.ShaderProgram:Compile <0x00117>
+	  at Vintagestory.Client.NoObf.ShaderRegistry:loadRegisteredShaderPrograms <0x002eb>
+	  at Vintagestory.Client.NoObf.ShaderRegistry:Load <0x00023>
+	  at Vintagestory.Client.GuiScreenLoadingGame:RenderToDefaultFramebuffer <0x0026f>
+	  at Vintagestory.Client.ClientProgram:Start <0x00f57>
+	  at Vintagestory.Client.ClientProgram:.ctor <0x0078f>
+	  at Vintagestory.Client.ClientProgram:Main <0x000ff>
 
 --- /data/user/0/org.carlbootstrap.arm64test/files/carl_host_trace.txt ---
-Tamanho: 30321360 bytes • Modificado: Sun Dec 27 18:12:20 GMT-04:00 2026
+Tamanho: 30665835 bytes • Modificado: Sun Dec 27 18:12:37 GMT-04:00 2026
 [início truncado: exibindo os últimos 491520 bytes]
-10
+st/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Memory.dll, AssemblyVersion: 10.0.0.0, FileVersion: 10.0.1626.57010
 Processing TPA for deps entry [Microsoft.NETCore.App.Runtime.linux-bionic-arm64, 10.0.16, System.Net.dll, local_path: <not_set>] with fx level: 1
   Using probe config: type=app
     Skipping... not app asset
@@ -1517,7 +1520,7 @@ Processing native/culture for deps entry [Microsoft.NETCore.App.Runtime.linux-bi
     Probed deps json and matched '/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/libhostpolicy.so'
 Initialized context for app: /data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Vintagestory.dll
 --- Invoked hostfxr_run_app [version: 10.0.16 @Commit: 70751fcf866e05a69b085a8d9e233b5da81aef80]
-Property HOST_RUNTIME_CONTRACT = 0x75b8e0d2c8
+Property HOST_RUNTIME_CONTRACT = 0x761caef3c8
 Property System.Runtime.TieredPGO = true
 Property System.Reflection.Metadata.MetadataUpdater.IsSupported = false
 Property RUNTIME_IDENTIFIER = linux-bionic-arm64
@@ -1537,7 +1540,7 @@ Fallback directory core breadcrumbs at [/opt/corebreadcrumbs] was not found
 Breadcrumb store was not obtained... skipping write.
 Execute managed assembly exit code: 0x0
 --- Invoked hostfxr_close [version: 10.0.16 @Commit: 70751fcf866e05a69b085a8d9e233b5da81aef80]
-Tracing enabled @ Sun Dec 27 22:12:10 2026 UTC
+Tracing enabled @ Sun Dec 27 22:12:37 2026 UTC
 --- Invoked hostfxr_initialize_for_dotnet_command_line [version: 10.0.16 @Commit: 70751fcf866e05a69b085a8d9e233b5da81aef80]
 --- Executing in muxer mode...
 Using the provided arguments to determine the application to execute.
@@ -1566,7 +1569,7 @@ Executing as a framework-dependent app as per config file [/data/data/org.carlbo
 --- Resolving libhostpolicy.so version from deps json [/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/Microsoft.NETCore.App.deps.json]
 Dependency manifest /data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/Microsoft.NETCore.App.deps.json does not contain an entry for runtime.linux-bionic-arm64.Microsoft.NETCore.DotNetHostPolicy
 The expected libhostpolicy.so directory is [/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16]
-Tracing enabled @ Sun Dec 27 22:12:10 2026 UTC
+Tracing enabled @ Sun Dec 27 22:12:37 2026 UTC
 Reading from host interface version: [0x16041101:248] to initialize policy version: [0x16041101:248]
 --- Invoked hostpolicy [version: 10.0.16 @Commit: 70751fcf866e05a69b085a8d9e233b5da81aef80] corehost_initialize = {
 }
@@ -4382,7 +4385,7 @@ Processing native/culture for deps entry [Microsoft.NETCore.App.Runtime.linux-bi
     Probed deps json and matched '/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/libhostpolicy.so'
 Initialized context for app: /data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Vintagestory.dll
 --- Invoked hostfxr_run_app [version: 10.0.16 @Commit: 70751fcf866e05a69b085a8d9e233b5da81aef80]
-Property HOST_RUNTIME_CONTRACT = 0x761caef3c8
+Property HOST_RUNTIME_CONTRACT = 0x759b7f91c8
 Property System.Runtime.TieredPGO = true
 Property System.Reflection.Metadata.MetadataUpdater.IsSupported = false
 Property RUNTIME_IDENTIFIER = linux-bionic-arm64
@@ -4400,8 +4403,6 @@ Launch host: /data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/dot
 Directory core breadcrumbs [] was not specified or found
 Fallback directory core breadcrumbs at [/opt/corebreadcrumbs] was not found
 Breadcrumb store was not obtained... skipping write.
-Execute managed assembly exit code: 0x0
---- Invoked hostfxr_close [version: 10.0.16 @Commit: 70751fcf866e05a69b085a8d9e233b5da81aef80]
 
 
 [ÍNDICE DE LINHAS RELACIONADAS A SHADERS / CÉU / SOMBRAS / ÁGUA / NUVENS / OPENGL]
@@ -4433,162 +4434,62 @@ Adding tpa entry: /data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime1
 Property TRUSTED_PLATFORM_ASSEMBLIES = /data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Xml.XPath.XDocument.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Xml.XPath.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Xml.Serialization.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Xml.ReaderWriter.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Web.HttpUtility.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Web.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Transactions.Local.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Threading.Timer.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Threading.Thread.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Threading.Tasks.Parallel.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Threading.Tasks.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Threading.Tasks.Dataflow.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Threading.Channels.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Text.Json.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Threading.Tasks.Extensions.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Text.Encodings.Web.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Text.Encoding.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Text.Encoding.CodePages.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.ServiceProcess.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.ServiceModel.Web.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Security.SecureString.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Security.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Security.Cryptography.X509Certificates.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Security.Cryptography.OpenSsl.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Xml.XDocument.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Text.RegularExpressions.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Security.Cryptography.Cng.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Diagnostics.TextWriterTraceListener.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Security.Cryptography.Algorithms.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.Serialization.Primitives.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.Serialization.Json.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.Loader.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.InteropServices.RuntimeInformation.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Resources.Writer.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Resources.ResourceManager.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.Security.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Reflection.Primitives.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Security.Cryptography.Csp.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Mono.Cecil.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Reflection.Metadata.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.InteropServices.JavaScript.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Reflection.Extensions.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.Handles.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Data.DataSetExtensions.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/MonoMod.Iced.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Collections.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.Intrinsics.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Reflection.Emit.Lightweight.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Private.Xml.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Microsoft.CodeAnalysis.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Private.DataContractSerialization.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Numerics.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.WebSockets.Client.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/SQLitePCLRaw.core.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Vintagestory.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.WebClient.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/xplatforminterface.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.Primitives.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.NetworkInformation.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.HttpListener.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.Http.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/Microsoft.VisualBasic.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.Http.Json.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.FileSystem.DriveInfo.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Linq.Parallel.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Xml.XmlSerializer.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Linq.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.Pipes.AccessControl.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.Pipelines.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Memory.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.MemoryMappedFiles.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Security.Cryptography.Primitives.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.IsolatedStorage.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Linq.AsyncEnumerable.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.FileSystem.Watcher.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Windows.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.FileSystem.Primitives.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Threading.ThreadPool.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Resources.Reader.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.Sockets.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.FileSystem.AccessControl.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/GioSharp.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/OpenTK.Core.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Linq.Expressions.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.Compression.Brotli.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.Compression.ZipFile.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.WebSockets.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/CairoSharp.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/System.ServiceModel.Primitives.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.Compression.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Configuration.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.FileSystem.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Numerics.Vectors.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Globalization.Calendars.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Xml.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Dynamic.Runtime.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.WebHeaderCollection.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Drawing.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Diagnostics.Tracing.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Security.Cryptography.Encoding.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Diagnostics.TraceSource.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Security.Cryptography.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Diagnostics.StackTrace.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/Microsoft.Win32.Registry.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Diagnostics.FileVersionInfo.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Diagnostics.DiagnosticSource.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.Extensions.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Data.Common.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/VSEssentials.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Mono.Nat.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/SQLitePCLRaw.batteries_v2.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Tavis.JsonPatch.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.ComponentModel.DataAnnotations.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.ComponentModel.TypeConverter.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.ComponentModel.EventBasedAsync.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/AtkSharp.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/ICSharpCode.SharpZipLib.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.ComponentModel.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.ComponentModel.Annotations.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.Serialization.Xml.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Collections.Specialized.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Collections.NonGeneric.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Mono.Cecil.Rocks.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/SkiaSharp.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Collections.Concurrent.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.Quic.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/netstandard.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.UnmanagedMemoryStream.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/Microsoft.VisualBasic.Core.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/mscorlib.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Security.Claims.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/protobuf-net.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/Microsoft.Win32.Primitives.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.WebProxy.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Threading.AccessControl.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/Microsoft.CSharp.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.Compression.FileSystem.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Transactions.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Private.CoreLib.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/csogg.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.Numerics.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/VSCreativeMod.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Diagnostics.Debug.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/VSCrashReporterLib.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/VSCrashReporter.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Eto.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/VintagestoryLib.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.Ping.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.Serialization.Formatters.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/VintagestoryAPI.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Security.AccessControl.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/ModMaker.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.Serialization.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Formats.Tar.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Private.Uri.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/JsonDiffPatch.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/SQLitePCLRaw.provider.e_sqlite3.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/cairo-sharp.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/OpenTK.Input.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/System.ServiceModel.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Threading.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Reflection.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Reflection.TypeExtensions.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Diagnostics.Process.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Private.Xml.Linq.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Threading.Overlapped.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.ComponentModel.Primitives.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.AppContext.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/SharpAvi.SkiaSharp.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.ServerSentEvents.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/PangoSharp.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Mono.Cecil.Mdb.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/OpenTK.Windowing.GraphicsLibraryFramework.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Xml.XmlDocument.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.ServicePoint.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Globalization.Extensions.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/OpenTK.Windowing.Desktop.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/GtkSharp.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Text.Encoding.Extensions.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/AnimatedGif.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.InteropServices.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Core.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/OpenTK.Windowing.Common.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/System.Drawing.Common.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/GdkSharp.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.Mail.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Linq.Queryable.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Xml.Linq.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/GLibSharp.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/OpenTK.Graphics.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Reflection.DispatchProxy.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.ObjectModel.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/0Harmony.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Console.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/OpenTK.Audio.OpenAL.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.ValueTuple.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/VSSurvivalMod.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Newtonsoft.Json.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Formats.Asn1.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/System.Private.ServiceModel.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/WindowsBase.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Globalization.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/OpenTK.Compute.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Collections.Immutable.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/MonoMod.Backports.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Security.Principal.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.Requests.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Microsoft.Win32.SystemEvents.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/MonoMod.Utils.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Microsoft.Data.Sqlite.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Diagnostics.Contracts.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Open.Nat.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/CommandLine.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Mono.Cecil.Pdb.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Drawing.Primitives.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Diagnostics.Tools.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.IO.Pipes.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/csvorbis.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/SharpAvi.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.CompilerServices.VisualC.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/DnsClient.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Buffers.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Runtime.CompilerServices.Unsafe.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/OpenTK.Mathematics.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Reflection.Emit.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Data.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Net.NameResolution.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Microsoft.CodeAnalysis.CSharp.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/MonoMod.ILHelpers.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Security.Principal.Windows.dll:/data/user/0/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Reflection.Emit.ILGeneration.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Eto.Gtk.dll:/data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/MonoMod.Core.dll:/data/data/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/System.Private.CoreLib.dll
 
 --- /data/user/0/org.carlbootstrap.arm64test/files/instances/default/home/.config/VintagestoryData/Logs/client-debug.log ---
-Tamanho: 1408 bytes • Modificado: Sun Dec 27 18:12:20 GMT-04:00 2026
-27.12.2026 18:12:13 [Debug] Creating game window with window mode Fullscreen
-27.12.2026 18:12:14.513 [VerboseDebug] Loadsounds, found 49 sounds
-27.12.2026 18:12:17.625 [VerboseDebug] [VSCreativeMod.dll] Check for mod systems in mod /data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Mods/VSCreativeMod.dll
-27.12.2026 18:12:17.738 [VerboseDebug] [VSCreativeMod.dll] Selected assembly /data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Mods/VSCreativeMod.dll
-27.12.2026 18:12:17.773 [VerboseDebug] [VSEssentials.dll] Check for mod systems in mod /data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Mods/VSEssentials.dll
-27.12.2026 18:12:17.788 [VerboseDebug] [VSEssentials.dll] Selected assembly /data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Mods/VSEssentials.dll
-27.12.2026 18:12:17.792 [VerboseDebug] [VSSurvivalMod.dll] Check for mod systems in mod /data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Mods/VSSurvivalMod.dll
-27.12.2026 18:12:17.833 [VerboseDebug] [VSSurvivalMod.dll] Selected assembly /data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Mods/VSSurvivalMod.dll
-27.12.2026 18:12:17.990 [VerboseDebug] Left bottom main menu text is at 9,75/607,9 w/h 225,34,099999999999994
-27.12.2026 18:12:20 [Debug] After gamewindow.Run()
+Tamanho: 144 bytes • Modificado: Sun Dec 27 18:12:41 GMT-04:00 2026
+27.12.2026 18:12:39 [Debug] Creating game window with window mode Fullscreen
+27.12.2026 18:12:41.035 [VerboseDebug] Loadsounds, found 49 sounds
 
-
-[ÍNDICE OPENGL] Nenhuma linha com shader/GLSL/céu/sombras/água/nuvens encontrada.
 
 --- /data/user/0/org.carlbootstrap.arm64test/files/instances/default/home/.config/VintagestoryData/Logs/client-main.log ---
-Tamanho: 7189 bytes • Modificado: Sun Dec 27 18:12:20 GMT-04:00 2026
-27.12.2026 18:12:12 [Notification] Client logger started.
-27.12.2026 18:12:12 [Notification] Game Version: v1.22.8 (Stable)
-27.12.2026 18:12:12 [Notification] Process path: /system/bin/app_process64
-27.12.2026 18:12:12 [Notification] Operating System: Linux (Unknown) [Kernel 36.0.0.0]
-27.12.2026 18:12:12 [Notification] CPU Cores: 8
-27.12.2026 18:12:12 [Notification] CPU: Unknown
-27.12.2026 18:12:12 [Notification] Available RAM: 7462 MB
-27.12.2026 18:12:13 [Error] GLFW Exception: ErrorCode:VersionUnavailable EGL: Failed to create context: Arguments are inconsistent
-27.12.2026 18:12:14 [Notification] OpenAL Initialized. Available Mono/Stereo Sources: 255/1
-27.12.2026 18:12:14 [Notification] Graphics Card Vendor: artDev, SerpentSpirale, CADIndie
-27.12.2026 18:12:14 [Notification] Graphics Card Version: 3.3 OpenLTW (Built on: Feb  7 2026/13:07:37)
-27.12.2026 18:12:14 [Notification] Graphics Card Renderer: ANGLE (ARM, Vulkan 1.3.219 (Mali-G68 (0x92041010)), Mali-G68-38.1.0)
-27.12.2026 18:12:14 [Notification] Graphics Card ShadingLanguageVersion: 4.60 LTW
-27.12.2026 18:12:14 [Notification] GL.MaxVertexUniformComponents: 16384
-27.12.2026 18:12:14 [Notification] GL.MaxUniformBlockSize: 65536
-27.12.2026 18:12:14 [Notification] C# Framework: .net 10.0.16
-27.12.2026 18:12:14 [Notification] Cairo Graphics Version: 1.18.4
-27.12.2026 18:12:14 [Notification] OpenAL Version: 1.1 ALSOFT 1.24.3
-27.12.2026 18:12:14 [Notification] Zstd Version: 1.5.7
-27.12.2026 18:12:14 [Notification] Start discovering assets
-27.12.2026 18:12:14 [Notification] Found 35 base assets in category lang
-27.12.2026 18:12:14 [Notification] Found 0 base assets in category patches
-27.12.2026 18:12:14 [Notification] Found 24 base assets in category config
-27.12.2026 18:12:14 [Notification] Found 0 base assets in category worldproperties
-27.12.2026 18:12:14 [Notification] Found 49 base assets in category sounds
-27.12.2026 18:12:14 [Notification] Found 230 base assets in category shapes
-27.12.2026 18:12:14 [Notification] Found 84 base assets in category shaders
-27.12.2026 18:12:14 [Notification] Found 19 base assets in category shaderincludes
-27.12.2026 18:12:14 [Notification] Found 182 base assets in category textures
-27.12.2026 18:12:14 [Notification] Found 4 base assets in category music
-27.12.2026 18:12:14 [Notification] Found 0 base assets in category dialog
-27.12.2026 18:12:14 [Notification] Found 627 base assets in total
-27.12.2026 18:12:14 [Notification] Loading sounds
-27.12.2026 18:12:14 [Notification] (Re-)loaded frame buffers
-27.12.2026 18:12:14 [Notification] Sounds loaded
-27.12.2026 18:12:14 [Notification] Loaded Shaderprogramm for render pass .
-27.12.2026 18:12:14 [Notification] Begin loading shaders
-27.12.2026 18:12:14 [Notification] Load shaders now
-27.12.2026 18:12:14 [Notification] Loading shaders...
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass standard.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass particlescube.
-27.12.2026 18:12:15 [Error] Link error in shader program for pass particlesquad: Fragment shader is not compiled.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass sky.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass nightsky.
-27.12.2026 18:12:15 [Error] Link error in shader program for pass woittest: Fragment shader is not compiled.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass transparentcompose.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass debugdepthbuffer.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass helditem.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass chunkopaque.
-27.12.2026 18:12:15 [Error] Link error in shader program for pass chunkliquid: Fragment shader is not compiled.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass decals.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass final.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass gui.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass blur.
-27.12.2026 18:12:16 [Error] Link error in shader program for pass chunktransparent: Fragment shader is not compiled.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass findbright.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass chunktopsoil.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass godrays.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass autocamera.
-27.12.2026 18:12:16 [Error] Link error in shader program for pass blockhighlights: Fragment shader is not compiled.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass wireframe.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass entityanimated.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass luma.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass blit.
-27.12.2026 18:12:16 [Error] Link error in shader program for pass particlesquad2d: Fragment shader is not compiled.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass shadowmapentityanimated.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass chunkshadowmap.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass texture2texture.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass celestialobject.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass guitopsoil.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass colorgrade.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass guigear.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass ssao.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass bilateralblur.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass chunkliquiddepth.
-27.12.2026 18:12:16 [Error] Link error in shader program for pass aurora: Fragment shader is not compiled.
-27.12.2026 18:12:17 [Notification] Loaded Shaderprogramm for render pass cloudmap.
-27.12.2026 18:12:17 [Error] Link error in shader program for pass cloudvolumetric: Fragment shader is not compiled.
-27.12.2026 18:12:17 [Notification] Loaded Shaderprogramm for render pass instanced.
-27.12.2026 18:12:17 [Notification] Loaded Shaderprogramm for render pass lines.
-27.12.2026 18:12:17 [Error] Link error in shader program for pass entityanimated: Fragment shader is not compiled.
-27.12.2026 18:12:17 [Notification] Cached session key is valid, validating with server
-27.12.2026 18:12:17 [Notification] Server validation response: Good
-27.12.2026 18:12:17 [Notification] Will search the following paths for mods:
-27.12.2026 18:12:17 [Notification]     /data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Mods
-27.12.2026 18:12:17 [Notification]     ~/.config/VintagestoryData/Mods
-27.12.2026 18:12:20 [Notification] Exiting game now. Server running=False. Exit reason: Main screen quit button was pressed
+Tamanho: 2820 bytes • Modificado: Sun Dec 27 18:12:41 GMT-04:00 2026
+27.12.2026 18:12:39 [Notification] Client logger started.
+27.12.2026 18:12:39 [Notification] Game Version: v1.22.8 (Stable)
+27.12.2026 18:12:39 [Notification] Process path: /system/bin/app_process64
+27.12.2026 18:12:39 [Notification] Operating System: Linux (Unknown) [Kernel 36.0.0.0]
+27.12.2026 18:12:39 [Notification] CPU Cores: 8
+27.12.2026 18:12:39 [Notification] CPU: Unknown
+27.12.2026 18:12:39 [Notification] Available RAM: 7462 MB
+27.12.2026 18:12:39 [Error] GLFW Exception: ErrorCode:VersionUnavailable EGL: Failed to create context: Arguments are inconsistent
+27.12.2026 18:12:40 [Notification] OpenAL Initialized. Available Mono/Stereo Sources: 255/1
+27.12.2026 18:12:40 [Notification] Graphics Card Vendor: artDev, SerpentSpirale, CADIndie
+27.12.2026 18:12:40 [Notification] Graphics Card Version: 3.3 OpenLTW (Built on: Feb  7 2026/13:07:37)
+27.12.2026 18:12:40 [Notification] Graphics Card Renderer: ANGLE (ARM, Vulkan 1.3.219 (Mali-G68 (0x92041010)), Mali-G68-38.1.0)
+27.12.2026 18:12:40 [Notification] Graphics Card ShadingLanguageVersion: 4.60 LTW
+27.12.2026 18:12:40 [Notification] GL.MaxVertexUniformComponents: 16384
+27.12.2026 18:12:40 [Notification] GL.MaxUniformBlockSize: 65536
+27.12.2026 18:12:40 [Notification] C# Framework: .net 10.0.16
+27.12.2026 18:12:40 [Notification] Cairo Graphics Version: 1.18.4
+27.12.2026 18:12:40 [Notification] OpenAL Version: 1.1 ALSOFT 1.24.3
+27.12.2026 18:12:40 [Notification] Zstd Version: 1.5.7
+27.12.2026 18:12:40 [Notification] Start discovering assets
+27.12.2026 18:12:41 [Notification] Found 35 base assets in category lang
+27.12.2026 18:12:41 [Notification] Found 0 base assets in category patches
+27.12.2026 18:12:41 [Notification] Found 24 base assets in category config
+27.12.2026 18:12:41 [Notification] Found 0 base assets in category worldproperties
+27.12.2026 18:12:41 [Notification] Found 49 base assets in category sounds
+27.12.2026 18:12:41 [Notification] Found 230 base assets in category shapes
+27.12.2026 18:12:41 [Notification] Found 84 base assets in category shaders
+27.12.2026 18:12:41 [Notification] Found 19 base assets in category shaderincludes
+27.12.2026 18:12:41 [Notification] Found 182 base assets in category textures
+27.12.2026 18:12:41 [Notification] Found 4 base assets in category music
+27.12.2026 18:12:41 [Notification] Found 0 base assets in category dialog
+27.12.2026 18:12:41 [Notification] Found 627 base assets in total
+27.12.2026 18:12:41 [Notification] Loading sounds
+27.12.2026 18:12:41 [Notification] (Re-)loaded frame buffers
+27.12.2026 18:12:41 [Notification] Sounds loaded
+27.12.2026 18:12:41 [Notification] Loaded Shaderprogramm for render pass .
+27.12.2026 18:12:41 [Notification] Begin loading shaders
+27.12.2026 18:12:41 [Notification] Load shaders now
+27.12.2026 18:12:41 [Notification] Loading shaders...
 
 
 [ÍNDICE DE LINHAS RELACIONADAS A SHADERS / CÉU / SOMBRAS / ÁGUA / NUVENS / OPENGL]
-27.12.2026 18:12:14 [Notification] Graphics Card Renderer: ANGLE (ARM, Vulkan 1.3.219 (Mali-G68 (0x92041010)), Mali-G68-38.1.0)
-27.12.2026 18:12:14 [Notification] Found 84 base assets in category shaders
-27.12.2026 18:12:14 [Notification] Found 19 base assets in category shaderincludes
-27.12.2026 18:12:14 [Notification] Loaded Shaderprogramm for render pass .
-27.12.2026 18:12:14 [Notification] Begin loading shaders
-27.12.2026 18:12:14 [Notification] Load shaders now
-27.12.2026 18:12:14 [Notification] Loading shaders...
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass standard.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass particlescube.
-27.12.2026 18:12:15 [Error] Link error in shader program for pass particlesquad: Fragment shader is not compiled.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass sky.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass nightsky.
-27.12.2026 18:12:15 [Error] Link error in shader program for pass woittest: Fragment shader is not compiled.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass transparentcompose.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass debugdepthbuffer.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass helditem.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass chunkopaque.
-27.12.2026 18:12:15 [Error] Link error in shader program for pass chunkliquid: Fragment shader is not compiled.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass decals.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass final.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass gui.
-27.12.2026 18:12:15 [Notification] Loaded Shaderprogramm for render pass blur.
-27.12.2026 18:12:16 [Error] Link error in shader program for pass chunktransparent: Fragment shader is not compiled.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass findbright.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass chunktopsoil.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass godrays.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass autocamera.
-27.12.2026 18:12:16 [Error] Link error in shader program for pass blockhighlights: Fragment shader is not compiled.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass wireframe.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass entityanimated.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass luma.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass blit.
-27.12.2026 18:12:16 [Error] Link error in shader program for pass particlesquad2d: Fragment shader is not compiled.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass shadowmapentityanimated.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass chunkshadowmap.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass texture2texture.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass celestialobject.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass guitopsoil.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass colorgrade.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass guigear.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass ssao.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass bilateralblur.
-27.12.2026 18:12:16 [Notification] Loaded Shaderprogramm for render pass chunkliquiddepth.
-27.12.2026 18:12:16 [Error] Link error in shader program for pass aurora: Fragment shader is not compiled.
-27.12.2026 18:12:17 [Notification] Loaded Shaderprogramm for render pass cloudmap.
-27.12.2026 18:12:17 [Error] Link error in shader program for pass cloudvolumetric: Fragment shader is not compiled.
-27.12.2026 18:12:17 [Notification] Loaded Shaderprogramm for render pass instanced.
-27.12.2026 18:12:17 [Notification] Loaded Shaderprogramm for render pass lines.
-27.12.2026 18:12:17 [Error] Link error in shader program for pass entityanimated: Fragment shader is not compiled.
+27.12.2026 18:12:40 [Notification] Graphics Card Renderer: ANGLE (ARM, Vulkan 1.3.219 (Mali-G68 (0x92041010)), Mali-G68-38.1.0)
+27.12.2026 18:12:41 [Notification] Found 84 base assets in category shaders
+27.12.2026 18:12:41 [Notification] Found 19 base assets in category shaderincludes
+27.12.2026 18:12:41 [Notification] Loaded Shaderprogramm for render pass .
+27.12.2026 18:12:41 [Notification] Begin loading shaders
+27.12.2026 18:12:41 [Notification] Load shaders now
+27.12.2026 18:12:41 [Notification] Loading shaders...
 
 --- /data/user/0/org.carlbootstrap.arm64test/files/instances/default/home/.config/VintagestoryData/Logs/client-crash.log ---
 Tamanho: 4080 bytes • Modificado: Fri Dec 25 20:39:14 GMT-04:00 2026
@@ -4647,19 +4548,6 @@ Failed to open crash reporter because: System.ComponentModel.Win32Exception (13)
    at Vintagestory.Client.ClientProgram.<>c__DisplayClass10_0.<.ctor>b__1()
 
 ================ LOGCAT ANDROID ================
---------- beginning of crash
-12-27 17:20:15.192 15758 15758 D ActivityThread: org.carlbootstrap.arm64test will use render engine as VK
-12-27 17:20:22.256 15758 15758 D ActivityThread: org.carlbootstrap.arm64test will use render engine as VK
-12-27 17:20:22.680 16292 16292 D ActivityThread: org.carlbootstrap.arm64test will use render engine as VK
-12-27 17:21:50.691 16292 16292 D ActivityThread: org.carlbootstrap.arm64test will use render engine as VK
-12-27 17:22:12.852 15758 15758 D ActivityThread: org.carlbootstrap.arm64test will use render engine as VK
-12-27 17:22:15.527 15758 15758 D ActivityThread: org.carlbootstrap.arm64test will use render engine as VK
-12-27 17:22:15.915 17295 17295 D ActivityThread: org.carlbootstrap.arm64test will use render engine as VK
-12-27 17:25:10.728 15758 15758 D ActivityThread: org.carlbootstrap.arm64test will use render engine as VK
-12-27 17:29:39.448 15758 15758 D ActivityThread: org.carlbootstrap.arm64test will use render engine as VK
-12-27 17:29:40.013 15758 15758 D ActivityThread: org.carlbootstrap.arm64test will use render engine as VK
-12-27 17:55:54.015 15758 15758 D VRI[CarlMenuActivity]@a0ca492: WindowStopped on org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity set to false
-12-27 17:55:54.155 15758 15758 I InsetsController: onStateChanged: host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity, from=android.view.ViewRootImpl.onInsetsStateChanged:3026, state=InsetsState: {mDisplayFrame=Rect(0, 0 - 2340, 1080), mDisplayCutout=DisplayCutout{insets=Rect(100, 0 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 470 - 100, 610), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2340 physicalDisplayWidth=1080 physicalDisplayHeight=2340 density={2.8125} cutoutSpec={M 0,0 H -24.88888888888889 V 35.55555555555556 H 24.88888888888889 V 0 H 0 Z @dp} rotation={1} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=110, center=Point(110, 110)}, RoundedCorner{position=TopRight, radius=110, center=Point(2230, 110)}, RoundedCorner{position=BottomRight, radius=110, center=Point(2230, 970)}, RoundedCorner{position=BottomLeft, radius=110, center=Point(110, 970)}]}  mRoundedCornerFrame=Rect(0, 0 - 2340, 1080), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(2224, 0 - 2340, 79) rotation=1}, mDisplayShape=DisplayShape{ spec=-311912193 displayWidth=1080 displayHeight=2340 physicalPixelDisplaySizeRatio=1.0 rotation=1 offsetX=0 offsetY=0 scale=1.0}, mSources= { InsetsSource: {bb450000 mType=statusBars mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450005 mType=mandatorySystemGestures mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450006 mType=tappableElement mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {7 mType=displayCutout mFrame=[0,0][100,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0001 mType=navigationBars mFrame=[0,1041][2340,1080] mVisible=true mFlags=SUPPRESS_SCRIM mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0004 mType=systemGestures mFrame=[0,0][178,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0005 mType=mandatorySystemGestures mFrame=[0,996][2340,1080] mVisible=true mFlags= mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0006 mType=tappableElement mFrame=[0,0][0,0] mVisible=true mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {5a3b0024 mType=systemGestures mFrame=[2262,0][2340,1080] mVisible=true mFlags= mSideHint=RIGHT mBoundingRects=null} }
 12-27 17:55:54.278 15758 15758 I InsetsController: onStateChanged: host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity, from=android.view.ViewRootImpl.onInsetsStateChanged:3026, state=InsetsState: {mDisplayFrame=Rect(0, 0 - 2340, 1080), mDisplayCutout=DisplayCutout{insets=Rect(100, 0 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 470 - 100, 610), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2340 physicalDisplayWidth=1080 physicalDisplayHeight=2340 density={2.8125} cutoutSpec={M 0,0 H -24.88888888888889 V 35.55555555555556 H 24.88888888888889 V 0 H 0 Z @dp} rotation={1} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=110, center=Point(110, 110)}, RoundedCorner{position=TopRight, radius=110, center=Point(2230, 110)}, RoundedCorner{position=BottomRight, radius=110, center=Point(2230, 970)}, RoundedCorner{position=BottomLeft, radius=110, center=Point(110, 970)}]}  mRoundedCornerFrame=Rect(0, 0 - 2340, 1080), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(2224, 0 - 2340, 79) rotation=1}, mDisplayShape=DisplayShape{ spec=-311912193 displayWidth=1080 displayHeight=2340 physicalPixelDisplaySizeRatio=1.0 rotation=1 offsetX=0 offsetY=0 scale=1.0}, mSources= { InsetsSource: {bb450000 mType=statusBars mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450005 mType=mandatorySystemGestures mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450006 mType=tappableElement mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {7 mType=displayCutout mFrame=[0,0][100,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0001 mType=navigationBars mFrame=[0,1041][2340,1080] mVisible=true mFlags=SUPPRESS_SCRIM mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0004 mType=systemGestures mFrame=[0,0][178,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0005 mType=mandatorySystemGestures mFrame=[0,996][2340,1080] mVisible=true mFlags= mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0006 mType=tappableElement mFrame=[0,0][0,0] mVisible=true mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {5a3b0024 mType=systemGestures mFrame=[2262,0][2340,1080] mVisible=true mFlags= mSideHint=RIGHT mBoundingRects=null} }
 12-27 17:55:54.279 15758 15758 I InsetsController: controlAnimationUncheckedInner: Added types=statusBars navigationBars, animType=1, host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity, from=android.view.InsetsController.controlAnimationUnchecked:1608 android.view.InsetsController.applyAnimation:2416 android.view.InsetsController.applyAnimation:2343 
 12-27 17:55:54.280 15758 15758 I InsetsController: onStateChanged: host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity, from=android.view.ViewRootImpl.onInsetsStateChanged:3026, state=InsetsState: {mDisplayFrame=Rect(0, 0 - 2340, 1080), mDisplayCutout=DisplayCutout{insets=Rect(100, 0 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 470 - 100, 610), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2340 physicalDisplayWidth=1080 physicalDisplayHeight=2340 density={2.8125} cutoutSpec={M 0,0 H -24.88888888888889 V 35.55555555555556 H 24.88888888888889 V 0 H 0 Z @dp} rotation={1} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=110, center=Point(110, 110)}, RoundedCorner{position=TopRight, radius=110, center=Point(2230, 110)}, RoundedCorner{position=BottomRight, radius=110, center=Point(2230, 970)}, RoundedCorner{position=BottomLeft, radius=110, center=Point(110, 970)}]}  mRoundedCornerFrame=Rect(0, 0 - 2340, 1080), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(2224, 0 - 2340, 79) rotation=1}, mDisplayShape=DisplayShape{ spec=-311912193 displayWidth=1080 displayHeight=2340 physicalPixelDisplaySizeRatio=1.0 rotation=1 offsetX=0 offsetY=0 scale=1.0}, mSources= { InsetsSource: {bb450000 mType=statusBars mFrame=[0,0][2340,79] mVisible=false mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450005 mType=mandatorySystemGestures mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450006 mType=tappableElement mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {7 mType=displayCutout mFrame=[0,0][100,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0001 mType=navigationBars mFrame=[0,1041][2340,1080] mVisible=false mFlags=SUPPRESS_SCRIM mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0004 mType=systemGestures mFrame=[0,0][178,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0005 mType=mandatorySystemGestures mFrame=[0,996][2340,1080] mVisible=true mFlags= mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0006 mType=tappableElement mFrame=[0,0][0,0] mVisible=true mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {5a3b0024 mType=systemGestures mFrame=[2262,0][2340,1080] mVisible=true mFlags= mSideHint=RIGHT mBoundingRects=null} }
@@ -4979,6 +4867,72 @@ Failed to open crash reporter because: System.ComponentModel.Win32Exception (13)
 12-27 18:12:19.482 30730 30730 I CARLBOOTSTRAP: TURBO thermal=2 battery=44% batteryC=35.3 boosted=false safety=warm
 12-27 18:12:20.470 30730 30759 I dnbootstrap.c: CARLBOOTSTRAP: managed game exited: 0x0
 12-27 18:12:20.564 30541 30541 D VRI[CarlMenuActivity]@ada5f71: WindowStopped on org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity set to false
+12-27 18:12:21.306 30541 30541 I CARLBOOTSTRAP_DEBUG: Previous game diagnostics collected: /data/user/0/org.carlbootstrap.arm64test/files/diagnostics/latest-debug-report.txt
+12-27 18:12:21.335 30541 30541 I InsetsController: onStateChanged: host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity, from=android.view.ViewRootImpl.onInsetsStateChanged:3026, state=InsetsState: {mDisplayFrame=Rect(0, 0 - 2340, 1080), mDisplayCutout=DisplayCutout{insets=Rect(100, 0 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 470 - 100, 610), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2340 physicalDisplayWidth=1080 physicalDisplayHeight=2340 density={2.8125} cutoutSpec={M 0,0 H -24.88888888888889 V 35.55555555555556 H 24.88888888888889 V 0 H 0 Z @dp} rotation={1} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=110, center=Point(110, 110)}, RoundedCorner{position=TopRight, radius=110, center=Point(2230, 110)}, RoundedCorner{position=BottomRight, radius=110, center=Point(2230, 970)}, RoundedCorner{position=BottomLeft, radius=110, center=Point(110, 970)}]}  mRoundedCornerFrame=Rect(0, 0 - 2340, 1080), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(2224, 0 - 2340, 79) rotation=1}, mDisplayShape=DisplayShape{ spec=-311912193 displayWidth=1080 displayHeight=2340 physicalPixelDisplaySizeRatio=1.0 rotation=1 offsetX=0 offsetY=0 scale=1.0}, mSources= { InsetsSource: {bb450000 mType=statusBars mFrame=[0,0][2340,79] mVisible=false mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450005 mType=mandatorySystemGestures mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450006 mType=tappableElement mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {3 mType=ime mFrame=[0,0][0,0] mVisible=false mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {7 mType=displayCutout mFrame=[0,0][100,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0001 mType=navigationBars mFrame=[0,1041][2340,1080] mVisible=false mFlags=SUPPRESS_SCRIM mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0004 mType=systemGestures mFrame=[0,0][178,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0005 mType=mandatorySystemGestures mFrame=[0,996][2340,1080] mVisible=true mFlags= mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0006 mType=tappableElement mFrame=[0,0][0,0] mVisible=true mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {5a3b0024 mType=systemGestures mFrame=[2262,0][2340,1080] mVisible=true mFlags= mSideHint=RIGHT mBoundingRects=null} }
+12-27 18:12:21.453 30541 30541 I InsetsController: onStateChanged: host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity, from=android.view.ViewRootImpl.onInsetsStateChanged:3026, state=InsetsState: {mDisplayFrame=Rect(0, 0 - 2340, 1080), mDisplayCutout=DisplayCutout{insets=Rect(100, 0 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 470 - 100, 610), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2340 physicalDisplayWidth=1080 physicalDisplayHeight=2340 density={2.8125} cutoutSpec={M 0,0 H -24.88888888888889 V 35.55555555555556 H 24.88888888888889 V 0 H 0 Z @dp} rotation={1} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=110, center=Point(110, 110)}, RoundedCorner{position=TopRight, radius=110, center=Point(2230, 110)}, RoundedCorner{position=BottomRight, radius=110, center=Point(2230, 970)}, RoundedCorner{position=BottomLeft, radius=110, center=Point(110, 970)}]}  mRoundedCornerFrame=Rect(0, 0 - 2340, 1080), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(2224, 0 - 2340, 79) rotation=1}, mDisplayShape=DisplayShape{ spec=-311912193 displayWidth=1080 displayHeight=2340 physicalPixelDisplaySizeRatio=1.0 rotation=1 offsetX=0 offsetY=0 scale=1.0}, mSources= { InsetsSource: {bb450000 mType=statusBars mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450005 mType=mandatorySystemGestures mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450006 mType=tappableElement mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {7 mType=displayCutout mFrame=[0,0][100,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0001 mType=navigationBars mFrame=[0,1041][2340,1080] mVisible=true mFlags=SUPPRESS_SCRIM mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0004 mType=systemGestures mFrame=[0,0][178,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0005 mType=mandatorySystemGestures mFrame=[0,996][2340,1080] mVisible=true mFlags= mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0006 mType=tappableElement mFrame=[0,0][0,0] mVisible=true mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {5a3b0024 mType=systemGestures mFrame=[2262,0][2340,1080] mVisible=true mFlags= mSideHint=RIGHT mBoundingRects=null} }
+12-27 18:12:21.454 30541 30541 I InsetsController: controlAnimationUncheckedInner: Added types=statusBars navigationBars, animType=0, host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity, from=android.view.InsetsController.controlAnimationUnchecked:1608 android.view.InsetsController.applyAnimation:2416 android.view.InsetsController.applyAnimation:2343 
+12-27 18:12:21.478 30541 30541 I InsetsController: onStateChanged: host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity, from=android.view.ViewRootImpl.onInsetsStateChanged:3026, state=InsetsState: {mDisplayFrame=Rect(0, 0 - 2340, 1080), mDisplayCutout=DisplayCutout{insets=Rect(100, 0 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 470 - 100, 610), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2340 physicalDisplayWidth=1080 physicalDisplayHeight=2340 density={2.8125} cutoutSpec={M 0,0 H -24.88888888888889 V 35.55555555555556 H 24.88888888888889 V 0 H 0 Z @dp} rotation={1} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=110, center=Point(110, 110)}, RoundedCorner{position=TopRight, radius=110, center=Point(2230, 110)}, RoundedCorner{position=BottomRight, radius=110, center=Point(2230, 970)}, RoundedCorner{position=BottomLeft, radius=110, center=Point(110, 970)}]}  mRoundedCornerFrame=Rect(0, 0 - 2340, 1080), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(2224, 0 - 2340, 79) rotation=1}, mDisplayShape=DisplayShape{ spec=-311912193 displayWidth=1080 displayHeight=2340 physicalPixelDisplaySizeRatio=1.0 rotation=1 offsetX=0 offsetY=0 scale=1.0}, mSources= { InsetsSource: {bb450000 mType=statusBars mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450005 mType=mandatorySystemGestures mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450006 mType=tappableElement mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {3 mType=ime mFrame=[0,0][0,0] mVisible=false mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {7 mType=displayCutout mFrame=[0,0][100,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0001 mType=navigationBars mFrame=[0,1041][2340,1080] mVisible=true mFlags=SUPPRESS_SCRIM mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0004 mType=systemGestures mFrame=[0,0][178,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0005 mType=mandatorySystemGestures mFrame=[0,996][2340,1080] mVisible=true mFlags= mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0006 mType=tappableElement mFrame=[0,0][0,0] mVisible=true mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {5a3b0024 mType=systemGestures mFrame=[2262,0][2340,1080] mVisible=true mFlags= mSideHint=RIGHT mBoundingRects=null} }
+12-27 18:12:21.515 30541 30541 I InsetsController: cancelAnimation: types=statusBars navigationBars, animType=0, host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity, from=android.view.InsetsController.notifyControlRevoked:2043 android.view.InsetsSourceConsumer.setControl:158 android.view.InsetsController.onControlsChanged:1207 
+12-27 18:12:21.517 30541 30541 I InsetsController: controlAnimationUncheckedInner: Added types=statusBars navigationBars, animType=1, host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity, from=android.view.InsetsController.controlAnimationUnchecked:1608 android.view.InsetsController.applyAnimation:2416 android.view.InsetsController.applyAnimation:2343 
+12-27 18:12:21.528 30541 30541 I InsetsController: onStateChanged: host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity, from=android.view.ViewRootImpl.onInsetsStateChanged:3026, state=InsetsState: {mDisplayFrame=Rect(0, 0 - 2340, 1080), mDisplayCutout=DisplayCutout{insets=Rect(100, 0 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 470 - 100, 610), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2340 physicalDisplayWidth=1080 physicalDisplayHeight=2340 density={2.8125} cutoutSpec={M 0,0 H -24.88888888888889 V 35.55555555555556 H 24.88888888888889 V 0 H 0 Z @dp} rotation={1} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=110, center=Point(110, 110)}, RoundedCorner{position=TopRight, radius=110, center=Point(2230, 110)}, RoundedCorner{position=BottomRight, radius=110, center=Point(2230, 970)}, RoundedCorner{position=BottomLeft, radius=110, center=Point(110, 970)}]}  mRoundedCornerFrame=Rect(0, 0 - 2340, 1080), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(2224, 0 - 2340, 79) rotation=1}, mDisplayShape=DisplayShape{ spec=-311912193 displayWidth=1080 displayHeight=2340 physicalPixelDisplaySizeRatio=1.0 rotation=1 offsetX=0 offsetY=0 scale=1.0}, mSources= { InsetsSource: {bb450000 mType=statusBars mFrame=[0,0][2340,79] mVisible=false mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450005 mType=mandatorySystemGestures mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450006 mType=tappableElement mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {3 mType=ime mFrame=[0,0][0,0] mVisible=false mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {7 mType=displayCutout mFrame=[0,0][100,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0001 mType=navigationBars mFrame=[0,1041][2340,1080] mVisible=false mFlags=SUPPRESS_SCRIM mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0004 mType=systemGestures mFrame=[0,0][178,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0005 mType=mandatorySystemGestures mFrame=[0,996][2340,1080] mVisible=true mFlags= mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0006 mType=tappableElement mFrame=[0,0][0,0] mVisible=true mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {5a3b0024 mType=systemGestures mFrame=[2262,0][2340,1080] mVisible=true mFlags= mSideHint=RIGHT mBoundingRects=null} }
+12-27 18:12:21.529 30541 30541 I InsetsController: onStateChanged: host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity, from=android.view.ViewRootImpl.onInsetsStateChanged:3026, state=InsetsState: {mDisplayFrame=Rect(0, 0 - 2340, 1080), mDisplayCutout=DisplayCutout{insets=Rect(100, 0 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 470 - 100, 610), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2340 physicalDisplayWidth=1080 physicalDisplayHeight=2340 density={2.8125} cutoutSpec={M 0,0 H -24.88888888888889 V 35.55555555555556 H 24.88888888888889 V 0 H 0 Z @dp} rotation={1} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=110, center=Point(110, 110)}, RoundedCorner{position=TopRight, radius=110, center=Point(2230, 110)}, RoundedCorner{position=BottomRight, radius=110, center=Point(2230, 970)}, RoundedCorner{position=BottomLeft, radius=110, center=Point(110, 970)}]}  mRoundedCornerFrame=Rect(0, 0 - 2340, 1080), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(2224, 0 - 2340, 79) rotation=1}, mDisplayShape=DisplayShape{ spec=-311912193 displayWidth=1080 displayHeight=2340 physicalPixelDisplaySizeRatio=1.0 rotation=1 offsetX=0 offsetY=0 scale=1.0}, mSources= { InsetsSource: {bb450000 mType=statusBars mFrame=[0,0][2340,79] mVisible=false mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450005 mType=mandatorySystemGestures mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450006 mType=tappableElement mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {7 mType=displayCutout mFrame=[0,0][100,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0001 mType=navigationBars mFrame=[0,1041][2340,1080] mVisible=false mFlags=SUPPRESS_SCRIM mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0004 mType=systemGestures mFrame=[0,0][178,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0005 mType=mandatorySystemGestures mFrame=[0,996][2340,1080] mVisible=true mFlags= mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0006 mType=tappableElement mFrame=[0,0][0,0] mVisible=true mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {5a3b0024 mType=systemGestures mFrame=[2262,0][2340,1080] mVisible=true mFlags= mSideHint=RIGHT mBoundingRects=null} }
+12-27 18:12:21.870 30541 30541 I InsetsController: cancelAnimation: types=statusBars navigationBars, animType=1, host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity, from=android.view.InsetsController.notifyFinished:2006 android.view.InsetsAnimationThreadControlRunner$1.lambda$notifyFinished$0:82 android.view.InsetsAnimationThreadControlRunner$1.$r8$lambda$cDFF0h4Ncq-8EXdGszv69jrUu7c:0 
+12-27 18:12:22.826 30541 30541 I ImeTracker: org.carlbootstrap.arm64test:5dcb3eab: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-27 18:12:31.842 30541 30541 D ActivityThread: org.carlbootstrap.arm64test will use render engine as VK
+12-27 18:12:32.173 30921 30921 D nativeloader: Configuring clns-9 for other apk /data/app/~~w_MaVAF-uuCBn1ofn_wBrg==/org.carlbootstrap.arm64test-SKFsp3L7Vszh_1b_oEO01A==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~w_MaVAF-uuCBn1ofn_wBrg==/org.carlbootstrap.arm64test-SKFsp3L7Vszh_1b_oEO01A==/lib/arm64:/data/app/~~w_MaVAF-uuCBn1ofn_wBrg==/org.carlbootstrap.arm64test-SKFsp3L7Vszh_1b_oEO01A==/base.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand:/data/user/0/org.carlbootstrap.arm64test
+12-27 18:12:32.194 30921 30921 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-27 18:12:32.194 30921 30921 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-27 18:12:32.194 30921 30921 V GraphicsEnvironment: org.carlbootstrap.arm64test is not listed in per-application setting
+12-27 18:12:32.194 30921 30921 V GraphicsEnvironment: ANGLE allowlist from config: 
+12-27 18:12:32.194 30921 30921 V GraphicsEnvironment: org.carlbootstrap.arm64test is not listed in ANGLE allowlist or settings, returning default
+12-27 18:12:32.261 30921 30921 D ActivityThread: org.carlbootstrap.arm64test will use render engine as VK
+12-27 18:12:32.267 30921 30939 D vulkan  : searching for layers in '/data/app/~~w_MaVAF-uuCBn1ofn_wBrg==/org.carlbootstrap.arm64test-SKFsp3L7Vszh_1b_oEO01A==/lib/arm64'
+12-27 18:12:32.267 30921 30939 D vulkan  : searching for layers in '/data/app/~~w_MaVAF-uuCBn1ofn_wBrg==/org.carlbootstrap.arm64test-SKFsp3L7Vszh_1b_oEO01A==/base.apk!/lib/arm64-v8a'
+12-27 18:12:32.279 30921 30921 D nativeloader: Load /data/app/~~w_MaVAF-uuCBn1ofn_wBrg==/org.carlbootstrap.arm64test-SKFsp3L7Vszh_1b_oEO01A==/lib/arm64/libglfw.so using class loader ns clns-9 (caller=/data/app/~~w_MaVAF-uuCBn1ofn_wBrg==/org.carlbootstrap.arm64test-SKFsp3L7Vszh_1b_oEO01A==/base.apk!4): ok
+12-27 18:12:32.281 30921 30921 D nativeloader: Load /data/app/~~w_MaVAF-uuCBn1ofn_wBrg==/org.carlbootstrap.arm64test-SKFsp3L7Vszh_1b_oEO01A==/lib/arm64/libdnbootstrap.so using class loader ns clns-9 (caller=/data/app/~~w_MaVAF-uuCBn1ofn_wBrg==/org.carlbootstrap.arm64test-SKFsp3L7Vszh_1b_oEO01A==/base.apk!4): ok
+12-27 18:12:32.399 30921 30921 I InsetsController: setRequestedVisibleTypes: visible=false, mask=statusBars navigationBars captionBar systemOverlays, host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.MainActivity, from=android.view.InsetsController.controlAnimationUnchecked:1604 android.view.InsetsController.applyAnimation:2416 android.view.InsetsController.applyAnimation:2343 android.view.InsetsController.hide:1540 android.view.InsetsController.hide:1450 android.view.PendingInsetsController$HideRequest.replay:277 android.view.PendingInsetsController.replayAndAttach:192 android.view.ViewRootImpl.setView:1948 android.view.WindowManagerGlobal.addView:604 android.view.WindowManagerImpl.addView:158 
+12-27 18:12:32.405 30921 30921 I InsetsController: onStateChanged: host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.MainActivity, from=android.view.ViewRootImpl.onInsetsStateChanged:3026, state=InsetsState: {mDisplayFrame=Rect(0, 0 - 2340, 1080), mDisplayCutout=DisplayCutout{insets=Rect(100, 0 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 470 - 100, 610), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2340 physicalDisplayWidth=1080 physicalDisplayHeight=2340 density={2.8125} cutoutSpec={M 0,0 H -24.88888888888889 V 35.55555555555556 H 24.88888888888889 V 0 H 0 Z @dp} rotation={1} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=110, center=Point(110, 110)}, RoundedCorner{position=TopRight, radius=110, center=Point(2230, 110)}, RoundedCorner{position=BottomRight, radius=110, center=Point(2230, 970)}, RoundedCorner{position=BottomLeft, radius=110, center=Point(110, 970)}]}  mRoundedCornerFrame=Rect(0, 0 - 2340, 1080), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(2224, 0 - 2340, 79) rotation=1}, mDisplayShape=DisplayShape{ spec=-311912193 displayWidth=1080 displayHeight=2340 physicalPixelDisplaySizeRatio=1.0 rotation=1 offsetX=0 offsetY=0 scale=1.0}, mSources= { InsetsSource: {bb450000 mType=statusBars mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450005 mType=mandatorySystemGestures mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450006 mType=tappableElement mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {3 mType=ime mFrame=[0,0][0,0] mVisible=false mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {7 mType=displayCutout mFrame=[0,0][100,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0001 mType=navigationBars mFrame=[0,1041][2340,1080] mVisible=true mFlags=SUPPRESS_SCRIM mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0004 mType=systemGestures mFrame=[0,0][178,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0005 mType=mandatorySystemGestures mFrame=[0,996][2340,1080] mVisible=true mFlags= mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0006 mType=tappableElement mFrame=[0,0][0,0] mVisible=true mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {5a3b0024 mType=systemGestures mFrame=[2262,0][2340,1080] mVisible=true mFlags= mSideHint=RIGHT mBoundingRects=null} }
+12-27 18:12:32.452 30921 30921 I CARLBOOTSTRAP: Surface buffer 1404x648 (scale 0.6)
+12-27 18:12:32.457 30921 30921 I BLASTBufferQueue_Java: new BLASTBufferQueue, mName= 8ac8465 SurfaceView[org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.MainActivity]@0 mNativeObject= 0x75b8d57000 caller= android.view.SurfaceView.createBlastSurfaceControls:1781 android.view.SurfaceView.updateSurface:1450 android.view.SurfaceView.lambda$new$0:280 android.view.SurfaceView.$r8$lambda$NfZyM_TG8F8lqzaOVZ7noREFjzU:0 android.view.SurfaceView$$ExternalSyntheticLambda1.onPreDraw:0 android.view.ViewTreeObserver.dispatchOnPreDraw:1229 android.view.ViewRootImpl.performTraversals:5448 android.view.ViewRootImpl.doTraversal:3924 android.view.ViewRootImpl$TraversalRunnable.run:12903 android.view.Choreographer$CallbackRecord.run:1901 
+12-27 18:12:32.458 30921 30921 I BLASTBufferQueue_Java: update, w= 1404 h= 648 mName = 8ac8465 SurfaceView[org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.MainActivity]@0 mNativeObject= 0x75b8d57000 sc.mNativeObject= 0x75b8d1b380 format= 4 caller= android.view.SurfaceView.createBlastSurfaceControls:1782 android.view.SurfaceView.updateSurface:1450 android.view.SurfaceView.lambda$new$0:280 android.view.SurfaceView.$r8$lambda$NfZyM_TG8F8lqzaOVZ7noREFjzU:0 android.view.SurfaceView$$ExternalSyntheticLambda1.onPreDraw:0 android.view.ViewTreeObserver.dispatchOnPreDraw:1229 
+12-27 18:12:32.458 30921 30921 D SurfaceComposerClient: setCornerRadius ## 8ac8465 SurfaceView[org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.MainActivity]@0#35552 cornerRadius=0.000000
+12-27 18:12:32.525 30921 30921 I InsetsController: onStateChanged: host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.MainActivity, from=android.view.ViewRootImpl.onInsetsStateChanged:3026, state=InsetsState: {mDisplayFrame=Rect(0, 0 - 2340, 1080), mDisplayCutout=DisplayCutout{insets=Rect(100, 0 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 470 - 100, 610), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2340 physicalDisplayWidth=1080 physicalDisplayHeight=2340 density={2.8125} cutoutSpec={M 0,0 H -24.88888888888889 V 35.55555555555556 H 24.88888888888889 V 0 H 0 Z @dp} rotation={1} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=110, center=Point(110, 110)}, RoundedCorner{position=TopRight, radius=110, center=Point(2230, 110)}, RoundedCorner{position=BottomRight, radius=110, center=Point(2230, 970)}, RoundedCorner{position=BottomLeft, radius=110, center=Point(110, 970)}]}  mRoundedCornerFrame=Rect(0, 0 - 2340, 1080), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(2224, 0 - 2340, 79) rotation=1}, mDisplayShape=DisplayShape{ spec=-311912193 displayWidth=1080 displayHeight=2340 physicalPixelDisplaySizeRatio=1.0 rotation=1 offsetX=0 offsetY=0 scale=1.0}, mSources= { InsetsSource: {bb450000 mType=statusBars mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450005 mType=mandatorySystemGestures mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450006 mType=tappableElement mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {3 mType=ime mFrame=[0,0][0,0] mVisible=false mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {7 mType=displayCutout mFrame=[0,0][100,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0001 mType=navigationBars mFrame=[0,1041][2340,1080] mVisible=true mFlags=SUPPRESS_SCRIM mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0004 mType=systemGestures mFrame=[0,0][178,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0005 mType=mandatorySystemGestures mFrame=[0,996][2340,1080] mVisible=true mFlags= mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0006 mType=tappableElement mFrame=[0,0][0,0] mVisible=true mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {5a3b0024 mType=systemGestures mFrame=[2262,0][2340,1080] mVisible=true mFlags= mSideHint=RIGHT mBoundingRects=null} }
+12-27 18:12:32.531 30921 30921 I InsetsController: controlAnimationUncheckedInner: Added types=statusBars navigationBars, animType=1, host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.MainActivity, from=android.view.InsetsController.controlAnimationUnchecked:1608 android.view.InsetsController.applyAnimation:2416 android.view.InsetsController.applyAnimation:2343 
+12-27 18:12:32.532 30921 30921 I InsetsController: onStateChanged: host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.MainActivity, from=android.view.ViewRootImpl.onInsetsStateChanged:3026, state=InsetsState: {mDisplayFrame=Rect(0, 0 - 2340, 1080), mDisplayCutout=DisplayCutout{insets=Rect(100, 0 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 470 - 100, 610), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2340 physicalDisplayWidth=1080 physicalDisplayHeight=2340 density={2.8125} cutoutSpec={M 0,0 H -24.88888888888889 V 35.55555555555556 H 24.88888888888889 V 0 H 0 Z @dp} rotation={1} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=110, center=Point(110, 110)}, RoundedCorner{position=TopRight, radius=110, center=Point(2230, 110)}, RoundedCorner{position=BottomRight, radius=110, center=Point(2230, 970)}, RoundedCorner{position=BottomLeft, radius=110, center=Point(110, 970)}]}  mRoundedCornerFrame=Rect(0, 0 - 2340, 1080), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(2224, 0 - 2340, 79) rotation=1}, mDisplayShape=DisplayShape{ spec=-311912193 displayWidth=1080 displayHeight=2340 physicalPixelDisplaySizeRatio=1.0 rotation=1 offsetX=0 offsetY=0 scale=1.0}, mSources= { InsetsSource: {bb450000 mType=statusBars mFrame=[0,0][2340,79] mVisible=false mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450005 mType=mandatorySystemGestures mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {bb450006 mType=tappableElement mFrame=[0,0][2340,79] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {3 mType=ime mFrame=[0,0][0,0] mVisible=false mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {7 mType=displayCutout mFrame=[0,0][100,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0001 mType=navigationBars mFrame=[0,1041][2340,1080] mVisible=false mFlags=SUPPRESS_SCRIM mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0004 mType=systemGestures mFrame=[0,0][178,1080] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {5a3b0005 mType=mandatorySystemGestures mFrame=[0,996][2340,1080] mVisible=true mFlags= mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {5a3b0006 mType=tappableElement mFrame=[0,0][0,0] mVisible=true mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {5a3b0024 mType=systemGestures mFrame=[2262,0][2340,1080] mVisible=true mFlags= mSideHint=RIGHT mBoundingRects=null} }
+12-27 18:12:32.619 30541 30541 D VRI[CarlMenuActivity]@ada5f71: WindowStopped on org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity set to true
+12-27 18:12:32.648 30921 30921 I ImeTracker: org.carlbootstrap.arm64test:8a0b51ae: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-27 18:12:32.893 30921 30921 I InsetsController: cancelAnimation: types=statusBars navigationBars, animType=1, host=org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.MainActivity, from=android.view.InsetsController.notifyFinished:2006 android.view.InsetsAnimationThreadControlRunner$1.lambda$notifyFinished$0:82 android.view.InsetsAnimationThreadControlRunner$1.$r8$lambda$cDFF0h4Ncq-8EXdGszv69jrUu7c:0 
+12-27 18:12:32.897 30921 30961 W InteractionJankMonitor: Initializing without READ_DEVICE_CONFIG permission. enabled=false, interval=1, missedFrameThreshold=3, frameTimeThreshold=64, package=org.carlbootstrap.arm64test
+12-27 18:12:35.373 30921 30921 I CARLBOOTSTRAP: TURBO thermal=2 battery=44% batteryC=35.9 boosted=false safety=warm
+12-27 18:12:37.263 30921 30952 I CARLBOOTSTRAP: GLSL_COMPAT ready: patched 138 base shader assets before the first OpenGL compile; originals backed up for exact restoration; ESSL highp defaults applied to all effective root shader stages; shadowMapQuality and ssaoQuality were not changed
+12-27 18:12:37.264 30921 30952 I CARLBOOTSTRAP: TURBO game worker TID=30952 original=0
+12-27 18:12:37.265 30921 30921 I CARLBOOTSTRAP: TURBO thermal=2 battery=44% batteryC=35.9 boosted=false safety=warm
+12-27 18:12:37.379 30921 30952 D nativeloader: Load /data/app/~~w_MaVAF-uuCBn1ofn_wBrg==/org.carlbootstrap.arm64test-SKFsp3L7Vszh_1b_oEO01A==/lib/arm64/libSkiaSharp.so using class loader ns clns-9 (caller=/data/app/~~w_MaVAF-uuCBn1ofn_wBrg==/org.carlbootstrap.arm64test-SKFsp3L7Vszh_1b_oEO01A==/base.apk!4): ok
+12-27 18:12:37.379 30921 30952 I CARLBOOTSTRAP: SkiaSharp 119 Android ARM64 loaded before .NET 10 startup
+12-27 18:12:37.379 30921 30952 I CARLBOOTSTRAP: WORLD-COMPAT v2 IN LAUNCHER: runtime=dotnet-runtime10 game=/data/user/0/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory
+12-27 18:12:37.380 30921 30952 I CARLBOOTSTRAP: WORLD-COMPAT v3: scanning /data/user/0/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory
+12-27 18:12:37.393 30921 30952 I CARLBOOTSTRAP: WORLD-COMPAT v3: found 4 game assemblies
+12-27 18:12:37.393 30921 30952 I CARLBOOTSTRAP: WORLD-COMPAT v3: checking /data/user/0/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Vintagestory.dll
+12-27 18:12:37.394 30921 30952 I CARLBOOTSTRAP: WORLD-COMPAT v3: checking /data/user/0/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/VintagestoryAPI.dll
+12-27 18:12:37.413 30921 30952 I CARLBOOTSTRAP: WORLD-COMPAT v3: checking /data/user/0/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/VintagestoryLib.dll
+12-27 18:12:37.498 30921 30952 I CARLBOOTSTRAP: WORLD-COMPAT v3: backup exists for VintagestoryLib.dll; prior modification is possible, but not verified
+12-27 18:12:37.498 30921 30952 I CARLBOOTSTRAP: WORLD-COMPAT v3: checking /data/user/0/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/VintagestoryServer.dll
+12-27 18:12:37.499 30921 30952 I CARLBOOTSTRAP: WORLD-COMPAT v3 RESULT: changed=0, backups=1, scanned=4
+12-27 18:12:37.499 30921 30952 I CARLBOOTSTRAP: WORLD-COMPAT v2 PATCHED 0
+12-27 18:12:37.500 30921 30952 I CARLBOOTSTRAP: SMART PERF v1: .NET 10 GCConserveMemory=4 (no heap hard cap, OpenGL unchanged)
+12-27 18:12:37.507 30921 30952 I dnbootstrap.c: CARLBOOTSTRAP: initializing modern .NET for real app: /data/user/0/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/Vintagestory.dll
+12-27 18:12:37.526 30921 30952 I dnbootstrap.c: CARLBOOTSTRAP: modern .NET host initialized, entering managed game
+12-27 18:12:37.600 30921 30952 W .arm64test:game: Symbol file /data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/VintagestoryLib.pdb doesn't match image /data/data/org.carlbootstrap.arm64test/files/instances/default/vs/vintagestory/VintagestoryLib.dll
+12-27 18:12:39.631 30984 30984 E libsigchain:   #02 pc 00013160  /data/data/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/libSystem.Native.so (SystemNative_ForkAndExecProcess+832) (BuildId: 1d4dc92a96928b3e45a2c51836ae846dbf0e9f11)
+12-27 18:12:39.724 30985 30985 E libsigchain:   #02 pc 00013160  /data/data/org.carlbootstrap.arm64test/files/dotnet-runtime10/shared/Microsoft.NETCore.App/10.0.16/libSystem.Native.so (SystemNative_ForkAndExecProcess+832) (BuildId: 1d4dc92a96928b3e45a2c51836ae846dbf0e9f11)
+12-27 18:12:39.972 30921 30952 I ANGLE   : Version (2.1.1 git hash: 55a52a762306), Renderer (Vulkan 1.3.219 (Mali-G68 (0x92041010)))
+12-27 18:12:40.087 30921 30952 I BLASTBufferQueue: [8ac8465 SurfaceView[org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.MainActivity]@0#1](f:0,a:0,s:0) onFrameAvailable the first frame is available
+12-27 18:12:40.375 30921 30952 D openal  : [ALSOFT] (II) Loading config /data/user/0/org.carlbootstrap.arm64test/files/instances/default/home/.alsoftrc...
+12-27 18:12:40.375 30921 30952 D openal  : [ALSOFT] (II) Loading config /data/user/0/org.carlbootstrap.arm64test/files/instances/default/home/.config/alsoft.conf...
+12-27 18:12:40.517 30921 30952 D AAudioFlowGraph: configure() source format = 0x00000005, channels = 2, sample rate = 48000, sink format = 0x00000005, channels = 2, sample rate = 48000, useMonoBlend = 0, audioBalance = 0.000000, useVolumeRamps 0
+12-27 18:12:40.768 30921 30952 D AAudioFlowGraph: configure() source format = 0x00000005, channels = 2, sample rate = 48000, sink format = 0x00000005, channels = 2, sample rate = 48000, useMonoBlend = 0, audioBalance = 0.000000, useVolumeRamps 0
+--------- beginning of crash
+12-27 18:12:41.611 30541 30541 D VRI[CarlMenuActivity]@ada5f71: WindowStopped on org.carlbootstrap.arm64test/git.artdeell.dnbootstrap.CarlMenuActivity set to false
 
 ================ FIM DO RELATÓRIO ================
 O arquivo fica privado no armazenamento do CARLBOOTSTRAP. O envio automático ao GitHub privado só ocorre após configurar o token nas Ajustes.
