@@ -905,9 +905,10 @@ void main()
 
             bool desktop43 = IsDesktopOpenGl43OrNewer(version);
             _api.Logger.Notification(
-                "[CARL Shadows] GL runtime: version='{0}', GLSL='{1}', vendor='{2}', renderer='{3}', desktop-OpenGL-4.3-or-newer={4}, extensions={5}.",
+                "[CARL Shadows] GL runtime: version='{0}', GLSL='{1}', vendor='{2}', renderer='{3}', desktop-OpenGL-4.3-or-newer={4}, UseSSBOs={5}, extensions={6}.",
                 SafeLogValue(version), SafeLogValue(shadingLanguage),
-                SafeLogValue(vendor), SafeLogValue(renderer), desktop43, extensionSummary);
+                SafeLogValue(vendor), SafeLogValue(renderer), desktop43,
+                _api.Render.UseSSBOs, extensionSummary);
         }
 
         private static string ReadGlStringSafely(string enumName)
@@ -1220,15 +1221,30 @@ void main()
                 render.PMatrix.Push(ToDoubleMatrix(lightProjection));
                 projectionPushed = true;
 
-                // The native renderer uses Chunkshadowmap while DoRender3DOpaque()
-                // prepares the model matrix and draws held items/attachments. It then
-                // switches to Shadowmapentityanimated for the skinned body mesh.
-                blockProgram = render.GetEngineShader(EnumShaderProgram.Chunkshadowmap);
+                // Match Vintage Story's shadow-stage shader selection. On renderers
+                // using SSBOs, the engine deliberately switches attachments/items to
+                // the NoSSBOs chunk shader before drawing entity geometry.
+                EnumShaderProgram chunkShadowProgram = render.UseSSBOs
+                    ? EnumShaderProgram.Chunkshadowmap_NoSSBOs
+                    : EnumShaderProgram.Chunkshadowmap;
+                blockProgram = render.GetEngineShader(chunkShadowProgram);
                 entityProgram = render.GetEngineShader(EnumShaderProgram.Shadowmapentityanimated);
                 if (blockProgram == null)
-                    throw new InvalidOperationException("Vintage Story did not provide Chunkshadowmap.");
+                    throw new InvalidOperationException(
+                        "Vintage Story did not provide the required chunk shadow shader variant: "
+                        + chunkShadowProgram + ".");
                 if (entityProgram == null)
                     throw new InvalidOperationException("Vintage Story did not provide Shadowmapentityanimated.");
+
+                ITextureAtlasAPI entityAtlas = _api.EntityTextureAtlas;
+                if (entityAtlas == null || entityAtlas.AtlasTextures == null
+                    || entityAtlas.AtlasTextures.Count == 0
+                    || entityAtlas.AtlasTextures[0] == null
+                    || entityAtlas.AtlasTextures[0].TextureId <= 0)
+                {
+                    throw new InvalidOperationException(
+                        "Vintage Story's entity texture atlas is not ready for native shadow capture.");
+                }
 
                 ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);
                 // Vintage Story keeps one engine shader active at a time. The block
@@ -1236,6 +1252,11 @@ void main()
                 // activating Shadowmapentityanimated for the skinned entity pass.
                 blockProgram.Stop();
                 entityProgram.Use();
+                // The vanilla shadow stage binds this atlas explicitly before the
+                // animated entity draw; do not rely on whichever texture a previous
+                // render pass happened to leave on texture unit zero.
+                entityProgram.BindTexture2D(
+                    "entityTex", entityAtlas.AtlasTextures[0].TextureId, 0);
                 entityProgram.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
                 entityProgram.Uniform("addRenderFlags", 0);
                 // RenderEntitySilhouettes starts with Chunkshadowmap for attachments.
@@ -1257,8 +1278,9 @@ void main()
                 if (!_loggedNativeEntityCount)
                 {
                     _api.Logger.Notification(
-                        "[CARL Shadows] Animated entity silhouette casters rendered: {0} (limit {1}).",
-                        renderedEntities, MaxEntityShadows);
+                        "[CARL Shadows] Animated entity silhouette casters rendered: {0} (limit {1}); attachment shader={2}, UseSSBOs={3}, entity atlas pages={4}.",
+                        renderedEntities, MaxEntityShadows, chunkShadowProgram,
+                        render.UseSSBOs, entityAtlas.AtlasTextures.Count);
                     _loggedNativeEntityCount = true;
                 }
 
