@@ -164,7 +164,7 @@ def main() -> None:
         "lightView[4] * renderOrigin.Y",
         "lightView[8] * renderOrigin.Z",
         "stableShadowAnchor = new Vec3d(player.Pos.X, player.Pos.Y, player.Pos.Z);",
-        "SnapLightViewTranslationToTexelGrid(lightView, renderOrigin, stableShadowAnchor)",
+        "SnapLightViewTranslationToTexelGrid(\n                    lightView, renderOrigin, stableShadowAnchor)",
         "Math.Round(stableAnchorLightX / worldUnitsPerTexel",
         "Math.Round(stableAnchorLightY / worldUnitsPerTexel",
         "lightView[12] += (float)(cameraLightX - snappedAnchorLightX);",
