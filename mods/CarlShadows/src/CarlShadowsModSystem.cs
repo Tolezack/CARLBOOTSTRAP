@@ -882,18 +882,9 @@ void main()
 
         private static object ReadReflectedProperty(object target, string propertyName)
         {
-            if (target == null) return null;
-
-            try
-            {
-                PropertyInfo property = target.GetType().GetProperty(
-                    propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                return property == null ? null : property.GetValue(target, null);
-            }
-            catch
-            {
-                return null;
-            }
+            // Some Vintage Story API versions expose these values as public fields,
+            // others as properties. Support both without importing their collection types.
+            return ReadReflectedMember(target, propertyName);
         }
 
         private static int GetReflectedCollectionCount(object collection)
