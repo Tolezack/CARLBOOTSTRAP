@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.7"
+    assert info["version"] == "0.6.8"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -39,6 +39,10 @@ def main() -> None:
         "RefreshIntervalMs = 500f", "LoadModConfig<CarlShadowsConfig>",
         "StoreModConfig", "carlshadows.json", "ShadowOpacity", "Enabled",
         "ReloadShader += OnReloadShader", "NotifyShaderReload",
+        "UseNativeSilhouetteShadows", "UseVoxelTerrainShadows",
+        "_useNativeSilhouetteShadows", "_useVoxelTerrainShadows",
+        "Layer isolation: native silhouettes={0}, voxel terrain fallback={1}.",
+        "if (_useNativeSilhouetteShadows)", "if (_useVoxelTerrainShadows)",
         "System.Threading.Interlocked.Increment", "GridSize = 36",
         "TerrainShadowStrength", "RayLength = 36f", "TerrainRowsPerFrame = 1",
         "StartTerrainShadowBuild", "ProcessTerrainShadowBuild", "FinishTerrainShadowBuild",
@@ -102,6 +106,8 @@ def main() -> None:
 
     assert "RebuildEntityShadowMesh(player, sunX, sunY, sunZ, now)" not in source
     assert "DrawNativeShadowReceiver(player, render)" in source
+    assert "if (_useNativeSilhouetteShadows)" in source
+    assert "if (_useVoxelTerrainShadows)" in source
     assert "RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)" in source
     assert "GetDefaultBlockMeshRef(caster.Block)" not in source
     assert "shadowMapQuality" not in source
@@ -170,7 +176,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.7 float surface-height compilation, collision-based receiver heights, partial-block DDA handling and GLES-safe shader sequence")
+    print("PASS: CARL Shadows 0.6.8 independent native/voxel shadow switches, collision-based receiver heights, partial-block DDA handling and GLES-safe shader sequence")
 
 
 if __name__ == "__main__":
