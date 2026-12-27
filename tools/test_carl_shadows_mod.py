@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.4.0 renderer, private updater and safe installation."""
+"""Validate CARL Shadows 0.5.0 renderer, private updater and safe installation."""
 from pathlib import Path
 import ast
 import json
@@ -19,10 +19,10 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.4.1"
+    assert info["version"] == "0.5.0"
     assert info["dependencies"]["game"] == "1.22.8"
-    assert "terrain" in info["description"].lower()
-    assert "native shadow-map pipeline" in info["description"].lower()
+    assert "voxel" in info["description"].lower()
+    assert "animation poses" in info["description"].lower()
 
     for token in (
         "RegisterRenderer", "EnumRenderStage.Opaque", "RegisterMemoryShaderProgram",
@@ -31,23 +31,31 @@ def main() -> None:
         "SunPositionNormalized", "DayLightStrength", "LoadModConfig<CarlShadowsConfig>",
         "StoreModConfig", "carlshadows.json", "ShadowOpacity", "Enabled",
         "ReloadShader += OnReloadShader", "NotifyShaderReload",
-        "System.Threading.Interlocked.Increment", "CollectEntityShadows",
-        "clientWorld.GetEntitiesAround", "new Vec3d(originX, originY, originZ)",
-        "Entity[] nearbyEntities", "IsRendered",
-        "SoftenShadowMask", "EvaluateEntityShadow", "SmoothStep",
+        "System.Threading.Interlocked.Increment",
+        "GridSize = 64", "TerrainShadowStrength", "RayLength = 36f",
+        "Traverse the exact voxel cells", "cellX += stepX", "cellY += stepY",
+        "SnapToShadowGrid", "MaxPlayerDrift = 7.5f",
+        "maxY - minY > 1.15f",
+        "BuildEntityShadowMesh", "EntityRefreshIntervalMs = 33f",
+        "LoadedShapeForEntity", "GetPosebyName(element.Name)",
+        "pose.AnimModelMatrix", "BuildConvexShadowPolygon",
+        "CollectShapeElements", "element.ScaleX",
     ):
-        assert token in source, f"missing simulated-shadow feature: {token}"
+        assert token in source, f"missing renderer behavior: {token}"
 
     assert "LoadedEntities.Values" not in source, "avoid exposing Dictionary<> to Android mod compiler"
+    assert "EvaluateEntityShadow" not in source, "generic elliptical mob shadows must stay removed"
+    assert "|| _entityShadowMesh == null" not in source, "an empty entity list must not rebuild every frame"
+    assert "if (now - _lastEntityRefreshMs >= (long)EntityRefreshIntervalMs)" in source
+
     register_pos = source.index("RegisterMemoryShaderProgram(shaderName, program)")
     compile_pos = source.index("program.Compile()")
     assert register_pos < compile_pos, "register the in-memory shader before compiling it"
-    assert "_hasGeneratedAtLeastOnce" in source, "night-time empty mesh must not rebuild every frame"
-    assert "player.Pos.Dimension != 0" in source, "height-map projection must skip non-main dimensions"
-    assert "sunY * distance" in source, "occlusion rays must follow the real sun vector"
-    assert "shadowMapQuality" not in source, "the standalone mod must not change native game settings"
-    assert "Math.Sin(phase)" not in source, "do not synthesize sun direction from clock time"
-    assert "verticalSlope" not in source, "do not use the old artificial solar elevation"
+    assert "_hasGeneratedAtLeastOnce" in source
+    assert "player.Pos.Dimension != 0" in source
+    assert "shadowMapQuality" not in source
+    assert "Math.Sin(phase)" not in source
+    assert "verticalSlope" not in source
 
     assert "carlbootstrap-mods/CarlShadows" in installer
     assert "installCarlShadowsLocally" in installer
@@ -69,7 +77,7 @@ def main() -> None:
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows 0.4.1 renderer, public entity query, private updater and safe folder replacement")
+    print("PASS: CARL Shadows 0.5.0 voxel DDA, stable terrain grid, animated shape projections and 30 Hz entity updates")
 
 
 if __name__ == "__main__":

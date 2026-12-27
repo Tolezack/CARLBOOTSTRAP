@@ -1,33 +1,34 @@
-# CARL Shadows 0.4.1
+# CARL Shadows 0.5.0
 
 Mod independente de sombras simuladas para Vintage Story 1.22.8.
 
-## O que muda
+## Melhorias da versão 0.5.0
 
-- Continua usando a direção real do sol e a oclusão de blocos calculada no CPU.
-- Suaviza a máscara de sombra do terreno para reduzir bordas quadriculadas.
-- Projeta sombras elípticas suaves para entidades próximas, usando suas caixas de colisão.
-- Recria o shader próprio depois que o Vintage Story recarrega os shaders gráficos.
-- Consulta entidades próximas pela API pública `GetEntitiesAround`, sem acessar o cache `LoadedEntities`.
-- Não usa `shadowCoordsFar`, `shadowCoordsNear`, includes de shader do jogo ou o shadow map nativo.
+- A máscara de sombras do terreno passou para uma grade 64×64.
+- A oclusão agora percorre os voxels atravessados pelo raio do sol (DDA), em vez de saltos fixos que podiam pular blocos estreitos.
+- A malha do terreno fica presa a uma grade estável no mundo e só muda de origem depois de deslocamento maior do jogador. Isso reduz o efeito de a sombra saltar quando a malha é refeita.
+- Triângulos que atravessariam desníveis grandes são descartados, evitando faixas escuras esticadas sobre penhascos.
+- As sombras de criaturas deixaram de ser elipses genéricas: são projetadas a partir dos volumes de cada elemento do modelo carregado.
+- Quando o animador disponibiliza uma pose, o mod usa a matriz de transformação atual do elemento e de seus pais. Assim, braços, pernas, cabeça e outras partes acompanham melhor as animações.
+- A malha das criaturas é atualizada a cada 33 ms. Quando não há criaturas próximas, a consulta continua limitada a esse intervalo em vez de reconstruir a malha em todos os frames.
+- Os meshes novos são enviados para a GPU antes de apagar os anteriores, evitando um frame sem sombra durante a substituição.
 
-## Limitações
+## Como funciona e limitações
 
-Este é um efeito aproximado, não um shadow map físico. As sombras de blocos e entidades são desenhadas na superfície superior do terreno; não produzem silhuetas detalhadas nas paredes verticais. Entidades usam formas elípticas projetadas, não o contorno exato do modelo.
+O efeito é uma simulação independente, não um shadow map físico.
 
-O cálculo de oclusão é feito em uma grade de baixa resolução para reduzir o custo no celular. A atualização da máscara é limitada por intervalo e deslocamento do jogador.
+A sombra do terreno usa ocupação de voxels para decidir se cada ponto recebe luz. Ela projeta a silhueta dos blocos cúbicos com muito mais resolução que a versão anterior, mas ainda não reproduz a geometria interna exata de blocos parciais, cercas ou microblocos. A superfície que recebe a sombra continua sendo o topo do terreno/coluna bloqueadora de chuva; as paredes verticais não recebem uma sombra detalhada.
 
-Para usar este modo, deixe **Sombras dinâmicas nativas = Desativadas (0)** nas configurações gráficas do Vintage Story/CARLBOOTSTRAP. SMAA e as outras opções gráficas são independentes.
+Para criaturas, o mod projeta os volumes dos elementos do modelo e aplica a pose animada atual quando a API fornece essa matriz. É uma aproximação por volumes do modelo, não uma rasterização do contorno exato de cada triângulo da malha.
 
-## Atualizações pelo botão do launcher
+## Configuração recomendada
+
+Deixe **Sombras dinâmicas nativas = Desativadas (0)** nas configurações gráficas do Vintage Story/CARLBOOTSTRAP. O CARL Shadows não usa os shadow maps nativos. SMAA e as outras opções gráficas são independentes.
+
+## Atualização pelo launcher
 
 Na aba **Mods instalados**, o botão **ATUALIZAR** consulta o manifesto privado da branch `carlshadows-updates`, baixa somente o ZIP do mod e confere tamanho, SHA-256, identidade, versão e conteúdo antes de substituir apenas a pasta `Mods/CarlShadows`. O APK não é baixado nem reinstalado.
 
-A atualização usa o token privado já configurado no CARLBOOTSTRAP para envio de logs. Ele precisa ter acesso ao repositório `CARLBOOTSTRAP` com **Contents: Read and write**. O launcher não inclui nem armazena um token novo no APK. O launcher compara as versões e não instala uma versão mais antiga por cima de uma mais nova.
+A atualização usa o token privado já configurado no CARLBOOTSTRAP para envio de logs. Ele precisa ter acesso ao repositório `CARLBOOTSTRAP` com **Contents: Read and write**. O launcher compara versões e não instala uma versão mais antiga por cima de uma mais nova.
 
-Para a primeira instalação ou em instalações não gerenciadas, continue usando **Arquivos → IMPORTAR PASTA MODIFICADA** ou o botão **CRIAR** da lista de mods.
-
-
-## Correção 0.4.1
-
-A versão 0.4.0 acessava `IClientWorldAccessor.LoadedEntities.Values`, cuja assinatura expõe `Dictionary<long, Entity>` e provocava CS0012 no compilador de mods do ambiente Android/.NET 10. A versão 0.4.1 usa `IWorldAccessor.GetEntitiesAround`, que retorna um array limitado à área próxima ao jogador.
+Para a primeira instalação ou em instalações não gerenciadas, use **Arquivos → IMPORTAR PASTA MODIFICADA** ou o botão **CRIAR** na lista de mods.
