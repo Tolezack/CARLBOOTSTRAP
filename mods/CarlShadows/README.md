@@ -22,6 +22,6 @@ Para usar este modo, deixe **Sombras dinâmicas nativas = Desativadas (0)** nas 
 
 Na aba **Mods instalados**, o botão **ATUALIZAR** consulta o manifesto privado da branch `carlshadows-updates`, baixa somente o ZIP do mod e confere tamanho, SHA-256, identidade, versão e conteúdo antes de substituir apenas a pasta `Mods/CarlShadows`. O APK não é baixado nem reinstalado.
 
-A atualização usa o token privado já configurado no CARLBOOTSTRAP para envio de logs. Ele precisa ter acesso ao repositório `CARLBOOTSTRAP` com **Contents: Read and write**. O launcher não inclui nem armazena um token novo no APK.
+A atualização usa o token privado já configurado no CARLBOOTSTRAP para envio de logs. Ele precisa ter acesso ao repositório `CARLBOOTSTRAP` com **Contents: Read and write**. O launcher não inclui nem armazena um token novo no APK. O launcher compara as versões e não instala uma versão mais antiga por cima de uma mais nova.
 
 Para a primeira instalação ou em instalações não gerenciadas, continue usando **Arquivos → IMPORTAR PASTA MODIFICADA** ou o botão **CRIAR** da lista de mods.
