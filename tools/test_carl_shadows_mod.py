@@ -221,8 +221,10 @@ def main() -> None:
     assert "config.UseVoxelTerrainShadows = false;" not in source
     assert "useVoxelTerrainShadows = false;" not in source
     assert "using native silhouette-only mode" not in source
-    assert "Math.Round(cameraLightX / worldUnitsPerTexel" in source
-    assert "Math.Round(cameraLightY / worldUnitsPerTexel" in source
+    assert "Math.Round(stableAnchorLightX / worldUnitsPerTexel" in source
+    assert "Math.Round(stableAnchorLightY / worldUnitsPerTexel" in source
+    assert "Math.Round(cameraLightX / worldUnitsPerTexel" not in source
+    assert "Math.Round(cameraLightY / worldUnitsPerTexel" not in source
     # The renderer's preparation pass uses the chunk shader for attachments;
     # the skinned body pass uses the animated entity shader.
     assert "preparationProgram.Use()" in source
