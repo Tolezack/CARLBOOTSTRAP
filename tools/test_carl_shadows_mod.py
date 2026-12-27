@@ -66,6 +66,11 @@ def main() -> None:
     assert "EnableInGameGui" in source
     assert "RegisterHotKey" in source and "GlKeys.F7" in source
     assert "class CarlShadowsSettingsDialog : GuiDialogGeneric" in source
+    assert "class CarlShadowsTouchLauncher : GuiDialogGeneric" in source
+    assert "tap the SOMBRAS touch button" in source
+    assert "CaptureAllInputs() => false" in source
+    assert "CaptureRawMouse() => false" in source
+    assert "_touchLauncher.TryOpen();" in source
     assert "SyncNativeShadowToCamera" in source
     assert "_syncNativeShadowToCamera" in source
     assert "_nativeShadowRefreshMs" in source
