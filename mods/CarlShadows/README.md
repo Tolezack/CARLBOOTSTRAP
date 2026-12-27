@@ -1,6 +1,13 @@
-# CARL Shadows 0.6.7
+# CARL Shadows 0.6.8
 
 Mod client-side de sombras híbridas para Vintage Story 1.22.8.
+
+## 0.6.8 — Isola as duas camadas de sombras para diagnóstico
+
+- Adiciona `UseNativeSilhouetteShadows` e `UseVoxelTerrainShadows` à configuração. As duas opções aparecem como interruptores separados no editor de configuração de mods do CARLBOOTSTRAP.
+- Desligar a camada nativa impede a criação/atualização do framebuffer de entidades e a composição da silhueta; desligar a camada voxel interrompe o DDA e a malha de sombras do terreno, sem afetar o mapa nativo.
+- O log registra o estado de cada camada no início, permitindo descobrir qual delas gera as formas suspensas ou o piscar.
+- As duas camadas permanecem ativadas por padrão; nenhuma funcionalidade é removida e o APK não é alterado.
 
 ## 0.6.7 — Corrige compilação das alturas fracionárias
 
@@ -72,7 +79,7 @@ Procure no log por:
 - `[CARL Shadows] Native silhouette pass active:` — confirma os passes de silhueta.
 - `Native silhouette pass failed` ou `Could not composite` — indica em qual etapa o mapa falhou.
 
-A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.7, o log deve mostrar `Solid receiver surface probe` e continuar mostrando `Animated entity silhouette casters rendered: 1` ou mais e `Native silhouette pass active`, sem `Already a different shader`. A CI não substitui o teste visual no Galaxy A16.
+A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.8, o log também deve mostrar `Layer isolation: native silhouettes=..., voxel terrain fallback=...` `Solid receiver surface probe` e continuar mostrando `Animated entity silhouette casters rendered: 1` ou mais e `Native silhouette pass active`, sem `Already a different shader`. A CI não substitui o teste visual no Galaxy A16.
 
 ## Configuração
 
@@ -83,7 +90,9 @@ A configuração `Mods/CarlShadows/carlshadows.json` continua aceitando:
 ```json
 {
   "Enabled": true,
-  "ShadowOpacity": 0.40
+  "ShadowOpacity": 0.40,
+  "UseNativeSilhouetteShadows": true,
+  "UseVoxelTerrainShadows": true
 }
 ```
 
