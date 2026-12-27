@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Restores the known-visible 0.6.10 camera-relative Native silhouette projection for Android OpenGL ES, including its uniform 3x3 PCF and receiver offset, while retaining the later entity-atlas binding, SSBO-aware chunk shadow shader selection and Chunkshadowmap uniform compatibility, alpha-tested block casters, partial-capture publishing, double-buffered 1024x1024 depth maps, shader recovery, GLES 3.0 receiver, Native diagnostics, and in-game GUI with Android SOMBRAS touch access. Keeps independent voxel shadow masks; voxel/DDA shadows remain visible when selected as the fallback for nearby entities and partial blocks. Native uses a 30 Hz refresh for animated entity capture. Exact textured mesh silhouettes use Native. No APK changes.",
+  "description": "Restores the known-visible 0.6.10 camera-relative Native silhouette projection for Android OpenGL ES, including its uniform 3x3 PCF and receiver offset, while retaining the later entity-atlas binding, SSBO-aware chunk shadow shader selection and Chunkshadowmap uniform compatibility, alpha-tested block casters, partial-capture publishing, double-buffered 1024x1024 depth maps, shader recovery, GLES 3.0 receiver, Native diagnostics, and in-game GUI with Android SOMBRAS touch access. Keeps independent voxel shadow masks; voxel/DDA shadows remain visible when selected as the fallback for nearby entities and partial blocks. Native uses a 30 Hz refresh for animated entity capture. Exact textured mesh silhouettes use Native; the terrain receiver mesh remains shared between Native and Voxel modes. No APK changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
