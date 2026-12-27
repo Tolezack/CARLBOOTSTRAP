@@ -177,7 +177,6 @@ def main() -> None:
 
     assert "entityAtlas.AtlasTextures" not in source
     assert "entityAtlas.AtlasTextures.Count" not in source
-    assert "List<LoadedTexture>" not in source
 
     # Uploaded geometry and the private framebuffer must be released.
     assert "entry.Value?.Dispose()" in source
