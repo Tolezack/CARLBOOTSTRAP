@@ -1,4 +1,12 @@
-# CARL Shadows 0.6.12
+# CARL Shadows 0.6.13
+
+## 0.6.13 — Corrige a seleção de shaders do passe Native Silhouette
+
+- O passe nativo agora respeita `IRenderAPI.UseSSBOs`: usa `Chunkshadowmap_NoSSBOs` quando a engine solicita essa variante, e `Chunkshadowmap` nos demais casos. Isso replica a troca feita pelo próprio Vintage Story no passe de sombras para anexos e objetos opacos.
+- Vincula explicitamente `EntityTextureAtlas.AtlasTextures[0]` ao sampler `entityTex` antes da renderização das malhas animadas, seguindo a sequência do passe oficial de sombras.
+- Registra no log o estado `UseSSBOs`, a variante do shader de anexos e a quantidade de páginas do atlas de entidades para permitir validar o caminho efetivo no Galaxy A16.
+- Se o atlas de entidades ainda não estiver pronto, a captura não é publicada e o último mapa válido é preservado.
+- Mantém o mapa duplo, texel snapping, limpeza de depth, captura completa e altura receptora atual. Não altera o fallback DDA nem o APK.
 
 ## 0.6.12 — Corrige compilação no loader de mods
 
