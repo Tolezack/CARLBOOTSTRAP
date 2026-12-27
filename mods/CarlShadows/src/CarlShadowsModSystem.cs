@@ -962,6 +962,10 @@ void main()
                     throw new InvalidOperationException("Vintage Story did not provide Shadowmapentityanimated.");
 
                 ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);
+                // Vintage Story keeps one engine shader active at a time. The block
+                // uniforms are now configured, so release Chunkshadowmap before
+                // activating Shadowmapentityanimated for the skinned entity pass.
+                blockProgram.Stop();
                 entityProgram.Use();
                 entityProgram.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
                 entityProgram.Uniform("addRenderFlags", 0);

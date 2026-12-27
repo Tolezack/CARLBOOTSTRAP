@@ -1,8 +1,15 @@
-# CARL Shadows 0.6.2
+# CARL Shadows 0.6.3
 
 Mod client-side de sombras híbridas para Vintage Story 1.22.8.
 
-## 0.6.2 — Correção do passe nativo no OpenGL ES
+## 0.6.3 — Corrige a transição entre shaders nativos
+
+- Corrige a falha confirmada no Galaxy A16: depois de configurar os uniforms de `Chunkshadowmap`, o mod agora encerra esse shader antes de ativar `Shadowmapentityanimated`.
+- O motor permite apenas um shader de engine ativo por vez; a sequência anterior tentava ativar o shader animado enquanto `chunkshadowmap` ainda estava ativo, lançando `InvalidOperationException` e interrompendo o mapa de silhuetas.
+- Mantém a correção de uniforms inexistentes introduzida na 0.6.2 e acrescenta teste de regressão para a ordem `ConfigureChunkShadowProgram` → `blockProgram.Stop()` → `entityProgram.Use()`.
+- Não altera o APK nem as opções de compatibilidade GLSL.
+
+## 0.6.2 — Correção dos uniforms do passe nativo no OpenGL ES
 
 - Corrige a falha que impedia a criação de sombras reais no Galaxy A16: o `Chunkshadowmap` recebia `addRenderFlags` e `dontWarpVertices`, uniforms que não existem nesse shader. O Vintage Story lançava `KeyNotFoundException` e interrompia o passe nativo antes de desenhar qualquer entidade ou bloco.
 - Remove essas duas atribuições apenas do shader de blocos. `addRenderFlags` continua configurado no `Shadowmapentityanimated`, onde o uniform existe e é necessário.
@@ -36,7 +43,7 @@ Procure no log por:
 - `[CARL Shadows] Native silhouette pass active:` — confirma os passes de silhueta.
 - `Native silhouette pass failed` ou `Could not composite` — indica em qual etapa o mapa falhou.
 
-A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.2, o log deve mostrar `Native silhouette pass active` sem `KeyNotFoundException` em `ConfigureChunkShadowProgram`.
+A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.3, o log deve mostrar `Native silhouette pass active` e `Animated entity silhouette casters rendered`, sem `KeyNotFoundException` ou `Already a different shader`.
 
 ## Configuração
 

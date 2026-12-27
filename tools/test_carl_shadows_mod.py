@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.2 native shadow pass and GLES uniform compatibility."""
+"""Validate CARL Shadows 0.6.3 native shader state and GLES compatibility."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.2"
+    assert info["version"] == "0.6.3"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -80,6 +80,10 @@ def main() -> None:
     # the skinned body pass uses the animated entity shader.
     assert "preparationProgram.Use()" in source
     assert "shadowProgram.Use()" in source
+    # Chunkshadowmap must be stopped before the engine permits the animated shader.
+    shader_setup = source.index("ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);")
+    entity_shader_use = source.index("entityProgram.Use();", shader_setup)
+    assert "blockProgram.Stop();" in source[shader_setup:entity_shader_use]
     assert "renderer.DoRender3DOpaque(renderDelta, true)" in source
     assert "renderer.DoRender3DOpaqueBatched(renderDelta, true)" in source
     assert "candidates.Sort" in source
@@ -145,7 +149,7 @@ def main() -> None:
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows 0.6.2 GLES-safe Chunkshadowmap uniforms, camera-stable projection, native entity shader sequence, stable mob casters and alpha-tested block silhouettes")
+    print("PASS: CARL Shadows 0.6.3 GLES-safe uniforms, non-overlapping engine shader transitions, camera-stable projection, stable mob casters and alpha-tested block silhouettes")
 
 
 if __name__ == "__main__":
