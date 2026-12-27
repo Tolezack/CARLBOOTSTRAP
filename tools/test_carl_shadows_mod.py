@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.10 native silhouette capture stability and GLES compatibility."""
+"""Validate CARL Shadows 0.6.11 texel-snapped native silhouette capture stability and GLES compatibility."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.10"
+    assert info["version"] == "0.6.11"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -67,6 +67,16 @@ def main() -> None:
         "_silhouetteFramebuffer = buildFramebuffer;",
         "_silhouetteFramebufferBuild = previousActiveMap;",
         "preserving previous valid map",
+        "CreateTexelSnappedLightCamera(",
+        "Math.Round(\\n                cameraLightX / texelWorldSize, MidpointRounding.AwayFromZero)",
+        "Math.Round(\\n                cameraLightY / texelWorldSize, MidpointRounding.AwayFromZero)",
+        "Native shadow texel snapping active",
+        "out bool localPlayerRendered",
+        "out bool allCastersSucceeded",
+        "localPlayerRendered = true",
+        "allCastersSucceeded = false",
+        "Native entity capture was incomplete",
+        "keeping the previous depth map",
         "if (isLocalPlayer) _api.Render.GLDepthMask(false);",
         'RenderMultiTextureMesh(mesh, "tex2d")',
         "GetDefaultBlockMesh(caster.Block)",
@@ -213,7 +223,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.10 player attachment-depth isolation, per-frame pose delta, double-buffered native map and GLES depth preference")
+    print("PASS: CARL Shadows 0.6.11 texel-snapped native map, complete entity captures, player attachment isolation and GLES depth preference")
 
 
 if __name__ == "__main__":
