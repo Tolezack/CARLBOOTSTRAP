@@ -1,4 +1,11 @@
-# CARL Shadows 0.6.13
+# CARL Shadows 0.6.14
+
+## 0.6.14 — Corrige a compilação do atlas de entidades
+
+- Remove o acesso estático a `ITextureAtlasAPI.AtlasTextures`, que expõe `List<LoadedTexture>` e causava `CS0012` no compilador interno do Vintage Story.
+- Lê o atlas, o contador, o indexador e o `TextureId` via reflection, sem referenciar `System.Collections` genericamente.
+- Mantém o shader `Chunkshadowmap_NoSSBOs` conforme `Render.UseSSBOs` e a vinculação explícita do sampler `entityTex`.
+- Se o atlas não estiver pronto, rejeita a captura atual e preserva o último mapa de profundidade válido.
 
 ## 0.6.13 — Corrige a seleção de shaders do passe Native Silhouette
 
