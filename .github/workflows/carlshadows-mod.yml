@@ -103,7 +103,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Defaults to native silhouette shadows for the 0.6.20 device test, with voxel/DDA disabled. Migrates old 0.6.19 voxel-only configs once to native-only; if both switches are enabled, native silhouettes take priority and voxel is disabled/saved to avoid overlapping receiver planes. The separate voxel/DDA fallback remains available when native silhouettes are disabled. Keeps the DDA 2.5-second refresh interval and 0.075-block receiver offsets. No APK changes.",
+              "notes": "Uses matrix-derived light-space texel locking for native silhouette shadows to prevent sub-texel camera motion from swimming across the 1024x1024 depth map. Native and Voxel/DDA layer selections are independent: saved values are honored and no layer is migrated or forcibly disabled. New installations default to native silhouettes enabled and Voxel/DDA disabled. Keeps 30 Hz entity capture and 0.075-block receiver offsets. No APK changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
