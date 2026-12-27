@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Hybrid terrain shadows for Vintage Story 1.22.8 using native animated entity and alpha-tested block silhouettes in a private 1024x1024 depth framebuffer. Fixes Chunkshadowmap uniform compatibility and GLES engine shader transitions, with visible camera-relative projection restored to the 0.6.10 baseline (no texel snapping), CameraMatrixOriginf-safe mesh translation, clamped depth-map sampling, receiver-state diagnostics, smoothed solar direction, stable caster selection, 30 Hz refresh, collision-based solid receiver heights, independently switchable native-silhouette and voxel-terrain layers, native-only GL-state isolation, synchronized depth bias and double-buffered native depth maps. Includes SSBO-aware caster shader selection, ITextureAtlasAPI interface-based entity-atlas lookup, and block-only native capture while the entity texture atlas is unavailable: atlas failures skip only player/mob casters and do not abort cached block silhouette rendering.",
+  "description": "Hybrid terrain shadows for Vintage Story 1.22.8. Defaults to the voxel/DDA terrain layer on mobile to avoid flicker from overlapping native and voxel receiver planes; if both switches are enabled, voxel-only mode is selected and saved. The DDA shadow grid refreshes no more often than every 2.5 seconds unless the player recenters or the sun direction changes beyond the stability threshold; its receiver plane is raised to 0.075 blocks to reduce depth-buffer shimmer. Native animated entity and alpha-tested block silhouettes remain available as an isolated native-only mode using a private 1024x1024 depth framebuffer, double buffering, SSBO-aware shaders, ITextureAtlasAPI atlas lookup, CameraMatrixOriginf-safe translation and clamped depth sampling. The native camera-relative projection still requires device-side validation for movement jitter; no APK changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.18",
+  "version": "0.6.19",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
