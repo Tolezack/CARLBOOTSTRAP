@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.5.6 renderer, Android compatibility and shadow regressions."""
+"""Validate CARL Shadows 0.6.0 native silhouette and GL diagnostics path."""
 from pathlib import Path
 import ast
 import json
@@ -19,99 +19,66 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.5.6"
+    assert info["version"] == "0.6.0"
     assert info["dependencies"]["game"] == "1.22.8"
-    assert "voxel" in info["description"].lower()
-    assert "single-pass" in info["description"].lower()
-    assert "first-person player" in info["description"].lower()
-    assert "height-aware" in info["description"].lower()
+    assert "depth framebuffer" in info["description"].lower()
+    assert "alpha-tested block" in info["description"].lower()
 
     for token in (
         "RegisterRenderer", "EnumRenderStage.Opaque", "RegisterMemoryShaderProgram",
-        "UploadMesh", "GetRainMapHeightAt", "IsPointOccluded",
+        "UploadMesh", "UploadMultiTextureMesh", "GetRainMapHeightAt", "IsPointOccluded",
         "CameraMatrixOriginf", "GLDepthMask(false)", "IClientGameCalendar",
         "SunPositionNormalized", "DayLightStrength", "LoadModConfig<CarlShadowsConfig>",
         "StoreModConfig", "carlshadows.json", "ShadowOpacity", "Enabled",
         "ReloadShader += OnReloadShader", "NotifyShaderReload",
-        "System.Threading.Interlocked.Increment",
-        "GridSize = 36", "TerrainShadowStrength", "RayLength = 36f",
-        "Traverse the exact voxel cells", "cellX += stepX", "cellY += stepY",
-        "MaxPlayerDrift = 7.5f", "TerrainRowsPerFrame = 1",
+        "System.Threading.Interlocked.Increment", "GridSize = 36",
+        "TerrainShadowStrength", "RayLength = 36f", "TerrainRowsPerFrame = 1",
         "StartTerrainShadowBuild", "ProcessTerrainShadowBuild", "FinishTerrainShadowBuild",
-        "FramesProcessed", "WorkTicks", "Stopwatch.GetTimestamp",
-        "vertexBase + 1", "vertexBase + 3",
-        "RebuildEntityShadowMesh", "EntityRefreshIntervalMs = 33f",
-        "MaxEntityShadows = 8", "MaxShapePartsPerEntity = 48",
-        "MaxShadowPolygons = 320", "localPlayerEntity", "GetCachedRainMapHeightAt",
-        "LoadedShapeForEntity", "ShapeModelCache", "GetShapeModelCache",
-        "CollectAnimatedPoseMatrices", "CollectPoseMatrices(rootPoses, matrices)",
-        "Dictionary<ShapeElement[], ShapeModelCache> _animatorShapeModelCache",
-        'ReadReflectedProperty(animator, "RootElements")',
-        "GetShapeModelCache(shape, animatorRootElements)",
-        'ReadReflectedProperty(animator, "CalculateMatrices")',
-        "TryRecalculateAnimatorMatrices",
-        "RecalculateMatrices",
-        "ActiveAnimationCount",
-        "recalc attempted={6}",
-        "recalc succeeded={7}",
-        'ReadReflectedProperty(animator, "RootPoses")',
-        'ReadReflectedProperty(pose, "ForElement")',
-        'ReadReflectedProperty(pose, "AnimModelMatrix")',
-        'ReadReflectedProperty(pose, "ChildElementPoses")',
-        "GetReflectedCollectionCount", "GetReflectedCollectionItem",
-        "ReadReflectedMember", "System.Reflection", "StaticMatrices",
-        "BuildStaticElementModelMatrix", "ParentElement",
-        "Mat4f.Mul(modelMatrix, modelMatrix, localTransform)",
-        "TransformModelPoint", "output[element] = matrix",
-        "candidates.Insert(0, localPlayerEntity)",
-        "(!entity.IsCreature && !isLocalPlayer)",
-        "((EntityAgent)entity).BodyYaw",
-        "Local player pose probe:",
-        "SoftenShadowMask(build.RawShadowMask, build.SurfaceHeights)",
-        "surfaceHeights[sampleIndex] != centerHeight",
-        "if (source[cellIndex] <= 0f)",
-        "One terrain sample per projected body part is sufficient.",
-        "BuildConvexShadowPolygon", "LogSlowEntityShadowUpdate",
-        "Terrain update cost", "Entity shadow update took",
-        "(float)(worldX - originX)", "(float)(polygonWorldY - originY)",
-        "(float)(worldZ - originZ)", "data.AddIndex(centerIndex)",
-        "data.AddIndex(innerA)", "data.AddIndex(innerB)",
+        "BuildSilhouetteReceiverMesh", "DrawNativeShadowReceiver",
+        "CreateFrameBuffer", "DepthComponent32", "DepthTextureId",
+        "Shadowmapentityanimated", "Chunkshadowmap",
+        "DoRender3DOpaque(Math.Min", "DoRender3DOpaqueBatched",
+        'RenderMultiTextureMesh(mesh, "tex2d")',
+        "GetDefaultBlockMesh(caster.Block)",
+        'BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0)',
+        "storedDepth", "shadowTexelSize", "depthBias",
+        "EnumDrawType.Cross", "EnumDrawType.CrossAndSnowlayer",
+        "EnumBlockMaterial.Leaves", "EnumBlockMaterial.Plant",
+        "IsMeshSilhouetteBlock(block)", "CollectBlockShadowCasters",
+        "GL runtime:", 'ReadGlString("Version")',
+        'ReadGlString("ShadingLanguageVersion")',
+        'ReadGlString("Renderer")', 'ReadGlString("Vendor")',
+        "IsDesktopOpenGl43OrNewer", "GLDepthMask(true)",
+        "player.CameraPos", "ShadowMapResolution = 512",
+        "MaxBlockShadowCasters = 144",
     ):
-        assert token in source, f"missing renderer behavior: {token}"
+        assert token in source, f"missing native silhouette/diagnostic behavior: {token}"
 
-    assert "LoadedEntities.Values" not in source, "avoid exposing API Dictionary<> signatures to Android mod compiler"
-    assert "GetPosebyName(element.Name)" not in source, "duplicate element names must not share the first pose"
-    assert "FindPoseForElement" not in source, "do not rescan the pose tree for every model part"
-    assert "animator.RootPoses" not in source, "avoid direct API List<T> signatures on Android"
-    assert "pose.ChildElementPoses" not in source, "avoid direct child List<T> API signatures on Android"
-    assert "GetParentPath()" not in source, "static hierarchy must avoid API List<T> signatures"
-    assert "RotateShapeCorner" not in source, "static fallback must include the full parent hierarchy"
-    assert "EvaluateEntityShadow" not in source, "generic elliptical mob shadows must stay removed"
-    assert "|| _entityShadowMesh == null" not in source, "an empty entity list must not rebuild every frame"
-    assert "if (now - _lastEntityRefreshMs >= (long)EntityRefreshIntervalMs)" in source
-    assert "data.AddIndices(centerIndex, innerA, innerB)" not in source
-    assert all(token in source for token in (
-        "data.AddIndex(centerIndex)", "data.AddIndex(innerA)", "data.AddIndex(innerB)"
-    ))
-
-    # The player fallback is explicit and first-person rendering state is bypassed.
-    assert "if (localPlayerEntity != null && !localPlayerIncluded)" in source
-    assert "(!entity.IsRendered && !isLocalPlayer)" in source
-    assert "(!entity.IsCreature && !isLocalPlayer)" in source
-
-    # Terrain blur may attenuate an already-shadowed cell, but cannot create new
-    # darkness on an unshadowed cell or merge surfaces at different heights.
-    assert "if (source[cellIndex] <= 0f)" in source
-    assert "surfaceHeights[sampleIndex] != centerHeight" in source
-
-    register_pos = source.index("RegisterMemoryShaderProgram(shaderName, program)")
-    compile_pos = source.index("program.Compile()")
-    assert register_pos < compile_pos, "register the in-memory shader before compiling it"
-    assert "_hasGeneratedAtLeastOnce" in source
-    assert "player.Pos.Dimension != 0" in source
+    assert "RebuildEntityShadowMesh(player, sunX, sunY, sunZ, now)" not in source
+    assert "DrawNativeShadowReceiver(player, render)" in source
+    assert "RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)" in source
+    assert "DoRender3DOpaqueBatched" in source
+    assert "GetDefaultBlockMeshRef(caster.Block)" not in source
     assert "shadowMapQuality" not in source
-    assert "Math.Sin(phase)" not in source
-    assert "verticalSlope" not in source
+    assert "GL_VERSION" not in source or 'ReadGlString("Version")' in source
+
+    # Uploaded geometry is released, while the native engine shader programs remain owned by the game.
+    assert "entry.Value?.Dispose()" in source
+    assert "DestroyFrameBuffer(_silhouetteFramebuffer)" in source
+    assert "render.CurrentFrameBuffer = previousFramebuffer" in source
+    assert "render.PMatrix.Pop()" in source and "render.MvMatrix.Pop()" in source
+
+    # The user's native shader references define true alpha-tested silhouette passes.
+    entity_vertex = (REPO / "shaders" / "shadowmapentityanimated.vsh").read_text(encoding="utf-8")
+    entity_fragment = (REPO / "shaders" / "shadowmapentityanimated.fsh").read_text(encoding="utf-8")
+    block_vertex = (REPO / "shaders" / "chunkshadowmap.vsh").read_text(encoding="utf-8")
+    block_fragment = (REPO / "shaders" / "chunkshadowmap.fsh").read_text(encoding="utf-8")
+    assert "ElementTransforms.values[jointId]" in entity_vertex
+    assert "uniform sampler2D entityTex" in entity_fragment
+    assert "outColor.a < 0.01" in entity_fragment
+    assert "uniform vec3 origin" in block_vertex
+    assert "uniform sampler2D tex2d" in block_fragment
+    assert "outColor.a < 0.02" in block_fragment
 
     assert "carlbootstrap-mods/CarlShadows" in installer
     assert "installCarlShadowsLocally" in installer
@@ -133,7 +100,7 @@ def main() -> None:
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows 0.5.6 single-pass animation pose cache, first-person player inclusion, 30 Hz updates, height-aware terrain filtering and Android-safe reflection")
+    print("PASS: CARL Shadows 0.6.0 animated entity mesh silhouettes, alpha-tested block geometry, private depth FBO and OpenGL runtime diagnostics")
 
 
 if __name__ == "__main__":
