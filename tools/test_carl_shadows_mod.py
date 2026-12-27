@@ -178,9 +178,9 @@ def main() -> None:
     ):
         assert token in source, f"missing camera-origin compensation: {token}"
 
-    # Entity silhouettes are conditional on the atlas, but cached block casters
-    # must still be drawn when that optional entity path is unavailable.
-    capture_start = source.index("bool entityCaptureEnabled = entityAtlasReady && entityProgram != null;")
+    # The engine's existing atlas binding is preserved; atlas lookup is diagnostic.
+    # Cached block casters still render when the animated entity shader is unavailable.
+    capture_start = source.index("bool entityCaptureEnabled = entityProgram != null;")
     entity_branch = source.index("if (entityCaptureEnabled)", capture_start)
     block_draw = source.index("DrawBlockShadowCasters(blockProgram, renderOrigin, render);", entity_branch)
     assert "else if (!_loggedNativeEntityUnavailable)" in source[entity_branch:block_draw]
@@ -227,7 +227,7 @@ def main() -> None:
     native_draw_start = source.index("if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;")
     native_draw_end = source.index("if (_useNativeSilhouetteShadows)\n                    DrawNativeShadowReceiver(player, render);", native_draw_start)
     native_draw = source[native_draw_start:native_draw_end]
-    assert "if (_useVoxelTerrainShadows && _terrainShadowMesh != null)" in native_draw
+    assert "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows\n                    && _terrainShadowMesh != null)" in native_draw
     assert "_program.Use();" in native_draw
     assert "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows && _program == null) return;" in source
     assert "_shaderRebuildPending = _useVoxelTerrainShadows && !_useNativeSilhouetteShadows;" in source
@@ -262,7 +262,7 @@ def main() -> None:
     scissor_disable_index = source.rindex("render.GlScissorFlag(false);", clear_method, clear_index)
     assert depth_mask_index < clear_index
     assert scissor_disable_index < clear_index
-    assert "true,\n                    false);" in source[clear_index:clear_index + 300]
+    assert "true,\n                    true);" in source[clear_index:clear_index + 300]
     assert "if (scissorAdjusted) render.GlScissorFlag(restoreScissor);" in source
     assert "render.ScissorStack" not in source
     assert 'PropertyInfo stackProperty = render.GetType().GetProperty("ScissorStack");' in source
