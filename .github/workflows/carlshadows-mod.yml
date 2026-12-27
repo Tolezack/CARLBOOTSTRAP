@@ -105,7 +105,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Fixes the Roslyn compile errors in the in-game settings callbacks by explicitly using System.Func instead of the ambiguous unqualified Func type. Keeps the Android SOMBRAS touch button, F7 hotkey, live refresh settings and the previous Native/Voxel shadow paths, diagnostics, stable texel anchor, weighted 3x3 PCF and double-buffered 1024x1024 capture. No APK changes.",
+              "notes": "Restores the known-visible 0.6.10 camera-relative Native projection for Android OpenGL ES, removing the later light-space texel snap and receiver normal-bias/weighted-PCF changes that could misalign or suppress silhouettes. Publishes partial captures instead of discarding the full map when one entity renderer fails. Keeps the 0.6.32 System.Func compile fix, Android SOMBRAS touch button, F7 settings GUI, Native diagnostics, Vintage Story entity-atlas binding, SSBO-aware chunk shadow variant, GLES 3.0 shaders, block casters and double-buffered 1024x1024 capture. No APK changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
