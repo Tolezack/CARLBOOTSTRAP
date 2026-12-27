@@ -315,6 +315,7 @@ void main()
         private bool _loggedNativeBlockCasterCount;
         private bool _loggedNativeBlockRasterProbe;
         private bool _loggedVoxelMaskProbe;
+        private bool _loggedVoxelFallbackDrawn;
         private bool _loggedNativeBiasProbe;
         private bool _loggedNativeProjectionMode;
         private bool _loggedNativeReceiverMeshReady;
@@ -393,7 +394,7 @@ void main()
             // Do not compile or touch OpenGL during StartClientSide. The renderer
             // first creates its programs from the active render callback, where the
             // GLES context is guaranteed to be current.
-            if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows)
+            if (_useVoxelTerrainShadows)
             {
                 _shaderRebuildPending = true;
                 _nextShaderRetryMs = 0;
@@ -450,7 +451,7 @@ void main()
             // The engine may already have disposed registered shader programs.
             // Keep the framebuffer and uploaded meshes, but rebuild our receiver shader.
             _program = null;
-            _shaderRebuildPending = _useVoxelTerrainShadows && !_useNativeSilhouetteShadows;
+            _shaderRebuildPending = _useVoxelTerrainShadows;
             _nextShaderRetryMs = 0;
             _silhouetteReceiverProgram = null;
             _receiverShaderRebuildPending = true;
@@ -500,7 +501,7 @@ void main()
             if (_disposed || stage != EnumRenderStage.Opaque) return;
 
             long frameNow = _api.ElapsedMilliseconds;
-            if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows
+            if (_useVoxelTerrainShadows
                 && (_program == null || _shaderRebuildPending))
             {
                 if (frameNow < _nextShaderRetryMs) return;
@@ -674,34 +675,51 @@ void main()
                 if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;
 
                 IRenderAPI render = _api.Render;
-                if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows
-                    && _terrainShadowMesh != null)
-                {
-                    if (_program == null) return;
-
-                    _program.Use();
-                    _program.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
-                    _program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
-                    _program.Uniform("shadowOpacity", _shadowOpacity);
-
-                    render.GLEnableDepthTest();
-                    render.GLDepthMask(false);
-                    render.GlToggleBlend(true, EnumBlendMode.Standard);
-
-                    float[] terrainModel = IdentityMatrix();
-                    terrainModel[12] = (float)(_meshOriginX - player.CameraPos.X);
-                    terrainModel[13] = (float)(_meshOriginY - player.CameraPos.Y);
-                    terrainModel[14] = (float)(_meshOriginZ - player.CameraPos.Z);
-                    _program.UniformMatrix("modelMatrix", terrainModel);
-                    render.RenderMesh(_terrainShadowMesh);
-
-                    render.GlToggleBlend(false, EnumBlendMode.Standard);
-                    render.GLDepthMask(true);
-                    _program.Stop();
-                }
-
+                bool nativeReceiverDrawn = false;
                 if (_useNativeSilhouetteShadows)
-                    DrawNativeShadowReceiver(player, render);
+                    nativeReceiverDrawn = DrawNativeShadowReceiver(player, render);
+
+                // Keep the voxel mask as a real fallback if the private Native map,
+                // receiver shader, receiver mesh or receiver draw is unavailable.
+                // When Native succeeds, both masks are already composed on its mesh.
+                // NativeDebugView deliberately suppresses this fallback to isolate
+                // the magenta Native-only comparison.
+                bool nativeDebugIsolationActive =
+                    _useNativeSilhouetteShadows && _nativeDebugView;
+                if (_useVoxelTerrainShadows && _terrainShadowMesh != null
+                    && (!_useNativeSilhouetteShadows || !nativeReceiverDrawn)
+                    && !nativeDebugIsolationActive)
+                {
+                    if (_program != null)
+                    {
+                        _program.Use();
+                        _program.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
+                        _program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
+                        _program.Uniform("shadowOpacity", _shadowOpacity);
+
+                        render.GLEnableDepthTest();
+                        render.GLDepthMask(false);
+                        render.GlToggleBlend(true, EnumBlendMode.Standard);
+
+                        float[] terrainModel = IdentityMatrix();
+                        terrainModel[12] = (float)(_meshOriginX - player.CameraPos.X);
+                        terrainModel[13] = (float)(_meshOriginY - player.CameraPos.Y);
+                        terrainModel[14] = (float)(_meshOriginZ - player.CameraPos.Z);
+                        _program.UniformMatrix("modelMatrix", terrainModel);
+                        render.RenderMesh(_terrainShadowMesh);
+
+                        render.GlToggleBlend(false, EnumBlendMode.Standard);
+                        render.GLDepthMask(true);
+                        _program.Stop();
+
+                        if (!_loggedVoxelFallbackDrawn)
+                        {
+                            _api.Logger.Notification(
+                                "[CARL Shadows] Voxel terrain fallback is rendering independently because the Native receiver did not draw successfully.");
+                            _loggedVoxelFallbackDrawn = true;
+                        }
+                    }
+                }
 
                 if (_useNativeSilhouetteShadows)
                     LogNativeDiagnostics(player, _api.ElapsedMilliseconds, sunX, sunY, sunZ);
@@ -1958,7 +1976,7 @@ void main()
             return rendered;
         }
 
-        private void DrawNativeShadowReceiver(EntityPlayer player, IRenderAPI render)
+        private bool DrawNativeShadowReceiver(EntityPlayer player, IRenderAPI render)
         {
             if (_silhouetteReceiverProgram == null || _silhouetteReceiverMesh == null
                 || _silhouetteFramebuffer == null || !_nativeShadowMapValid)
@@ -1979,7 +1997,7 @@ void main()
                         _silhouetteFramebuffer != null, _nativeShadowMapValid);
                     _loggedNativeReceiverSkip = true;
                 }
-                return;
+                return false;
             }
 
             IShaderProgram program = _silhouetteReceiverProgram;
@@ -2048,6 +2066,7 @@ void main()
                 render.GlToggleBlend(false, EnumBlendMode.Standard);
                 render.GLDepthMask(true);
                 program.Stop();
+                return true;
             }
             catch (Exception exception)
             {
@@ -2082,6 +2101,7 @@ void main()
                         exception.Message);
                     _loggedNativeShadowFailure = true;
                 }
+                return false;
             }
         }
 
@@ -2165,8 +2185,10 @@ void main()
                 _loggedVoxelMaskProbe = true;
             }
 
-            MeshData meshData = _useVoxelTerrainShadows && !_useNativeSilhouetteShadows
-                ? BuildTerrainMesh(build) : null;
+            // Build the standalone voxel mesh whenever Voxel is enabled. It is
+            // drawn only if the Native receiver cannot complete a draw, avoiding
+            // duplicate overlays while guaranteeing an actual fallback path.
+            MeshData meshData = _useVoxelTerrainShadows ? BuildTerrainMesh(build) : null;
             MeshData receiverData = _useNativeSilhouetteShadows
                 ? BuildSilhouetteReceiverMesh(build) : null;
             MeshRef newMesh = null;

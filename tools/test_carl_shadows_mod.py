@@ -45,7 +45,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.27"
+    assert info["version"] == "0.6.28"
     assert info["dependencies"]["game"] == "1.22.8"
     # Native flicker diagnostics: counters, timing, texture-pair and projection deltas.
     assert "EnableNativeDiagnostics" in source
@@ -108,7 +108,7 @@ def main() -> None:
         "Both masks will be composited on one native receiver mesh; no duplicate terrain overlay.",
         "voxelShadowAmount = vertexColor.r;",
         "max(nativeAlpha, voxelAlpha)",
-        "MeshData meshData = _useVoxelTerrainShadows && !_useNativeSilhouetteShadows",
+        "MeshData meshData = _useVoxelTerrainShadows ? BuildTerrainMesh(build) : null;",
         "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows",
         "Preserve the texture state used by the known-visible 0.6.10",
         "localPlayer.CameraPos.X, localPlayer.CameraPos.Y, localPlayer.CameraPos.Z",
@@ -118,7 +118,10 @@ def main() -> None:
         "bool insideNativeMap =", "nativeAlpha = 0.0;",
         "if (shadowPosition.w > 0.0)",
         "if (_useNativeSilhouetteShadows)",
-        "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows" ,
+        "nativeDebugIsolationActive",
+        "bool nativeReceiverDrawn = false;",
+        "if (_useVoxelTerrainShadows && _terrainShadowMesh != null",
+        "&& (!_useNativeSilhouetteShadows || !nativeReceiverDrawn)",
         "_shadowMapSunY = sunY;",
         "float mapSunY = float.IsNaN(_shadowMapSunY) ? 0.5f : _shadowMapSunY;",
         "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);",
@@ -214,7 +217,7 @@ def main() -> None:
     ):
         assert token in source, f"missing native silhouette/fix behavior: {token}"
 
-    receiver_start = source.index("private void DrawNativeShadowReceiver(")
+    receiver_start = source.index("private bool DrawNativeShadowReceiver(")
     receiver_end = source.index("private void StartTerrainShadowBuild(", receiver_start)
     receiver_body = source[receiver_start:receiver_end]
     assert "NotifyShaderReload();" in receiver_body
@@ -295,12 +298,17 @@ def main() -> None:
 
     # When native is selected without Voxel, the voxel pass stays inactive.
     native_draw_start = source.index("if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;")
-    native_draw_end = source.index("if (_useNativeSilhouetteShadows)\n                    DrawNativeShadowReceiver(player, render);", native_draw_start)
+    native_draw_end = source.index("if (_useNativeSilhouetteShadows)\n                    LogNativeDiagnostics", native_draw_start)
     native_draw = source[native_draw_start:native_draw_end]
-    assert "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows\n                    && _terrainShadowMesh != null)" in native_draw
+    assert "bool nativeReceiverDrawn = false;" in native_draw
+    assert "if (_useVoxelTerrainShadows && _terrainShadowMesh != null" in native_draw
+    assert "&& (!_useNativeSilhouetteShadows || !nativeReceiverDrawn)" in native_draw
+    assert "&& !nativeDebugIsolationActive)" in native_draw
     assert "_program.Use();" in native_draw
     assert "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows && _program == null) return;" in source
-    assert "_shaderRebuildPending = _useVoxelTerrainShadows && !_useNativeSilhouetteShadows;" in source
+    assert "_shaderRebuildPending = _useVoxelTerrainShadows;" in source
+    assert "private bool DrawNativeShadowReceiver(" in source
+    assert "nativeReceiverDrawn = DrawNativeShadowReceiver(player, render);" in source
 
     # Prefer the GLES 3.x mandatory depth format before the compatibility fallback.
     depth_format_start = source.index("EnumTextureInternalFormat[] depthFormats")
@@ -396,7 +404,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.27 independent masks, caster diagnostics, stable texel anchor and anti-acne PCF")
+    print("PASS: CARL Shadows 0.6.28 independent Native/Voxel fallback, caster diagnostics, stable texel anchor and anti-acne PCF")
 
 
 if __name__ == "__main__":

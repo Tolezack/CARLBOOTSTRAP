@@ -105,7 +105,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Adds configurable Native flicker diagnostics: periodic capture/receiver counters, capture timings, active/build/sampled framebuffer texture IDs, sampled-map validation, caster counts, matrix/player/camera/sun deltas and last failure reason. Adds a Native-only magenta mask debug view to isolate native depth-map comparison from Voxel composition. Keeps the GLES 3.0 shaders, native Vintage Story Chunkshadowmap/Shadowmapentityanimated programs, stable texel anchor, weighted 3x3 PCF, independent masks and double-buffered 1024x1024 capture. No APK changes.",
+              "notes": "Fixes the independent Voxel terrain fallback: builds its mesh whenever Voxel is enabled and draws it when the Native receiver cannot complete a draw; keeps the combined single receiver when Native succeeds. Preserves Native diagnostics, the Native-only magenta debug view, GLES 3.0 shaders, native Vintage Story Chunkshadowmap/Shadowmapentityanimated programs, stable texel anchor, weighted 3x3 PCF and double-buffered 1024x1024 capture. No APK changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
