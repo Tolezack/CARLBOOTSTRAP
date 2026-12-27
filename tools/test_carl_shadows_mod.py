@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.5.4 renderer, Android compiler compatibility and updater."""
+"""Validate CARL Shadows 0.5.5 renderer, Android compatibility and shadow regressions."""
 from pathlib import Path
 import ast
 import json
@@ -19,11 +19,12 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.5.4"
+    assert info["version"] == "0.5.5"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "voxel" in info["description"].lower()
-    assert "animation poses" in info["description"].lower()
-    assert "reflection-safe" in info["description"].lower()
+    assert "single-pass" in info["description"].lower()
+    assert "first-person player" in info["description"].lower()
+    assert "height-aware" in info["description"].lower()
 
     for token in (
         "RegisterRenderer", "EnumRenderStage.Opaque", "RegisterMemoryShaderProgram",
@@ -39,19 +40,28 @@ def main() -> None:
         "StartTerrainShadowBuild", "ProcessTerrainShadowBuild", "FinishTerrainShadowBuild",
         "FramesProcessed", "WorkTicks", "Stopwatch.GetTimestamp",
         "vertexBase + 1", "vertexBase + 3",
-        "RebuildEntityShadowMesh", "EntityRefreshIntervalMs = 100f",
+        "RebuildEntityShadowMesh", "EntityRefreshIntervalMs = 33f",
         "MaxEntityShadows = 8", "MaxShapePartsPerEntity = 48",
         "MaxShadowPolygons = 320", "localPlayerEntity", "GetCachedRainMapHeightAt",
-        "LoadedShapeForEntity", "FindPoseForElement",
-        "ReferenceEquals(ReadReflectedProperty(pose, \"ForElement\"), element)",
-        "ReadReflectedProperty(pose, \"AnimModelMatrix\")",
-        "ReadReflectedProperty(animator, \"RootPoses\")",
-        "ReadReflectedProperty(pose, \"ChildElementPoses\")",
+        "LoadedShapeForEntity", "ShapeModelCache", "GetShapeModelCache",
+        "CollectAnimatedPoseMatrices", "CollectPoseMatrices(rootPoses, matrices)",
+        'ReadReflectedProperty(animator, "RootPoses")',
+        'ReadReflectedProperty(pose, "ForElement")',
+        'ReadReflectedProperty(pose, "AnimModelMatrix")',
+        'ReadReflectedProperty(pose, "ChildElementPoses")',
         "GetReflectedCollectionCount", "GetReflectedCollectionItem",
-        "InvokeParentPath", "GetParentPath", "ReadReflectedMember",
-        "System.Reflection", "GetShapeModelBounds", "BuildStaticElementModelMatrix",
+        "ReadReflectedMember", "System.Reflection", "StaticMatrices",
+        "BuildStaticElementModelMatrix", "ParentElement",
         "Mat4f.Mul(modelMatrix, modelMatrix, localTransform)",
-        "TransformModelPoint",
+        "TransformModelPoint", "output[element] = matrix",
+        "candidates.Insert(0, localPlayerEntity)",
+        "(!entity.IsCreature && !isLocalPlayer)",
+        "((EntityAgent)entity).BodyYaw",
+        "Local player model: {0} shape parts, {1} animated pose matches.",
+        "SoftenShadowMask(build.RawShadowMask, build.SurfaceHeights)",
+        "surfaceHeights[sampleIndex] != centerHeight",
+        "if (source[cellIndex] <= 0f)",
+        "One terrain sample per projected body part is sufficient.",
         "BuildConvexShadowPolygon", "LogSlowEntityShadowUpdate",
         "Terrain update cost", "Entity shadow update took",
         "(float)(worldX - originX)", "(float)(worldY - originY)",
@@ -60,17 +70,30 @@ def main() -> None:
     ):
         assert token in source, f"missing renderer behavior: {token}"
 
-    assert "LoadedEntities.Values" not in source, "avoid exposing Dictionary<> to Android mod compiler"
+    assert "LoadedEntities.Values" not in source, "avoid exposing API Dictionary<> signatures to Android mod compiler"
     assert "GetPosebyName(element.Name)" not in source, "duplicate element names must not share the first pose"
-    assert "animator.RootPoses" not in source, "avoid direct API List<T> property signatures on Android"
+    assert "FindPoseForElement" not in source, "do not rescan the pose tree for every model part"
+    assert "animator.RootPoses" not in source, "avoid direct API List<T> signatures on Android"
     assert "pose.ChildElementPoses" not in source, "avoid direct child List<T> API signatures on Android"
-    assert "element.GetParentPath()" not in source, "avoid direct API method returning List<T> on Android"
+    assert "GetParentPath()" not in source, "static hierarchy must avoid API List<T> signatures"
     assert "RotateShapeCorner" not in source, "static fallback must include the full parent hierarchy"
     assert "EvaluateEntityShadow" not in source, "generic elliptical mob shadows must stay removed"
     assert "|| _entityShadowMesh == null" not in source, "an empty entity list must not rebuild every frame"
     assert "if (now - _lastEntityRefreshMs >= (long)EntityRefreshIntervalMs)" in source
     assert "data.AddIndices(centerIndex, innerA, innerB)" not in source
-    assert "data.AddIndex(centerIndex)" in source and "data.AddIndex(innerA)" in source and "data.AddIndex(innerB)" in source
+    assert all(token in source for token in (
+        "data.AddIndex(centerIndex)", "data.AddIndex(innerA)", "data.AddIndex(innerB)"
+    ))
+
+    # The player fallback is explicit and first-person rendering state is bypassed.
+    assert "if (localPlayerEntity != null && !localPlayerIncluded)" in source
+    assert "entity.IsRendered && !isLocalPlayer" in source
+    assert "(!entity.IsCreature && !isLocalPlayer)" in source
+
+    # Terrain blur may attenuate an already-shadowed cell, but cannot create new
+    # darkness on an unshadowed cell or merge surfaces at different heights.
+    assert "if (source[cellIndex] <= 0f)" in source
+    assert "surfaceHeights[sampleIndex] != centerHeight" in source
 
     register_pos = source.index("RegisterMemoryShaderProgram(shaderName, program)")
     compile_pos = source.index("program.Compile()")
@@ -101,7 +124,7 @@ def main() -> None:
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows 0.5.4 Android reflection-safe API collections, exact element poses, full hierarchy transforms and render-cost diagnostics")
+    print("PASS: CARL Shadows 0.5.5 single-pass animation pose cache, first-person player inclusion, 30 Hz updates, height-aware terrain filtering and Android-safe reflection")
 
 
 if __name__ == "__main__":
