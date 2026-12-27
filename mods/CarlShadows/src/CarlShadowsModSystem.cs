@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -123,10 +124,10 @@ namespace CarlShadows
         private const float RefreshIntervalMs = 650f;
         private const float MaxPlayerDrift = 7.5f;
         private const int TerrainRowsPerFrame = 1;
-        private const float EntityRefreshIntervalMs = 66f;
-        private const int MaxEntityShadows = 12;
-        private const int MaxShapePartsPerEntity = 18;
-        private const int MaxShadowPolygons = 144;
+        private const float EntityRefreshIntervalMs = 100f;
+        private const int MaxEntityShadows = 8;
+        private const int MaxShapePartsPerEntity = 48;
+        private const int MaxShadowPolygons = 320;
         private const float EntityShadowStrength = 0.74f;
         private const float TerrainShadowStrength = 0.96f;
         private static int _programSequence;
@@ -142,6 +143,8 @@ namespace CarlShadows
             public readonly float[] RawShadowMask = new float[GridSize * GridSize];
             public readonly int[] SurfaceHeights = new int[GridSize * GridSize];
             public int NextRow;
+            public int FramesProcessed;
+            public long WorkTicks;
 
             public TerrainBuildState(
                 double originX, double originY, double originZ,
@@ -474,6 +477,7 @@ void main()
             TerrainBuildState build = _terrainBuild;
             if (build == null) return;
 
+            long workStart = Stopwatch.GetTimestamp();
             IBlockAccessor blocks = _api.World.BlockAccessor;
             int endRow = Math.Min(GridSize, build.NextRow + TerrainRowsPerFrame);
             for (int z = build.NextRow; z < endRow; z++)
@@ -494,12 +498,15 @@ void main()
                 }
             }
 
+            build.WorkTicks += Stopwatch.GetTimestamp() - workStart;
+            build.FramesProcessed++;
             build.NextRow = endRow;
             if (build.NextRow >= GridSize) FinishTerrainShadowBuild(build);
         }
 
         private void FinishTerrainShadowBuild(TerrainBuildState build)
         {
+            long meshStart = Stopwatch.GetTimestamp();
             MeshData meshData = BuildTerrainMesh(build);
             MeshRef newMesh = null;
             try
@@ -509,6 +516,16 @@ void main()
             finally
             {
                 meshData.Dispose();
+            }
+            double meshMilliseconds =
+                (Stopwatch.GetTimestamp() - meshStart) * 1000.0 / Stopwatch.Frequency;
+            double samplingMilliseconds =
+                build.WorkTicks * 1000.0 / Stopwatch.Frequency;
+            if (samplingMilliseconds >= 30.0 || meshMilliseconds >= 25.0)
+            {
+                _api.Logger.Warning(
+                    "[CARL Shadows] Terrain update cost: sampling {0:F1} ms across {1} frames; mesh build/upload {2:F1} ms.",
+                    samplingMilliseconds, build.FramesProcessed, meshMilliseconds);
             }
 
             MeshRef previousMesh = _terrainShadowMesh;
@@ -666,15 +683,18 @@ void main()
 
                 if (shape != null && shape.Elements != null && shape.Elements.Length > 0)
                 {
-                    List<ShapeElement> elements = new List<ShapeElement>(32);
-                    double minX = double.MaxValue;
-                    double minY = double.MaxValue;
-                    double minZ = double.MaxValue;
-                    double maxX = double.MinValue;
-                    double maxY = double.MinValue;
-                    double maxZ = double.MinValue;
-                    CollectShapeElements(shape.Elements, elements,
-                        ref minX, ref minY, ref minZ, ref maxX, ref maxY, ref maxZ);
+                    List<ShapeElement> elements = new List<ShapeElement>(64);
+                    CollectShapeElements(shape.Elements, elements);
+
+                    double minX;
+                    double minY;
+                    double minZ;
+                    double maxX;
+                    double maxY;
+                    double maxZ;
+                    GetShapeModelBounds(elements,
+                        out minX, out minY, out minZ,
+                        out maxX, out maxY, out maxZ);
 
                     if (elements.Count > 0 && maxY - minY > 0.1
                         && maxX - minX > 0.1 && maxZ - minZ > 0.1)
@@ -732,37 +752,157 @@ void main()
 
         private void CollectShapeElements(
             ShapeElement[] elements,
-            List<ShapeElement> output,
-            ref double minX,
-            ref double minY,
-            ref double minZ,
-            ref double maxX,
-            ref double maxY,
-            ref double maxZ)
+            List<ShapeElement> output)
         {
             if (elements == null) return;
             for (int i = 0; i < elements.Length; i++)
             {
                 ShapeElement element = elements[i];
                 if (element == null) continue;
-                output.Add(element);
+
                 if (element.From != null && element.To != null
                     && element.From.Length >= 3 && element.To.Length >= 3)
                 {
-                    minX = Math.Min(minX, Math.Min(element.From[0], element.To[0]));
-                    minY = Math.Min(minY, Math.Min(element.From[1], element.To[1]));
-                    minZ = Math.Min(minZ, Math.Min(element.From[2], element.To[2]));
-                    maxX = Math.Max(maxX, Math.Max(element.From[0], element.To[0]));
-                    maxY = Math.Max(maxY, Math.Max(element.From[1], element.To[1]));
-                    maxZ = Math.Max(maxZ, Math.Max(element.From[2], element.To[2]));
+                    output.Add(element);
                 }
 
                 if (element.Children != null)
                 {
-                    CollectShapeElements(element.Children, output,
-                        ref minX, ref minY, ref minZ, ref maxX, ref maxY, ref maxZ);
+                    CollectShapeElements(element.Children, output);
                 }
             }
+        }
+
+        private void GetShapeModelBounds(
+            List<ShapeElement> elements,
+            out double minX,
+            out double minY,
+            out double minZ,
+            out double maxX,
+            out double maxY,
+            out double maxZ)
+        {
+            minX = double.MaxValue;
+            minY = double.MaxValue;
+            minZ = double.MaxValue;
+            maxX = double.MinValue;
+            maxY = double.MinValue;
+            maxZ = double.MinValue;
+
+            for (int elementIndex = 0; elementIndex < elements.Count; elementIndex++)
+            {
+                ShapeElement element = elements[elementIndex];
+                double sizeX = (element.To[0] - element.From[0]) / 16.0;
+                double sizeY = (element.To[1] - element.From[1]) / 16.0;
+                double sizeZ = (element.To[2] - element.From[2]) / 16.0;
+                if (sizeX <= 0.0001 || sizeY <= 0.0001 || sizeZ <= 0.0001) continue;
+
+                float[] modelMatrix;
+                try
+                {
+                    modelMatrix = BuildStaticElementModelMatrix(element);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                for (int corner = 0; corner < 8; corner++)
+                {
+                    double x = (corner & 1) == 0 ? 0.0 : sizeX;
+                    double y = (corner & 2) == 0 ? 0.0 : sizeY;
+                    double z = (corner & 4) == 0 ? 0.0 : sizeZ;
+                    double modelX;
+                    double modelY;
+                    double modelZ;
+                    TransformModelPoint(modelMatrix, x, y, z,
+                        out modelX, out modelY, out modelZ);
+
+                    if (double.IsNaN(modelX) || double.IsNaN(modelY) || double.IsNaN(modelZ)
+                        || double.IsInfinity(modelX) || double.IsInfinity(modelY)
+                        || double.IsInfinity(modelZ)) continue;
+
+                    minX = Math.Min(minX, modelX);
+                    minY = Math.Min(minY, modelY);
+                    minZ = Math.Min(minZ, modelZ);
+                    maxX = Math.Max(maxX, modelX);
+                    maxY = Math.Max(maxY, modelY);
+                    maxZ = Math.Max(maxZ, modelZ);
+                }
+            }
+        }
+
+        private float[] GetElementModelMatrix(Entity entity, ShapeElement element)
+        {
+            try
+            {
+                AnimatorBase animator = entity.AnimManager?.Animator as AnimatorBase;
+                ElementPose pose = animator == null
+                    ? null : FindPoseForElement(animator.RootPoses, element);
+                if (pose != null && pose.AnimModelMatrix != null
+                    && pose.AnimModelMatrix.Length >= 16)
+                {
+                    return pose.AnimModelMatrix;
+                }
+            }
+            catch
+            {
+                // Use the full static hierarchy transform if the current pose is unavailable.
+            }
+
+            return BuildStaticElementModelMatrix(element);
+        }
+
+        private static ElementPose FindPoseForElement(
+            List<ElementPose> poses,
+            ShapeElement element)
+        {
+            if (poses == null || element == null) return null;
+
+            for (int i = 0; i < poses.Count; i++)
+            {
+                ElementPose pose = poses[i];
+                if (pose == null) continue;
+                if (ReferenceEquals(pose.ForElement, element)) return pose;
+
+                ElementPose nested = FindPoseForElement(pose.ChildElementPoses, element);
+                if (nested != null) return nested;
+            }
+
+            return null;
+        }
+
+        private static float[] BuildStaticElementModelMatrix(ShapeElement element)
+        {
+            float[] modelMatrix = IdentityMatrix();
+            List<ShapeElement> parents = element.GetParentPath();
+
+            for (int i = 0; i < parents.Count; i++)
+            {
+                float[] localTransform = parents[i].GetLocalTransformMatrix(0);
+                Mat4f.Mul(modelMatrix, modelMatrix, localTransform);
+            }
+
+            float[] ownTransform = element.GetLocalTransformMatrix(0);
+            Mat4f.Mul(modelMatrix, modelMatrix, ownTransform);
+            return modelMatrix;
+        }
+
+        private static void TransformModelPoint(
+            float[] matrix,
+            double x,
+            double y,
+            double z,
+            out double transformedX,
+            out double transformedY,
+            out double transformedZ)
+        {
+            transformedX = matrix[0] * x + matrix[4] * y
+                + matrix[8] * z + matrix[12];
+            transformedY = matrix[1] * x + matrix[5] * y
+                + matrix[9] * z + matrix[13];
+            transformedZ = matrix[2] * x + matrix[6] * y
+                + matrix[10] * z + matrix[14];
         }
 
         private ShadowPolygon BuildShapeElementShadow(
@@ -781,70 +921,38 @@ void main()
             List<ShadowPoint> projected = new List<ShadowPoint>(8);
             double[] from = element.From;
             double[] to = element.To;
-            float[] animationMatrix = null;
+            double sizeX = (to[0] - from[0]) / 16.0;
+            double sizeY = (to[1] - from[1]) / 16.0;
+            double sizeZ = (to[2] - from[2]) / 16.0;
+            if (sizeX <= 0.0001 || sizeY <= 0.0001 || sizeZ <= 0.0001) return null;
 
-            // Use the current hierarchical animation pose when the entity has one.
-            // AnimModelMatrix carries this element and its parent transforms for the
-            // current frame, rather than the unanimated JSON rotation alone.
+            float[] modelMatrix;
             try
             {
-                if (!string.IsNullOrEmpty(element.Name))
-                {
-                    ElementPose pose = entity.AnimManager?.Animator?.GetPosebyName(element.Name);
-                    if (pose != null && pose.AnimModelMatrix != null
-                        && pose.AnimModelMatrix.Length >= 16)
-                    {
-                        animationMatrix = pose.AnimModelMatrix;
-                    }
-                }
+                modelMatrix = GetElementModelMatrix(entity, element);
             }
             catch
             {
-                // Static shape fallback below is used for elements without a pose.
+                return null;
             }
+            if (modelMatrix == null || modelMatrix.Length < 16) return null;
 
+            // Element matrices already include From, rotation origins, scale and
+            // ancestor transforms. Their geometry is therefore local to 0..size.
             for (int corner = 0; corner < 8; corner++)
             {
-                double px = (corner & 1) == 0 ? from[0] : to[0];
-                double py = (corner & 2) == 0 ? from[1] : to[1];
-                double pz = (corner & 4) == 0 ? from[2] : to[2];
-                double localX;
-                double localY;
-                double localZ;
+                double modelX = (corner & 1) == 0 ? 0.0 : sizeX;
+                double modelY = (corner & 2) == 0 ? 0.0 : sizeY;
+                double modelZ = (corner & 4) == 0 ? 0.0 : sizeZ;
+                double transformedX;
+                double transformedY;
+                double transformedZ;
+                TransformModelPoint(modelMatrix, modelX, modelY, modelZ,
+                    out transformedX, out transformedY, out transformedZ);
 
-                if (animationMatrix != null)
-                {
-                    // Shape coordinates are authored in sixteenths of a block.
-                    // AnimModelMatrix already contains this element's From offset
-                    // and every parent transform. Feed it element-local corner
-                    // coordinates, then recenter the complete model on the entity.
-                    double modelX = (px - from[0]) / 16.0;
-                    double modelY = (py - from[1]) / 16.0;
-                    double modelZ = (pz - from[2]) / 16.0;
-                    double transformedX = animationMatrix[0] * modelX
-                        + animationMatrix[4] * modelY
-                        + animationMatrix[8] * modelZ
-                        + animationMatrix[12];
-                    double transformedY = animationMatrix[1] * modelX
-                        + animationMatrix[5] * modelY
-                        + animationMatrix[9] * modelZ
-                        + animationMatrix[13];
-                    double transformedZ = animationMatrix[2] * modelX
-                        + animationMatrix[6] * modelY
-                        + animationMatrix[10] * modelZ
-                        + animationMatrix[14];
-                    localX = transformedX - centerX / 16.0;
-                    localY = transformedY - minY / 16.0;
-                    localZ = transformedZ - centerZ / 16.0;
-                }
-                else
-                {
-                    RotateShapeCorner(element, ref px, ref py, ref pz);
-                    localX = (px - centerX) / 16.0;
-                    localY = (py - minY) / 16.0;
-                    localZ = (pz - centerZ) / 16.0;
-                }
-
+                double localX = transformedX - centerX;
+                double localY = transformedY - minY;
+                double localZ = transformedZ - centerZ;
                 double worldX = entity.Pos.X + localX * cosYaw - localZ * sinYaw;
                 double worldZ = entity.Pos.Z + localX * sinYaw + localZ * cosYaw;
                 double worldY = entity.Pos.Y + localY;
@@ -855,57 +963,6 @@ void main()
             }
 
             return BuildConvexShadowPolygon(projected, EntityShadowStrength);
-        }
-
-        private void RotateShapeCorner(ShapeElement element, ref double x, ref double y, ref double z)
-        {
-            double[] pivot = element.RotationOrigin;
-            double pivotX = pivot != null && pivot.Length >= 3
-                ? pivot[0] : (element.From[0] + element.To[0]) * 0.5;
-            double pivotY = pivot != null && pivot.Length >= 3
-                ? pivot[1] : (element.From[1] + element.To[1]) * 0.5;
-            double pivotZ = pivot != null && pivot.Length >= 3
-                ? pivot[2] : (element.From[2] + element.To[2]) * 0.5;
-
-            double scaleX = Math.Abs(element.ScaleX) < 0.0001 ? 1.0 : element.ScaleX;
-            double scaleY = Math.Abs(element.ScaleY) < 0.0001 ? 1.0 : element.ScaleY;
-            double scaleZ = Math.Abs(element.ScaleZ) < 0.0001 ? 1.0 : element.ScaleZ;
-            x = pivotX + (x - pivotX) * scaleX;
-            y = pivotY + (y - pivotY) * scaleY;
-            z = pivotZ + (z - pivotZ) * scaleZ;
-
-            double dx = x - pivotX;
-            double dy = y - pivotY;
-            double dz = z - pivotZ;
-            double rx = element.RotationX * Math.PI / 180.0;
-            double ry = element.RotationY * Math.PI / 180.0;
-            double rz = element.RotationZ * Math.PI / 180.0;
-
-            if (Math.Abs(rx) > 0.0001)
-            {
-                double nextY = dy * Math.Cos(rx) - dz * Math.Sin(rx);
-                double nextZ = dy * Math.Sin(rx) + dz * Math.Cos(rx);
-                dy = nextY;
-                dz = nextZ;
-            }
-            if (Math.Abs(ry) > 0.0001)
-            {
-                double nextX = dx * Math.Cos(ry) + dz * Math.Sin(ry);
-                double nextZ = -dx * Math.Sin(ry) + dz * Math.Cos(ry);
-                dx = nextX;
-                dz = nextZ;
-            }
-            if (Math.Abs(rz) > 0.0001)
-            {
-                double nextX = dx * Math.Cos(rz) - dy * Math.Sin(rz);
-                double nextY = dx * Math.Sin(rz) + dy * Math.Cos(rz);
-                dx = nextX;
-                dy = nextY;
-            }
-
-            x = pivotX + dx;
-            y = pivotY + dy;
-            z = pivotZ + dz;
         }
 
         private ShadowPolygon BuildCollisionBoxShadow(
@@ -1015,6 +1072,7 @@ void main()
             float sunZ,
             long now)
         {
+            long rebuildStart = Stopwatch.GetTimestamp();
             if (player == null || player.Pos == null || sunY <= 0.015f)
             {
                 DeleteEntityShadowMesh();
@@ -1033,6 +1091,7 @@ void main()
             if (polygons.Count == 0)
             {
                 DeleteEntityShadowMesh();
+                LogSlowEntityShadowUpdate(rebuildStart, 0);
                 return;
             }
 
@@ -1138,6 +1197,19 @@ void main()
             _entityMeshOriginY = originY;
             _entityMeshOriginZ = originZ;
             if (previousMesh != null) _api.Render.DeleteMesh(previousMesh);
+            LogSlowEntityShadowUpdate(rebuildStart, polygons.Count);
+        }
+
+        private void LogSlowEntityShadowUpdate(long startTicks, int polygonCount)
+        {
+            double elapsedMilliseconds =
+                (Stopwatch.GetTimestamp() - startTicks) * 1000.0 / Stopwatch.Frequency;
+            if (elapsedMilliseconds >= 25.0)
+            {
+                _api.Logger.Warning(
+                    "[CARL Shadows] Entity shadow update took {0:F1} ms for {1} projected parts.",
+                    elapsedMilliseconds, polygonCount);
+            }
         }
 
         private static float[] SoftenShadowMask(float[] source)
@@ -1208,7 +1280,9 @@ void main()
                 : (stepZ < 0 ? (cellZ - startZ) / sunZ : double.MaxValue);
 
             double travelled = 0.0;
-            for (int step = 0; step < 160 && travelled <= RayLength; step++)
+            // A normalized ray travels at most 36 * sqrt(3) voxel boundaries.
+            // 80 iterations leave a safe margin without an unnecessarily high cap.
+            for (int step = 0; step < 80 && travelled <= RayLength; step++)
             {
                 Block block = blocks.GetBlock(cellX, cellY, cellZ);
                 if (block != null && block.Id != 0) return true;
