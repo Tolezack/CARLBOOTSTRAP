@@ -1,0 +1,174 @@
+name: Build CARL Shadows standalone mod
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mods/CarlShadows/**'
+      - 'tools/test_carl_shadows_mod.py'
+      - '.github/workflows/carlshadows-mod.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: carlshadows-mod-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package-mod:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout CARLBOOTSTRAP
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+
+      - name: Validate the standalone mod and the folder import route
+        run: |
+          set -euo pipefail
+          python3 tools/test_carl_shadows_mod.py
+          python3 tools/test_native_shadows.py
+
+      - name: Package the mod without building the Android app
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import zipfile
+          from pathlib import Path
+
+          mod_dir = Path("mods/CarlShadows")
+          info = json.loads((mod_dir / "modinfo.json").read_text(encoding="utf-8"))
+          version = info["version"]
+          if info["modid"] != "carlshadows" or info["dependencies"].get("game") != "1.22.8":
+              raise SystemExit("Unexpected CARL Shadows mod metadata")
+
+          package_name = f"CARLShadows-{version}.zip"
+          output = Path("dist")
+          output.mkdir(exist_ok=True)
+          archive = output / package_name
+
+          files = [
+              mod_dir / "modinfo.json",
+              mod_dir / "README.md",
+              mod_dir / "src" / "CarlShadowsModSystem.cs",
+          ]
+          for path in files:
+              if not path.is_file():
+                  raise SystemExit(f"Missing mod file: {path}")
+
+          with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+              for path in files:
+                  rel = Path("Mods") / "CarlShadows" / path.relative_to(mod_dir)
+                  zf.write(path, rel.as_posix())
+
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          (output / "SHA256SUMS.txt").write_text(f"{digest}  {package_name}\n", encoding="utf-8")
+          manifest = {
+              "schema": 1,
+              "modid": info["modid"],
+              "version": version,
+              "gameVersion": "1.22.8",
+              "package": package_name,
+              "size": archive.stat().st_size,
+              "sha256": digest,
+              "commit": os.environ["GITHUB_SHA"],
+              "notes": "CPU terrain occlusion with softened edges, soft projected entity shadows and shader-reload recovery. No APK rebuild.",
+          }
+          (output / "update.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+          )
+          (output / "README.txt").write_text(
+              "CARL Shadows " + version + "\n\n"
+              "Extraia o ZIP e, no CARLBOOTSTRAP, abra Arquivos > IMPORTAR PASTA MODIFICADA.\n"
+              "Selecione a pasta Mods extraída (ela contém CarlShadows) e reinicie o jogo.\n"
+              "Não é necessário instalar um APK novo. Use Sombras dinâmicas nativas = 0.\n",
+              encoding="utf-8",
+          )
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write(f"version={version}\n")
+              handle.write(f"package={package_name}\n")
+              handle.write(f"sha256={digest}\n")
+          print(f"Created {package_name} ({archive.stat().st_size} bytes)")
+          print(f"SHA256 {digest}")
+          PY
+
+      - name: Verify archive layout and checksum
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import zipfile
+          from pathlib import Path
+
+          manifest = json.loads(Path("dist/update.json").read_text(encoding="utf-8"))
+          archive = Path("dist") / manifest["package"]
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          assert digest == manifest["sha256"]
+          with zipfile.ZipFile(archive) as zf:
+              names = set(zf.namelist())
+          expected = {
+              "Mods/CarlShadows/modinfo.json",
+              "Mods/CarlShadows/README.md",
+              "Mods/CarlShadows/src/CarlShadowsModSystem.cs",
+          }
+          assert expected.issubset(names), f"Archive is missing: {expected - names}"
+          print("PASS: standalone mod archive structure and SHA-256")
+          PY
+
+      - name: Upload downloadable standalone mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: CARLShadows-\${{ steps.package.outputs.version }}
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+            dist/update.json
+            dist/README.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+
+      - name: Publish standalone mod branch (separate from the APK updater)
+        shell: bash
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          PUBLISH_DIR="$(mktemp -d)"
+          trap 'rm -rf "$PUBLISH_DIR"' EXIT
+          cp dist/* "$PUBLISH_DIR/"
+          cd "$PUBLISH_DIR"
+          git init -q
+          git checkout --orphan carlshadows-updates
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "Publish CARL Shadows \${{ steps.package.outputs.version }}"
+          git remote add origin "https://x-access-token:\${GH_TOKEN}@github.com/\${GITHUB_REPOSITORY}.git"
+          GIT_TERMINAL_PROMPT=0 git push --force origin HEAD:refs/heads/carlshadows-updates
+          echo "Published CARL Shadows branch without modifying the APK update branch."
+
+      - name: Write summary
+        if: always()
+        run: |
+          {
+            echo "## CARL Shadows standalone package"
+            echo
+            echo "- Version: \${{ steps.package.outputs.version }}"
+            echo "- Package: \${{ steps.package.outputs.package }}"
+            echo "- SHA-256: \`\${{ steps.package.outputs.sha256 }}\`"
+            echo "- Android APK build: **not run**"
+            echo "- Permanent package branch: [carlshadows-updates](https://github.com/\${GITHUB_REPOSITORY}/tree/carlshadows-updates)"
+          } >> "$GITHUB_STEP_SUMMARY"
