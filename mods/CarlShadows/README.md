@@ -1,4 +1,11 @@
-# CARL Shadows 0.6.30
+# CARL Shadows 0.6.31
+
+## 0.6.31 — Botão de toque para Android
+
+- Adiciona um botão compacto `SOMBRAS` no canto superior direito do HUD para abrir o configurador por toque, sem depender de teclado físico.
+- Mantém `F7` como atalho no PC, configurável no menu Controles. `EnableInGameGui` controla o painel, o botão de toque e o atalho.
+- O botão do HUD não captura teclado nem cliques fora da própria área.
+
 
 ## 0.6.30 — Configurador dentro do Vintage Story
 
