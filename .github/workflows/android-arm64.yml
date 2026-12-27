@@ -9,6 +9,8 @@ on:
     # test and release workflow must not trigger a fresh Android APK build.
     paths-ignore:
       - 'mods/CarlShadows/**'
+      # Diagnostic uploads must not create a new launcher build/version.
+      - 'vintage-story-debug-log.txt'
       - 'tools/test_carl_shadows_mod.py'
       - '.github/workflows/carlshadows-mod.yml'
       - '.github/workflows/android-arm64.yml'
