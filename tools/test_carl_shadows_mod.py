@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the standalone CARL Shadows 0.4.0 folder mod and installer paths."""
+"""Validate CARL Shadows 0.4.0 renderer, private updater and safe installation."""
 from pathlib import Path
 import ast
 import json
@@ -49,13 +49,25 @@ def main() -> None:
 
     assert "carlbootstrap-mods/CarlShadows" in installer
     assert "installCarlShadowsLocally" in installer
+    for token in (
+        "updateCarlShadowsFromGitHub", "CarlGitHubLogUploader.tokenForUpdateChecks",
+        'CARL_SHADOWS_BRANCH = "carlshadows-updates"',
+        "application/vnd.github.raw+json", "MessageDigest.getInstance",
+        "fetchPrivateCarlShadowsFile", "installCarlShadowsArchive",
+        "MAX_CARL_SHADOWS_UNPACKED_BYTES", "compareVersions",
+        "expectedEntries", "expectedDigest.equals(actualDigest)",
+        "Contents: Read and write",
+    ):
+        assert token in installer, f"missing remote update/security behavior: {token}"
+    assert "setInstanceFollowRedirects(false)" in installer
+    assert "if (managed) updateCarlShadowsFromGitHub();" in installer
     assert "ACTION_OPEN_DOCUMENT_TREE" in menu
     assert 'name.equalsIgnoreCase("Mods")' in menu
     assert 'templates.parent / "mods" / "CarlShadows"' in patcher
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows 0.4.0 standalone simulated renderer, shader recovery and folder update path")
+    print("PASS: CARL Shadows 0.4.0 simulated renderer, validated private-branch updater and safe folder replacement")
 
 
 if __name__ == "__main__":
