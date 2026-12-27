@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.12 texel-snapped native silhouette stability and in-game compiler compatibility."""
+"""Validate CARL Shadows 0.6.13 SSBO-aware native shadow shaders, entity atlas binding and in-game compiler compatibility."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.12"
+    assert info["version"] == "0.6.13"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -55,6 +55,9 @@ def main() -> None:
         "DepthComponent16", "DepthTextureId", "mandatory formats",
         "No supported depth texture format", "Shadowmapentityanimated", "Chunkshadowmap",
         "DoRender3DOpaqueBatched", "ConfigureChunkShadowProgram",
+        "render.UseSSBOs", "EnumShaderProgram.Chunkshadowmap_NoSSBOs",
+        "entityAtlas.AtlasTextures[0].TextureId",
+        'BindTexture2D(\n                    "entityTex", entityAtlas.AtlasTextures[0].TextureId, 0)',
         "preparationProgram.Use()", "renderer.DoRender3DOpaque(renderDelta, true)",
         "renderer.DoRender3DOpaqueBatched(renderDelta, true)",
         "int renderedEntities = RenderEntitySilhouettes(",
@@ -243,7 +246,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.12 texel snapping, clean depth clear, reflection-only scissor query and capture guard")
+    print("PASS: CARL Shadows 0.6.13 SSBO-aware caster shaders, entity atlas binding, texel snapping and safe depth capture")
 
 
 if __name__ == "__main__":
