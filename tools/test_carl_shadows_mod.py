@@ -1,15 +1,35 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.20 native silhouette default and migration and reflection-only entity atlas access."""
+"""Validate CARL Shadows 0.6.21 texel-locked native projection and independent layer settings."""
 from pathlib import Path
 import ast
 import json
+import math
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
 MOD = REPO / "mods" / "CarlShadows"
 
 
+def _round_away_from_zero(value: float) -> int:
+    return math.floor(value + 0.5) if value >= 0 else math.ceil(value - 0.5)
+
+
+def _locked_light_coordinate(point: float, camera: float, texel: float) -> float:
+    camera_texel = _round_away_from_zero(camera / texel) * texel
+    return point - camera_texel
+
+
+def test_subtexel_camera_motion_does_not_swim() -> None:
+    texel = (2.0 * 31.0) / 1024.0
+    first = _locked_light_coordinate(point=4.0, camera=0.200, texel=texel)
+    nearby = _locked_light_coordinate(point=4.0, camera=0.205, texel=texel)
+    crossed = _locked_light_coordinate(point=4.0, camera=0.220, texel=texel)
+    assert abs(first - nearby) < 1e-9
+    assert abs(abs(crossed - first) - texel) < 1e-9
+
+
 def main() -> None:
+    test_subtexel_camera_motion_does_not_swim()
     info = json.loads((MOD / "modinfo.json").read_text(encoding="utf-8"))
     source = (MOD / "src" / "CarlShadowsModSystem.cs").read_text(encoding="utf-8")
     installer = (ROOT / "CarlCatalogActivity.java").read_text(encoding="utf-8")
@@ -19,7 +39,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.20"
+    assert info["version"] == "0.6.21"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "visible camera-relative projection restored" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -41,7 +61,7 @@ def main() -> None:
         "ReloadShader += OnReloadShader", "NotifyShaderReload",
         "UseNativeSilhouetteShadows", "UseVoxelTerrainShadows",
         "_useNativeSilhouetteShadows", "_useVoxelTerrainShadows",
-        "Layer isolation: native silhouettes={0}, voxel terrain fallback={1}.",
+        "Layer selection: native silhouettes={0}, voxel terrain fallback={1}; options are independent.",
         "if (_useNativeSilhouetteShadows)",
         "if (_useVoxelTerrainShadows && (_program == null || _shaderRebuildPending))",
         "_shadowMapSunY = sunY;",
@@ -82,7 +102,7 @@ def main() -> None:
         "preserving previous valid map",
         "float[] eye = new float[] { sunX * 72f, sunY * 72f, sunZ * 72f };",
         "float[] target = new float[] { 0f, 0f, 0f };",
-        "Native shadow projection restored to 0.6.10 camera-relative baseline.",
+        "Native camera-relative projection is texel-locked",
         "Native receiver mesh uploaded: available={0}, cells={1}, receiver height offset={2:F3}.",
         "Native receiver skipped: shader={0}, mesh={1}, framebuffer={2}, mapValid={3}.",
         "Native receiver mesh submitted to the camera-relative world pass.",
@@ -114,16 +134,16 @@ def main() -> None:
         "VoxelReceiverHeightOffset = 0.075f",
         "public bool UseNativeSilhouetteShadows = true;",
         "public bool UseVoxelTerrainShadows = false;",
-        "public int LayerSelectionVersion = 0;",
-        "if (config.LayerSelectionVersion < 1)",
-        "config.LayerSelectionVersion = 1;",
-        "config.UseNativeSilhouetteShadows = true;",
-        "config.UseVoxelTerrainShadows = false;",
-        "native silhouette testing: native=True, voxel=False",
-        "using native silhouette-only mode to avoid overlapping receiver planes",
-        "useVoxelTerrainShadows = false;",
-        "if (useNativeSilhouetteShadows && useVoxelTerrainShadows)",
-        "config.UseVoxelTerrainShadows = false;",
+        "bool useNativeSilhouetteShadows = config.UseNativeSilhouetteShadows;",
+        "bool useVoxelTerrainShadows = config.UseVoxelTerrainShadows;",
+        "Layer selection: native silhouettes={0}, voxel terrain fallback={1}; options are independent.",
+        "SnapLightViewTranslationToTexelGrid(",
+        "lightView[0] * renderOrigin.X",
+        "lightView[4] * renderOrigin.Y",
+        "lightView[8] * renderOrigin.Z",
+        "lightView[12] += (float)(cameraLightX - snappedCameraLightX);",
+        "lightView[13] += (float)(cameraLightY - snappedCameraLightY);",
+        "Native camera-relative projection is texel-locked",
         "TryGetScissorStackState(render, out scissorWasActive)",
         'GetProperty("ScissorStack")',
         "render.GlScissorFlag(false);",
@@ -157,7 +177,13 @@ def main() -> None:
     assert "else if (!_loggedNativeEntityUnavailable)" in source[entity_branch:block_draw]
     assert "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);" in source[block_draw - 500:block_draw]
     assert "CreateTexelSnappedLightCamera(" not in source
-    assert "_loggedShadowTexelSnapping" not in source
+    assert "LayerSelectionVersion" not in source
+    assert "config.UseNativeSilhouetteShadows = true;" not in source
+    assert "config.UseVoxelTerrainShadows = false;" not in source
+    assert "useVoxelTerrainShadows = false;" not in source
+    assert "using native silhouette-only mode" not in source
+    assert "Math.Round(cameraLightX / worldUnitsPerTexel" in source
+    assert "Math.Round(cameraLightY / worldUnitsPerTexel" in source
     # The renderer's preparation pass uses the chunk shader for attachments;
     # the skinned body pass uses the animated entity shader.
     assert "preparationProgram.Use()" in source
@@ -289,7 +315,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.20 native silhouette defaults, 0.6.19 config migration, independent voxel fallback and native priority checks")
+    print("PASS: CARL Shadows 0.6.21 matrix-derived texel lock, no sub-texel camera swim, independent saved layer options")
 
 
 if __name__ == "__main__":
