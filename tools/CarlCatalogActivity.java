@@ -1318,8 +1318,13 @@ public final class CarlCatalogActivity extends Activity {
             if (infoFile.length() <= 0 || infoFile.length() > 64 * 1024) {
                 throw new IOException("O modinfo.json publicado tem tamanho inválido.");
             }
-            JSONObject info = new JSONObject(new String(Files.readAllBytes(infoFile.toPath()),
-                    java.nio.charset.StandardCharsets.UTF_8));
+            JSONObject info;
+            try {
+                info = new JSONObject(new String(Files.readAllBytes(infoFile.toPath()),
+                        java.nio.charset.StandardCharsets.UTF_8));
+            } catch (org.json.JSONException malformed) {
+                throw new IOException("O modinfo.json publicado não é um JSON válido.", malformed);
+            }
             JSONObject dependencies = info.optJSONObject("dependencies");
             if (!"carlshadows".equals(info.optString("modid", ""))
                     || !"code".equalsIgnoreCase(info.optString("type", ""))
