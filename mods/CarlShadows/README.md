@@ -1,3 +1,14 @@
+# CARL Shadows 0.6.9
+
+## 0.6.9 — Isola o passe nativo e corrige inconsistências de profundidade
+
+- Quando `UseVoxelTerrainShadows` está desativado, o shader voxel não é criado/recriado nem ativado durante o passe nativo; o mod deixa de alterar blend/depth state sem desenhar uma malha voxel.
+- O framebuffer tenta `DepthComponent24` primeiro, formato de profundidade obrigatório no OpenGL ES 3.x, mantendo DepthComponent32 e DepthComponent16 como fallbacks.
+- O depth bias do receptor nativo passa a usar o `sunY` exato salvo com o mapa de profundidade, em vez do vetor solar da última reconstrução da grade de terreno.
+- Reaplica todos os uniforms de `Chunkshadowmap` depois do passe de entidades e imediatamente antes de rasterizar os casters de blocos.
+- O log registra a primeira contagem não nula de casters de bloco após a grade terminar a varredura.
+- Não altera o algoritmo DDA nem afirma resolver sozinho o flicker; validação visual necessária no Galaxy A16.
+
 # CARL Shadows 0.6.8
 
 Mod client-side de sombras híbridas para Vintage Story 1.22.8.
