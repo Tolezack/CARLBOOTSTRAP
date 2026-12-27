@@ -41,14 +41,12 @@ namespace CarlShadows
             try
             {
                 CarlShadowsConfig config;
-                bool configLoadedSafely = true;
+                bool configLoadedSafely = false;
                 try
                 {
                     config = api.LoadModConfig<CarlShadowsConfig>(ConfigFileName);
                     if (config == null) config = new CarlShadowsConfig();
-                    // Persist newly introduced layer switches so the launcher config editor
-                    // can display them for existing installations as well as fresh installs.
-                    api.StoreModConfig(config, ConfigFileName);
+                    configLoadedSafely = true;
                 }
                 catch (Exception configError)
                 {
@@ -56,7 +54,22 @@ namespace CarlShadows
                     api.Logger.Error("[CARL Shadows] Could not read {0}; using defaults without saving: {1}",
                         ConfigFileName, configError);
                     config = new CarlShadowsConfig();
-                    configLoadedSafely = false;
+                }
+
+                if (configLoadedSafely)
+                {
+                    try
+                    {
+                        // Persist newly introduced layer switches so the launcher config editor
+                        // can display them for existing installations as well as fresh installs.
+                        api.StoreModConfig(config, ConfigFileName);
+                    }
+                    catch (Exception saveError)
+                    {
+                        api.Logger.Warning(
+                            "[CARL Shadows] Could not persist the layer switches to {0}: {1}",
+                            ConfigFileName, saveError.Message);
+                    }
                 }
 
                 if (!config.Enabled)
