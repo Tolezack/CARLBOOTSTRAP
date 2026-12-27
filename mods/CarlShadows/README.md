@@ -1,4 +1,12 @@
-# CARL Shadows 0.6.18
+# CARL Shadows 0.6.19
+
+## 0.6.19 — Estabiliza o Voxel e separa o passe nativo
+
+- O padrão agora é **Voxel terrain fallback ligado** e **Native silhouettes desligado**. O log mostrou os dois planos quase coplanares desenhados juntos; no GLES móvel isso pode causar cintilação/competição de profundidade.
+- Se uma configuração antiga vier com as duas opções ligadas, o mod salva automaticamente **Native silhouettes = false** e mantém o Voxel. Para testar o passe nativo isoladamente, desligue o Voxel e ligue Native silhouettes.
+- O DDA deixa de reconstruir a malha em intervalos de 500 ms: o intervalo normal passa a 2500 ms, e a reconstrução por mudança solar usa um limite angular menos sensível. A malha anterior permanece ativa até a nova ficar pronta.
+- O plano receptor Voxel sobe de 0.045 para 0.075 bloco, reduzindo o risco de z-fighting no depth buffer do GLES.
+- A altura do receptor nativo volta a 0.075 (valor da versão 0.6.10 que exibia sombra). O passe nativo continua isolado e opcional; o flicker dele com a câmera ainda precisa ser validado separadamente no aparelho.
 
 ## 0.6.18 — Restaura a projeção que exibia sombras
 
@@ -167,7 +175,7 @@ A CI valida estrutura, código e pacote; ela não substitui o teste visual no Ga
 
 ## Configuração
 
-Mantenha **Sombras dinâmicas nativas = Desativadas (0)**. O CARL Shadows usa os shaders nativos de silhueta em um framebuffer próprio; não precisa habilitar o shadow map global.
+Mantenha **Sombras dinâmicas do Vintage Story = Desativadas (0)**. O CARL Shadows usa os shaders nativos de silhueta em um framebuffer próprio; não precisa habilitar o shadow map global.
 
 A configuração `Mods/CarlShadows/carlshadows.json` continua aceitando:
 
@@ -175,7 +183,7 @@ A configuração `Mods/CarlShadows/carlshadows.json` continua aceitando:
 {
   "Enabled": true,
   "ShadowOpacity": 0.40,
-  "UseNativeSilhouetteShadows": true,
+  "UseNativeSilhouetteShadows": false,
   "UseVoxelTerrainShadows": true
 }
 ```

@@ -18,7 +18,7 @@ namespace CarlShadows
     {
         public bool Enabled = true;
         public float ShadowOpacity = 0.40f;
-        public bool UseNativeSilhouetteShadows = true;
+        public bool UseNativeSilhouetteShadows = false;
         public bool UseVoxelTerrainShadows = true;
     }
 
@@ -78,18 +78,48 @@ namespace CarlShadows
                     return;
                 }
 
+                bool useNativeSilhouetteShadows = config.UseNativeSilhouetteShadows;
+                bool useVoxelTerrainShadows = config.UseVoxelTerrainShadows;
+
+                // Do not composite two nearly coplanar shadow layers at once.
+                // On mobile GLES this can produce depth-buffer shimmer and the
+                // native map is still the camera-relative/jitter-prone path.
+                // Keep the voxel path when an older config has both enabled;
+                // native-only remains available by turning voxel terrain off.
+                if (useNativeSilhouetteShadows && useVoxelTerrainShadows)
+                {
+                    useNativeSilhouetteShadows = false;
+                    config.UseNativeSilhouetteShadows = false;
+                    if (configLoadedSafely)
+                    {
+                        try
+                        {
+                            api.StoreModConfig(config, ConfigFileName);
+                        }
+                        catch (Exception saveError)
+                        {
+                            api.Logger.Warning(
+                                "[CARL Shadows] Could not save the voxel-only layer selection: {0}",
+                                saveError.Message);
+                        }
+                    }
+
+                    api.Logger.Notification(
+                        "[CARL Shadows] Both layers were enabled; using voxel-only mode to avoid overlapping shadow planes. Disable voxel terrain shadows to test native silhouettes alone.");
+                }
+
                 float opacity = float.IsNaN(config.ShadowOpacity)
                     ? 0.40f : Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
                 _renderer = new CarlShadowsRenderer(
                     api, opacity,
-                    config.UseNativeSilhouetteShadows,
-                    config.UseVoxelTerrainShadows);
+                    useNativeSilhouetteShadows,
+                    useVoxelTerrainShadows);
                 api.Event.ReloadShader += OnReloadShader;
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
                 api.Logger.Notification(
                     "[CARL Shadows] Layer isolation: native silhouettes={0}, voxel terrain fallback={1}.",
-                    config.UseNativeSilhouetteShadows, config.UseVoxelTerrainShadows);
-                api.Logger.Notification("[CARL Shadows] Hybrid shadows active; opacity {0:F2}.", opacity);
+                    useNativeSilhouetteShadows, useVoxelTerrainShadows);
+                api.Logger.Notification("[CARL Shadows] Shadow renderer active; opacity {0:F2}.", opacity);
             }
             catch (Exception exception)
             {
@@ -145,11 +175,11 @@ namespace CarlShadows
         private const float GridRadius = 18f;
         private const float RayLength = 36f;
         private const int MaxShadowSurfaceScanDepth = 96;
-        private const float RefreshIntervalMs = 500f;
+        private const float RefreshIntervalMs = 2500f;
         // Smooth tiny calendar-vector changes so the shadow projection does not crawl.
         private const float SunDirectionSmoothingRate = 5f;
         // Squared unit-vector delta ~= 0.26 degrees; the old 0.0008 threshold snapped ~1.62 degrees.
-        private const float TerrainSunDirectionThresholdSquared = 0.00002f;
+        private const float TerrainSunDirectionThresholdSquared = 0.00008f;
         private const float MaxPlayerDrift = 7.5f;
         private const int TerrainRowsPerFrame = 1;
         private const float EntityRefreshIntervalMs = 33f;
@@ -158,9 +188,10 @@ namespace CarlShadows
         private const int MaxShadowPolygons = 320;
         private const float EntityShadowStrength = 0.74f;
         private const float TerrainShadowStrength = 0.96f;
+        private const float VoxelReceiverHeightOffset = 0.075f;
         private const int ShadowMapResolution = 1024;
         private const float ShadowMapRadius = 31f;
-        private const float SilhouetteReceiverHeightOffset = 0.035f;
+        private const float SilhouetteReceiverHeightOffset = 0.075f;
         private const int BlockCasterRadius = 13;
         private const int MaxBlockShadowCasters = 144;
         private static int _programSequence;
@@ -1922,7 +1953,7 @@ void main()
                     // so cell coordinates are local 0..GridSize, not centered.
                     float x0 = x;
                     float z0 = z;
-                    float surfaceY = build.SurfaceHeights[cellIndex] + 0.045f
+                    float surfaceY = build.SurfaceHeights[cellIndex] + VoxelReceiverHeightOffset
                         - (float)build.OriginY;
 
                     data.AddVertex(x0, surfaceY, z0, 0f, 0f, vertexColor);

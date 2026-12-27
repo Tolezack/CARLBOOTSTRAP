@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.18 block capture fallback and reflection-only entity atlas access."""
+"""Validate CARL Shadows 0.6.19 voxel stability and native isolation and reflection-only entity atlas access."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.18"
+    assert info["version"] == "0.6.19"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "visible camera-relative projection restored" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -35,8 +35,8 @@ def main() -> None:
         "CameraMatrixOriginf", "GLDepthMask(false)", "IClientGameCalendar",
         "SunPositionNormalized", "DayLightStrength", "SmoothSunDirection(",
         "SunDirectionSmoothingRate = 5f",
-        "TerrainSunDirectionThresholdSquared = 0.00002f",
-        "RefreshIntervalMs = 500f", "LoadModConfig<CarlShadowsConfig>",
+        "TerrainSunDirectionThresholdSquared = 0.00008f",
+        "RefreshIntervalMs = 2500f", "LoadModConfig<CarlShadowsConfig>",
         "StoreModConfig", "carlshadows.json", "ShadowOpacity", "Enabled",
         "ReloadShader += OnReloadShader", "NotifyShaderReload",
         "UseNativeSilhouetteShadows", "UseVoxelTerrainShadows",
@@ -110,7 +110,12 @@ def main() -> None:
         'ReadGlStringSafely("Renderer")', 'ReadGlStringSafely("Vendor")',
         "IsDesktopOpenGl43OrNewer", "GLDepthMask(true)",
         "player.CameraPos", "ShadowMapResolution = 1024",
-        "SilhouetteReceiverHeightOffset = 0.035f",
+        "SilhouetteReceiverHeightOffset = 0.075f",
+        "VoxelReceiverHeightOffset = 0.075f",
+        "public bool UseNativeSilhouetteShadows = false;",
+        "if (useNativeSilhouetteShadows && useVoxelTerrainShadows)",
+        "config.UseNativeSilhouetteShadows = false;",
+        "using voxel-only mode to avoid overlapping shadow planes",
         "TryGetScissorStackState(render, out scissorWasActive)",
         'GetProperty("ScissorStack")',
         "render.GlScissorFlag(false);",
@@ -276,7 +281,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.18 restored 0.6.10 camera-relative projection, interface atlas lookup, receiver diagnostics and clamped PCF sampling")
+    print("PASS: CARL Shadows 0.6.19 voxel-only stability defaults, DDA refresh throttling, receiver offsets and native fallback checks")
 
 
 if __name__ == "__main__":
