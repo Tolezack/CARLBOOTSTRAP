@@ -125,7 +125,7 @@ namespace CarlShadows
         private const float RefreshIntervalMs = 650f;
         private const float MaxPlayerDrift = 7.5f;
         private const int TerrainRowsPerFrame = 1;
-        private const float EntityRefreshIntervalMs = 100f;
+        private const float EntityRefreshIntervalMs = 50f;
         private const int MaxEntityShadows = 8;
         private const int MaxShapePartsPerEntity = 48;
         private const int MaxShadowPolygons = 320;
@@ -197,6 +197,8 @@ void main()
         private TerrainBuildState _terrainBuild;
         private readonly Dictionary<long, int> _entityGroundHeightCache =
             new Dictionary<long, int>(2048);
+        private readonly Dictionary<Shape, ShapeModelCache> _shapeModelCache =
+            new Dictionary<Shape, ShapeModelCache>(32);
         private double _entityMeshOriginX;
         private double _entityMeshOriginY;
         private double _entityMeshOriginZ;
@@ -564,7 +566,7 @@ void main()
             data.RgbaStatic = true;
             data.IndicesStatic = true;
 
-            float[] softenedMask = SoftenShadowMask(build.RawShadowMask);
+            float[] softenedMask = SoftenShadowMask(build.RawShadowMask, build.SurfaceHeights);
             byte[] vertexColor = new byte[] { 2, 3, 2, 0 };
 
             // Each world block receives its own flat quad at that column's actual
@@ -627,6 +629,19 @@ void main()
             public float Strength;
         }
 
+        private sealed class ShapeModelCache
+        {
+            public readonly List<ShapeElement> Elements = new List<ShapeElement>(64);
+            public readonly Dictionary<ShapeElement, float[]> StaticMatrices =
+                new Dictionary<ShapeElement, float[]>(64);
+            public double MinX = double.MaxValue;
+            public double MinY = double.MaxValue;
+            public double MinZ = double.MaxValue;
+            public double MaxX = double.MinValue;
+            public double MaxY = double.MinValue;
+            public double MaxZ = double.MinValue;
+        }
+
         private List<ShadowPolygon> CollectEntityShadows(
             double originX,
             double originY,
@@ -635,7 +650,7 @@ void main()
             float sunY,
             float sunZ)
         {
-            List<ShadowPolygon> shadows = new List<ShadowPolygon>(MaxEntityShadows * 4);
+            List<ShadowPolygon> shadows = new List<ShadowPolygon>(MaxEntityShadows * 8);
             IClientWorldAccessor clientWorld = _api.World as IClientWorldAccessor;
             if (clientWorld == null || sunY <= 0.015f) return shadows;
 
@@ -645,30 +660,57 @@ void main()
                 new Vec3d(originX, originY, originZ),
                 (float)(maxDistance + 6.0),
                 48f);
-            if (nearbyEntities == null) return shadows;
 
             EntityAgent localPlayerEntity = _api.World?.Player?.Entity;
-            if (localPlayerEntity != null && nearbyEntities.Length > 0)
+            List<Entity> candidates = new List<Entity>(
+                (nearbyEntities == null ? 0 : nearbyEntities.Length) + 1);
+            bool localPlayerIncluded = false;
+
+            if (nearbyEntities != null)
             {
-                // Keep the local player ahead of distant creatures when the query
-                // reaches its entity cap, even in first person when IsRendered is false.
                 for (int i = 0; i < nearbyEntities.Length; i++)
                 {
-                    if (!ReferenceEquals(nearbyEntities[i], localPlayerEntity)) continue;
-                    Entity first = nearbyEntities[0];
-                    nearbyEntities[0] = nearbyEntities[i];
-                    nearbyEntities[i] = first;
-                    break;
+                    Entity candidate = nearbyEntities[i];
+                    if (candidate == null) continue;
+                    if (ReferenceEquals(candidate, localPlayerEntity))
+                    {
+                        if (localPlayerIncluded) continue;
+                        localPlayerIncluded = true;
+                    }
+                    candidates.Add(candidate);
+                }
+            }
+
+            // The local first-person player is not guaranteed to be present in the
+            // spatial query (and IsRendered is false in first person). Add it explicitly.
+            if (localPlayerEntity != null && !localPlayerIncluded)
+            {
+                candidates.Insert(0, localPlayerEntity);
+            }
+            else if (localPlayerEntity != null && candidates.Count > 0
+                && !ReferenceEquals(candidates[0], localPlayerEntity))
+            {
+                int playerIndex = candidates.FindIndex(
+                    candidate => ReferenceEquals(candidate, localPlayerEntity));
+                if (playerIndex > 0)
+                {
+                    Entity first = candidates[0];
+                    candidates[0] = candidates[playerIndex];
+                    candidates[playerIndex] = first;
                 }
             }
 
             int acceptedEntities = 0;
-            foreach (Entity entity in nearbyEntities)
+            for (int entityIndex = 0; entityIndex < candidates.Count; entityIndex++)
             {
-                if (acceptedEntities >= MaxEntityShadows || shadows.Count >= MaxShadowPolygons) break;
+                if (acceptedEntities >= MaxEntityShadows
+                    || shadows.Count >= MaxShadowPolygons) break;
+
+                Entity entity = candidates[entityIndex];
                 bool isLocalPlayer = ReferenceEquals(entity, localPlayerEntity);
                 if (entity == null || entity.Pos == null
-                    || (!entity.IsRendered && !isLocalPlayer) || !entity.IsCreature) continue;
+                    || (!entity.IsRendered && !isLocalPlayer)
+                    || (!entity.IsCreature && !isLocalPlayer)) continue;
                 if (entity.Pos.Dimension != 0) continue;
 
                 double entityDx = entity.Pos.X - originX;
@@ -682,50 +724,42 @@ void main()
                     ? entity.Properties.Client.LoadedShapeForEntity : null;
                 bool addedShape = false;
 
-                if (shape != null && shape.Elements != null && shape.Elements.Length > 0)
+                ShapeModelCache shapeCache = GetShapeModelCache(shape);
+                if (shapeCache != null && shapeCache.Elements.Count > 0
+                    && shapeCache.MaxY - shapeCache.MinY > 0.1
+                    && shapeCache.MaxX - shapeCache.MinX > 0.1
+                    && shapeCache.MaxZ - shapeCache.MinZ > 0.1)
                 {
-                    List<ShapeElement> elements = new List<ShapeElement>(64);
-                    CollectShapeElements(shape.Elements, elements);
+                    // Traverse the current animator pose tree once per entity, then use
+                    // O(1) identity lookups for every cuboid in this shape.
+                    Dictionary<ShapeElement, float[]> animatedMatrices =
+                        CollectAnimatedPoseMatrices(entity, shapeCache.Elements.Count);
 
-                    double minX;
-                    double minY;
-                    double minZ;
-                    double maxX;
-                    double maxY;
-                    double maxZ;
-                    GetShapeModelBounds(elements,
-                        out minX, out minY, out minZ,
-                        out maxX, out maxY, out maxZ);
+                    float yaw = entity is EntityAgent
+                        ? ((EntityAgent)entity).BodyYaw : entity.Pos.Yaw;
+                    float cosYaw = (float)Math.Cos(yaw);
+                    float sinYaw = (float)Math.Sin(yaw);
+                    int partCount = 0;
 
-                    if (elements.Count > 0 && maxY - minY > 0.1
-                        && maxX - minX > 0.1 && maxZ - minZ > 0.1)
+                    for (int elementIndex = 0;
+                        elementIndex < shapeCache.Elements.Count;
+                        elementIndex++)
                     {
-                        double centerX = (minX + maxX) * 0.5;
-                        double centerZ = (minZ + maxZ) * 0.5;
-                        float yaw = entity.Pos.Yaw;
-                        float cosYaw = (float)Math.Cos(yaw);
-                        float sinYaw = (float)Math.Sin(yaw);
-                        int partCount = 0;
+                        if (partCount >= MaxShapePartsPerEntity
+                            || shadows.Count >= MaxShadowPolygons) break;
 
-                        for (int elementIndex = 0; elementIndex < elements.Count; elementIndex++)
-                        {
-                            if (partCount >= MaxShapePartsPerEntity
-                                || shadows.Count >= MaxShadowPolygons) break;
+                        ShapeElement element = shapeCache.Elements[elementIndex];
+                        if (element.From == null || element.To == null
+                            || element.From.Length < 3 || element.To.Length < 3) continue;
 
-                            ShapeElement element = elements[elementIndex];
-                            if (element.From == null || element.To == null
-                                || element.From.Length < 3 || element.To.Length < 3) continue;
+                        ShadowPolygon polygon = BuildShapeElementShadow(
+                            entity, element, shapeCache, animatedMatrices,
+                            groundY, sunX, sunY, sunZ, cosYaw, sinYaw);
+                        if (polygon == null) continue;
 
-                            ShadowPolygon polygon = BuildShapeElementShadow(
-                                entity, element,
-                                centerX, minY, centerZ,
-                                groundY, sunX, sunY, sunZ, cosYaw, sinYaw);
-                            if (polygon == null) continue;
-
-                            shadows.Add(polygon);
-                            partCount++;
-                            addedShape = true;
-                        }
+                        shadows.Add(polygon);
+                        partCount++;
+                        addedShape = true;
                     }
                 }
 
@@ -774,25 +808,22 @@ void main()
             }
         }
 
-        private void GetShapeModelBounds(
-            List<ShapeElement> elements,
-            out double minX,
-            out double minY,
-            out double minZ,
-            out double maxX,
-            out double maxY,
-            out double maxZ)
+        private ShapeModelCache GetShapeModelCache(Shape shape)
         {
-            minX = double.MaxValue;
-            minY = double.MaxValue;
-            minZ = double.MaxValue;
-            maxX = double.MinValue;
-            maxY = double.MinValue;
-            maxZ = double.MinValue;
+            if (shape == null || shape.Elements == null || shape.Elements.Length == 0) return null;
 
-            for (int elementIndex = 0; elementIndex < elements.Count; elementIndex++)
+            ShapeModelCache cached;
+            if (_shapeModelCache.TryGetValue(shape, out cached)) return cached;
+
+            ShapeModelCache created = new ShapeModelCache();
+            CollectShapeElements(shape.Elements, created.Elements);
+
+            for (int elementIndex = 0; elementIndex < created.Elements.Count; elementIndex++)
             {
-                ShapeElement element = elements[elementIndex];
+                ShapeElement element = created.Elements[elementIndex];
+                if (element.From == null || element.To == null
+                    || element.From.Length < 3 || element.To.Length < 3) continue;
+
                 double sizeX = (element.To[0] - element.From[0]) / 16.0;
                 double sizeY = (element.To[1] - element.From[1]) / 16.0;
                 double sizeZ = (element.To[2] - element.From[2]) / 16.0;
@@ -808,6 +839,7 @@ void main()
                     continue;
                 }
 
+                created.StaticMatrices[element] = modelMatrix;
                 for (int corner = 0; corner < 8; corner++)
                 {
                     double x = (corner & 1) == 0 ? 0.0 : sizeX;
@@ -823,61 +855,87 @@ void main()
                         || double.IsInfinity(modelX) || double.IsInfinity(modelY)
                         || double.IsInfinity(modelZ)) continue;
 
-                    minX = Math.Min(minX, modelX);
-                    minY = Math.Min(minY, modelY);
-                    minZ = Math.Min(minZ, modelZ);
-                    maxX = Math.Max(maxX, modelX);
-                    maxY = Math.Max(maxY, modelY);
-                    maxZ = Math.Max(maxZ, modelZ);
+                    created.MinX = Math.Min(created.MinX, modelX);
+                    created.MinY = Math.Min(created.MinY, modelY);
+                    created.MinZ = Math.Min(created.MinZ, modelZ);
+                    created.MaxX = Math.Max(created.MaxX, modelX);
+                    created.MaxY = Math.Max(created.MaxY, modelY);
+                    created.MaxZ = Math.Max(created.MaxZ, modelZ);
                 }
             }
+
+            // Keep the cache bounded because shape resources can be reloaded by mods.
+            if (_shapeModelCache.Count >= 64) _shapeModelCache.Clear();
+            _shapeModelCache[shape] = created;
+            return created;
         }
 
-        private float[] GetElementModelMatrix(Entity entity, ShapeElement element)
+        private static Dictionary<ShapeElement, float[]> CollectAnimatedPoseMatrices(
+            Entity entity,
+            int capacity)
         {
+            Dictionary<ShapeElement, float[]> matrices =
+                new Dictionary<ShapeElement, float[]>(Math.Max(8, capacity));
             try
             {
-                // Access these API collections through reflection. Their public signatures
-                // expose List<T> from System.Collections, which is not always included in
-                // the Android runtime mod compiler's reference set (CS0012).
                 object animator = entity.AnimManager == null
                     ? null : entity.AnimManager.Animator;
                 object rootPoses = ReadReflectedProperty(animator, "RootPoses");
-                object pose = FindPoseForElement(rootPoses, element);
-                float[] animatedMatrix = ReadReflectedProperty(pose, "AnimModelMatrix") as float[];
-                if (animatedMatrix != null && animatedMatrix.Length >= 16)
-                {
-                    return animatedMatrix;
-                }
+                CollectPoseMatrices(rootPoses, matrices);
             }
             catch
             {
-                // Use the full static hierarchy transform if the current pose is unavailable.
+                // Static cached transforms remain available if the animator is not ready.
             }
 
-            return BuildStaticElementModelMatrix(element);
+            return matrices;
         }
 
-        private static object FindPoseForElement(object poses, ShapeElement element)
+        private static void CollectPoseMatrices(
+            object poses,
+            Dictionary<ShapeElement, float[]> output)
         {
-            if (poses == null || element == null) return null;
+            if (poses == null || output == null) return;
 
             int count = GetReflectedCollectionCount(poses);
             for (int i = 0; i < count; i++)
             {
                 object pose = GetReflectedCollectionItem(poses, i);
                 if (pose == null) continue;
-                if (ReferenceEquals(ReadReflectedProperty(pose, "ForElement"), element))
+
+                ShapeElement element = ReadReflectedProperty(pose, "ForElement") as ShapeElement;
+                float[] matrix = ReadReflectedProperty(pose, "AnimModelMatrix") as float[];
+                if (element != null && matrix != null && matrix.Length >= 16)
                 {
-                    return pose;
+                    output[element] = matrix;
                 }
 
                 object childPoses = ReadReflectedProperty(pose, "ChildElementPoses");
-                object nested = FindPoseForElement(childPoses, element);
-                if (nested != null) return nested;
+                if (childPoses != null) CollectPoseMatrices(childPoses, output);
+            }
+        }
+
+        private static float[] GetElementModelMatrix(
+            ShapeElement element,
+            ShapeModelCache shapeCache,
+            Dictionary<ShapeElement, float[]> animatedMatrices)
+        {
+            float[] matrix;
+            if (animatedMatrices != null
+                && animatedMatrices.TryGetValue(element, out matrix)
+                && matrix != null && matrix.Length >= 16)
+            {
+                return matrix;
             }
 
-            return null;
+            if (shapeCache != null
+                && shapeCache.StaticMatrices.TryGetValue(element, out matrix)
+                && matrix != null && matrix.Length >= 16)
+            {
+                return matrix;
+            }
+
+            return BuildStaticElementModelMatrix(element);
         }
 
         private static object ReadReflectedProperty(object target, string propertyName)
@@ -959,12 +1017,12 @@ void main()
             {
                 // Fallback for API variants where GetParentPath is not exposed publicly.
                 List<ShapeElement> reversedParents = new List<ShapeElement>(16);
-                object parent = ReadReflectedMember(element, "Parent");
+                object parent = ReadReflectedMember(element, "ParentElement");
                 while (parent is ShapeElement && reversedParents.Count < 128)
                 {
                     ShapeElement parentElement = (ShapeElement)parent;
                     reversedParents.Add(parentElement);
-                    parent = ReadReflectedMember(parentElement, "Parent");
+                    parent = ReadReflectedMember(parentElement, "ParentElement");
                 }
 
                 for (int i = reversedParents.Count - 1; i >= 0; i--)
@@ -1009,9 +1067,8 @@ void main()
         private ShadowPolygon BuildShapeElementShadow(
             Entity entity,
             ShapeElement element,
-            double centerX,
-            double minY,
-            double centerZ,
+            ShapeModelCache shapeCache,
+            Dictionary<ShapeElement, float[]> animatedMatrices,
             double groundY,
             float sunX,
             float sunY,
@@ -1030,13 +1087,17 @@ void main()
             float[] modelMatrix;
             try
             {
-                modelMatrix = GetElementModelMatrix(entity, element);
+                modelMatrix = GetElementModelMatrix(element, shapeCache, animatedMatrices);
             }
             catch
             {
                 return null;
             }
             if (modelMatrix == null || modelMatrix.Length < 16) return null;
+
+            double centerX = (shapeCache.MinX + shapeCache.MaxX) * 0.5;
+            double minY = shapeCache.MinY;
+            double centerZ = (shapeCache.MinZ + shapeCache.MaxZ) * 0.5;
 
             // Element matrices already include From, rotation origins, scale and
             // ancestor transforms. Their geometry is therefore local to 0..size.
@@ -1313,29 +1374,49 @@ void main()
             }
         }
 
-        private static float[] SoftenShadowMask(float[] source)
+        private static float[] SoftenShadowMask(float[] source, int[] surfaceHeights)
         {
             float[] result = new float[source.Length];
             for (int z = 0; z < GridSize; z++)
             {
                 for (int x = 0; x < GridSize; x++)
                 {
+                    int cellIndex = z * GridSize + x;
+
+                    // Never grow a shadow into a cell whose own sun ray is clear.
+                    // This prevents the old 3x3 blur from painting a false shadow
+                    // onto the block directly behind another block at the same height.
+                    if (source[cellIndex] <= 0f)
+                    {
+                        result[cellIndex] = 0f;
+                        continue;
+                    }
+
+                    int centerHeight = surfaceHeights[cellIndex];
                     float total = 0f;
                     float weightTotal = 0f;
                     for (int dz = -1; dz <= 1; dz++)
                     {
                         for (int dx = -1; dx <= 1; dx++)
                         {
-                            int sampleX = Math.Max(0, Math.Min(GridSize - 1, x + dx));
-                            int sampleZ = Math.Max(0, Math.Min(GridSize - 1, z + dz));
+                            int sampleX = x + dx;
+                            int sampleZ = z + dz;
+                            if (sampleX < 0 || sampleX >= GridSize
+                                || sampleZ < 0 || sampleZ >= GridSize) continue;
+
+                            int sampleIndex = sampleZ * GridSize + sampleX;
+                            if (surfaceHeights[sampleIndex] != centerHeight) continue;
+
                             int weight = dx == 0 && dz == 0 ? 8
                                 : (dx == 0 || dz == 0 ? 2 : 1);
-                            total += source[sampleZ * GridSize + sampleX] * weight;
+                            total += source[sampleIndex] * weight;
                             weightTotal += weight;
                         }
                     }
 
-                    result[z * GridSize + x] = total / weightTotal;
+                    result[cellIndex] = weightTotal > 0f
+                        ? Math.Min(source[cellIndex], total / weightTotal)
+                        : source[cellIndex];
                 }
             }
 
