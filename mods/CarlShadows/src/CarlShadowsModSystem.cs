@@ -2448,7 +2448,7 @@ void main()
                         continue;
                     }
 
-                    int centerHeight = surfaceHeights[cellIndex];
+                    float centerHeight = surfaceHeights[cellIndex];
                     float total = 0f;
                     float weightTotal = 0f;
                     for (int dz = -1; dz <= 1; dz++)

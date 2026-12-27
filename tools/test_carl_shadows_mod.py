@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.6 collision-based receiver surfaces and GLES compatibility."""
+"""Validate CARL Shadows 0.6.7 compile fix, collision-based receiver surfaces and GLES compatibility."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.6"
+    assert info["version"] == "0.6.7"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -30,6 +30,7 @@ def main() -> None:
         "UploadMesh", "UploadMultiTextureMesh", "GetRainMapHeightAt", "GetMostSolidBlock",
         "GetCollisionBoxes", "GetTerrainMapheightAt", "GetShadowReceiverSurfaceHeight",
         "MaxShadowSurfaceScanDepth = 96", "CorrectedSurfaceColumns",
+        "float centerHeight = surfaceHeights[cellIndex];",
         "Solid receiver surface probe", "IsPointOccluded",
         "CameraMatrixOriginf", "GLDepthMask(false)", "IClientGameCalendar",
         "SunPositionNormalized", "DayLightStrength", "SmoothSunDirection(",
@@ -169,7 +170,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.6 collision-based receiver heights, partial-block DDA handling, smoothed solar direction and GLES-safe shader sequence")
+    print("PASS: CARL Shadows 0.6.7 float surface-height compilation, collision-based receiver heights, partial-block DDA handling and GLES-safe shader sequence")
 
 
 if __name__ == "__main__":

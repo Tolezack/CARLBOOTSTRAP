@@ -1,6 +1,12 @@
-# CARL Shadows 0.6.6
+# CARL Shadows 0.6.7
 
 Mod client-side de sombras híbridas para Vintage Story 1.22.8.
+
+## 0.6.7 — Corrige compilação das alturas fracionárias
+
+- Corrige a variável usada pela suavização da grade: as alturas receptoras agora são fracionárias (`float[]`), e o valor central da filtragem também permanece como `float`. Isso elimina o erro Roslyn `CS0266` que impedia a compilação da 0.6.6 no cliente e no servidor.
+- Mantém a busca de superfícies pelas caixas de colisão, o suporte a slabs, o tratamento DDA do bloco receptor e o diagnóstico de colunas corrigidas.
+- Não altera o APK nem as opções GLSL.
 
 ## 0.6.6 — Corrige superfícies receptoras deslocadas
 
@@ -66,7 +72,7 @@ Procure no log por:
 - `[CARL Shadows] Native silhouette pass active:` — confirma os passes de silhueta.
 - `Native silhouette pass failed` ou `Could not composite` — indica em qual etapa o mapa falhou.
 
-A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.6, o log deve mostrar `Solid receiver surface probe` e continuar mostrando `Animated entity silhouette casters rendered: 1` ou mais e `Native silhouette pass active`, sem `Already a different shader`. A CI não substitui o teste visual no Galaxy A16.
+A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.7, o log deve mostrar `Solid receiver surface probe` e continuar mostrando `Animated entity silhouette casters rendered: 1` ou mais e `Native silhouette pass active`, sem `Already a different shader`. A CI não substitui o teste visual no Galaxy A16.
 
 ## Configuração
 
