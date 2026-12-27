@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows folder mod and APK asset-install integration."""
+"""Validate the standalone CARL Shadows 0.4.0 folder mod and installer paths."""
 from pathlib import Path
 import ast
 import json
@@ -13,12 +13,16 @@ def main() -> None:
     info = json.loads((MOD / "modinfo.json").read_text(encoding="utf-8"))
     source = (MOD / "src" / "CarlShadowsModSystem.cs").read_text(encoding="utf-8")
     installer = (ROOT / "CarlCatalogActivity.java").read_text(encoding="utf-8")
+    menu = (ROOT / "CarlMenuActivity.java").read_text(encoding="utf-8")
     patcher = (ROOT / "patch_folder_menu.py").read_text(encoding="utf-8")
 
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
+    assert info["version"] == "0.4.0"
     assert info["dependencies"]["game"] == "1.22.8"
+    assert "terrain" in info["description"].lower()
+    assert "native shadow-map pipeline" in info["description"].lower()
 
     for token in (
         "RegisterRenderer", "EnumRenderStage.Opaque", "RegisterMemoryShaderProgram",
@@ -26,25 +30,32 @@ def main() -> None:
         "CameraMatrixOriginf", "GLDepthMask(false)", "IClientGameCalendar",
         "SunPositionNormalized", "DayLightStrength", "LoadModConfig<CarlShadowsConfig>",
         "StoreModConfig", "carlshadows.json", "ShadowOpacity", "Enabled",
+        "ReloadShader += OnReloadShader", "NotifyShaderReload",
+        "System.Threading.Interlocked.Increment", "CollectEntityShadows",
+        "clientWorld.LoadedEntities.Values", "IsShadowRendered",
+        "SoftenShadowMask", "EvaluateEntityShadow", "SmoothStep",
     ):
-        assert token in source, f"missing renderer feature: {token}"
+        assert token in source, f"missing simulated-shadow feature: {token}"
 
-    register_pos = source.index('RegisterMemoryShaderProgram("carlshadows", _program)')
-    compile_pos = source.index("_program.Compile()")
+    register_pos = source.index("RegisterMemoryShaderProgram(shaderName, program)")
+    compile_pos = source.index("program.Compile()")
     assert register_pos < compile_pos, "register the in-memory shader before compiling it"
     assert "_hasGeneratedAtLeastOnce" in source, "night-time empty mesh must not rebuild every frame"
     assert "player.Pos.Dimension != 0" in source, "height-map projection must skip non-main dimensions"
     assert "sunY * distance" in source, "occlusion rays must follow the real sun vector"
+    assert "shadowMapQuality" not in source, "the standalone mod must not change native game settings"
     assert "Math.Sin(phase)" not in source, "do not synthesize sun direction from clock time"
     assert "verticalSlope" not in source, "do not use the old artificial solar elevation"
 
     assert "carlbootstrap-mods/CarlShadows" in installer
     assert "installCarlShadowsLocally" in installer
+    assert "ACTION_OPEN_DOCUMENT_TREE" in menu
+    assert 'name.equalsIgnoreCase("Mods")' in menu
     assert 'templates.parent / "mods" / "CarlShadows"' in patcher
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows code mod metadata, renderer and direct local folder installer")
+    print("PASS: CARL Shadows 0.4.0 standalone simulated renderer, shader recovery and folder update path")
 
 
 if __name__ == "__main__":
