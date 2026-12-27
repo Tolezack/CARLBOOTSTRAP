@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.7 compile fix, collision-based receiver surfaces and GLES compatibility."""
+"""Validate CARL Shadows 0.6.10 native silhouette capture stability and GLES compatibility."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.9"
+    assert info["version"] == "0.6.10"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -59,12 +59,20 @@ def main() -> None:
         "renderer.DoRender3DOpaqueBatched(renderDelta, true)",
         "int renderedEntities = RenderEntitySilhouettes(",
         "player, entityProgram, blockProgram, renderDeltaTime);",
+        "float renderDeltaTime = Math.Min(0.05f, Math.Max(0f, deltaTime));",
+        "_silhouetteFramebufferBuild",
+        "CreateSilhouetteFramebufferInstance(\"active\", out activeFormat)",
+        "CreateSilhouetteFramebufferInstance(\"build\", out buildFormat)",
+        "FrameBufferRef previousActiveMap = _silhouetteFramebuffer;",
+        "_silhouetteFramebuffer = buildFramebuffer;",
+        "_silhouetteFramebufferBuild = previousActiveMap;",
+        "preserving previous valid map",
+        "if (isLocalPlayer) _api.Render.GLDepthMask(false);",
         'RenderMultiTextureMesh(mesh, "tex2d")',
         "GetDefaultBlockMesh(caster.Block)",
         'BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0)',
         "storedDepth", "shadowTexelSize", "depthBias",
         "depthBias = 0.00025f", "EntityRefreshIntervalMs = 33f",
-        "previousNativeRefreshMs", "elapsedShadowSeconds",
         "EnumDrawType.Cross", "EnumDrawType.CrossAndSnowlayer",
         "EnumBlockMaterial.Leaves", "EnumBlockMaterial.Plant",
         "IsMeshSilhouetteBlock(block)", "CollectBlockShadowCasters",
@@ -111,7 +119,7 @@ def main() -> None:
     assert "RebuildEntityShadowMesh(player, sunX, sunY, sunZ, now)" not in source
     assert "DrawNativeShadowReceiver(player, render)" in source
     assert "if (_useNativeSilhouetteShadows)" in source
-    assert "_useNativeSilhouetteShadows\n                    && _silhouetteFramebuffer == null" in source
+    assert "_useNativeSilhouetteShadows\n                    && (_silhouetteFramebuffer == null || _silhouetteFramebufferBuild == null)" in source
     assert "build.RawShadowMask[index] = _useVoxelTerrainShadows" in source
     assert "_useVoxelTerrainShadows\n                        && IsPointOccluded(" in source
     assert "MeshData meshData = _useVoxelTerrainShadows" in source
@@ -145,6 +153,7 @@ def main() -> None:
     # Uploaded geometry and the private framebuffer must be released.
     assert "entry.Value?.Dispose()" in source
     assert "DestroyFrameBuffer(_silhouetteFramebuffer)" in source
+    assert "DestroyFrameBuffer(_silhouetteFramebufferBuild)" in source
     assert "render.CurrentFrameBuffer = previousFramebuffer" in source
     assert "render.PMatrix.Pop()" in source and "render.MvMatrix.Pop()" in source
 
@@ -204,7 +213,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.9 native-only GL-state isolation, GLES depth preference, synchronized depth bias and shader restoration")
+    print("PASS: CARL Shadows 0.6.10 player attachment-depth isolation, per-frame pose delta, double-buffered native map and GLES depth preference")
 
 
 if __name__ == "__main__":
