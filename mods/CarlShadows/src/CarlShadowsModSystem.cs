@@ -3553,17 +3553,38 @@ void main()
                         || Math.Abs(localX + localZ - 1.0) <= crossHalfThickness;
             }
 
+            bool isMeshCaster = IsMeshSilhouetteBlock(block);
+            // Most terrain blocks are one full cube. Resolve that common case from
+            // the cached shape without calling GetCollisionBoxes for every ray hit.
+            Cuboidf[] collisionBoxes = block.CollisionBoxes;
+            if (collisionBoxes != null && collisionBoxes.Length == 1)
+            {
+                Cuboidf onlyBox = collisionBoxes[0];
+                if (onlyBox != null
+                    && onlyBox.X1 <= 0.0005f && onlyBox.Y1 <= 0.0005f && onlyBox.Z1 <= 0.0005f
+                    && onlyBox.X2 >= 0.9995f && onlyBox.Y2 >= 0.9995f && onlyBox.Z2 >= 0.9995f)
+                {
+                    return true;
+                }
+            }
+
+            // A normal solid block with no explicit collision array keeps the
+            // original full-cell DDA behavior. Special models still get a query.
+            if ((collisionBoxes == null || collisionBoxes.Length == 0) && !isMeshCaster)
+                return true;
+
             // Use collision volumes for JSON blocks, fences, slabs and other partial
-            // shapes. A ray only hits the portion of the block that is actually solid.
-            Cuboidf[] collisionBoxes = null;
+            // shapes. Only non-full cached shapes pay for the contextual lookup.
             BlockPos position = new BlockPos(cellX, cellY, cellZ);
             try
             {
-                collisionBoxes = block.GetCollisionBoxes(blocks, position);
+                Cuboidf[] contextualBoxes = block.GetCollisionBoxes(blocks, position);
+                if (contextualBoxes != null && contextualBoxes.Length > 0)
+                    collisionBoxes = contextualBoxes;
             }
             catch
             {
-                collisionBoxes = block.CollisionBoxes;
+                // Keep the cached CollisionBoxes array when contextual lookup is unavailable.
             }
 
             if (collisionBoxes != null && collisionBoxes.Length > 0)
