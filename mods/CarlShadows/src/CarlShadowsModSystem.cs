@@ -20,9 +20,6 @@ namespace CarlShadows
         public float ShadowOpacity = 0.40f;
         public bool UseNativeSilhouetteShadows = true;
         public bool UseVoxelTerrainShadows = false;
-        // 0.6.20 migrates pre-existing 0.6.19 configs that saved Voxel-only
-        // automatically, so the native silhouette path is testable by default.
-        public int LayerSelectionVersion = 0;
     }
 
     public sealed class CarlShadowsModSystem : ModSystem
@@ -75,31 +72,6 @@ namespace CarlShadows
                     }
                 }
 
-                // 0.6.19 could save native=false/voxel=true while normalizing an old
-                // two-layer config. Migrate that stored choice once so the silhouette
-                // renderer is enabled for this test build, even on existing installs.
-                if (config.LayerSelectionVersion < 1)
-                {
-                    config.UseNativeSilhouetteShadows = true;
-                    config.UseVoxelTerrainShadows = false;
-                    config.LayerSelectionVersion = 1;
-                    if (configLoadedSafely)
-                    {
-                        try
-                        {
-                            api.StoreModConfig(config, ConfigFileName);
-                        }
-                        catch (Exception saveError)
-                        {
-                            api.Logger.Warning(
-                                "[CARL Shadows] Could not save the native-silhouette config migration: {0}",
-                                saveError.Message);
-                        }
-                    }
-                    api.Logger.Notification(
-                        "[CARL Shadows] Config migrated to native silhouette testing: native=True, voxel=False.");
-                }
-
                 if (!config.Enabled)
                 {
                     api.Logger.Notification("[CARL Shadows] Disabled by carlshadows.json.");
@@ -108,31 +80,6 @@ namespace CarlShadows
 
                 bool useNativeSilhouetteShadows = config.UseNativeSilhouetteShadows;
                 bool useVoxelTerrainShadows = config.UseVoxelTerrainShadows;
-
-                // Do not composite two nearly coplanar shadow layers at once:
-                // this can shimmer on mobile GLES. Prefer the native silhouette pass
-                // so the feature under test is never silently disabled.
-                if (useNativeSilhouetteShadows && useVoxelTerrainShadows)
-                {
-                    useVoxelTerrainShadows = false;
-                    config.UseVoxelTerrainShadows = false;
-                    if (configLoadedSafely)
-                    {
-                        try
-                        {
-                            api.StoreModConfig(config, ConfigFileName);
-                        }
-                        catch (Exception saveError)
-                        {
-                            api.Logger.Warning(
-                                "[CARL Shadows] Could not save the native-only layer selection: {0}",
-                                saveError.Message);
-                        }
-                    }
-
-                    api.Logger.Notification(
-                        "[CARL Shadows] Both layers were enabled; using native silhouette-only mode to avoid overlapping receiver planes. Enable Voxel terrain fallback only when native silhouettes are disabled.");
-                }
 
                 float opacity = float.IsNaN(config.ShadowOpacity)
                     ? 0.40f : Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
@@ -143,7 +90,7 @@ namespace CarlShadows
                 api.Event.ReloadShader += OnReloadShader;
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
                 api.Logger.Notification(
-                    "[CARL Shadows] Layer isolation: native silhouettes={0}, voxel terrain fallback={1}.",
+                    "[CARL Shadows] Layer selection: native silhouettes={0}, voxel terrain fallback={1}; options are independent.",
                     useNativeSilhouetteShadows, useVoxelTerrainShadows);
                 api.Logger.Notification("[CARL Shadows] Shadow renderer active; opacity {0:F2}.", opacity);
             }
@@ -1247,6 +1194,42 @@ void main()
             }
         }
 
+        private static float SnapLightViewTranslationToTexelGrid(
+            float[] lightView,
+            Vec3d renderOrigin)
+        {
+            if (lightView == null || lightView.Length < 16 || renderOrigin == null)
+                throw new ArgumentException("A valid light-view matrix and camera origin are required.");
+
+            // Mat4f.LookAt stores a column-major matrix. Its first two rows are
+            // the light-space X/Y axes: [0,4,8] and [1,5,9]. Derive the snap
+            // from this exact matrix instead of rebuilding a second light basis.
+            double worldUnitsPerTexel =
+                (2.0 * ShadowMapRadius) / ShadowMapResolution;
+            double cameraLightX =
+                (double)lightView[0] * renderOrigin.X
+                + (double)lightView[4] * renderOrigin.Y
+                + (double)lightView[8] * renderOrigin.Z;
+            double cameraLightY =
+                (double)lightView[1] * renderOrigin.X
+                + (double)lightView[5] * renderOrigin.Y
+                + (double)lightView[9] * renderOrigin.Z;
+
+            double snappedCameraLightX =
+                Math.Round(cameraLightX / worldUnitsPerTexel,
+                    MidpointRounding.AwayFromZero) * worldUnitsPerTexel;
+            double snappedCameraLightY =
+                Math.Round(cameraLightY / worldUnitsPerTexel,
+                    MidpointRounding.AwayFromZero) * worldUnitsPerTexel;
+
+            // Entity/block vertices are camera-relative (world - renderOrigin).
+            // Add the residual camera-to-grid offset to the view translation;
+            // the exact same adjusted matrix is then used for capture and receiver.
+            lightView[12] += (float)(cameraLightX - snappedCameraLightX);
+            lightView[13] += (float)(cameraLightY - snappedCameraLightY);
+            return (float)worldUnitsPerTexel;
+        }
+
         private void RebuildNativeShadowMap(
             EntityPlayer player,
             float sunX,
@@ -1283,19 +1266,22 @@ void main()
                 float[] lightView = Mat4f.Create();
                 float[] lightProjection = Mat4f.Create();
                 float[] lightViewProjection = Mat4f.Create();
-                // Restore the camera-relative light view from the last known visible
-                // projection (0.6.10). The 0.6.11 texel-snapping offset caused the
-                // receiver projection to stop lining up on the Android GLES path.
+                // Keep the known-visible 0.6.10 camera-relative LookAt basis,
+                // then lock only its light-space translation to whole depth-map texels.
+                // Capture and receiver share this adjusted matrix without a second basis.
                 float[] eye = new float[] { sunX * 72f, sunY * 72f, sunZ * 72f };
                 float[] target = new float[] { 0f, 0f, 0f };
                 float[] up = Math.Abs(sunY) > 0.95f
                     ? new float[] { 0f, 0f, 1f }
                     : new float[] { 0f, 1f, 0f };
                 Mat4f.LookAt(lightView, eye, target, up);
+                float worldUnitsPerTexel =
+                    SnapLightViewTranslationToTexelGrid(lightView, renderOrigin);
                 if (!_loggedNativeProjectionMode)
                 {
                     _api.Logger.Notification(
-                        "[CARL Shadows] Native shadow projection restored to 0.6.10 camera-relative baseline.");
+                        "[CARL Shadows] Native camera-relative projection is texel-locked: {0:F6} blocks per texel; snap uses Mat4f.LookAt axes.",
+                        worldUnitsPerTexel);
                     _loggedNativeProjectionMode = true;
                 }
                 Mat4f.Ortho(
