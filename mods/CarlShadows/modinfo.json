@@ -6,7 +6,7 @@
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.31",
+  "version": "0.6.32",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
