@@ -121,7 +121,7 @@ namespace CarlShadows
         private const float RayLength = 36f;
         private const float RefreshIntervalMs = 650f;
         private const float MaxPlayerDrift = 7.5f;
-        private const float EntityRefreshIntervalMs = 75f;
+        private const float EntityRefreshIntervalMs = 33f;
         private const int MaxEntityShadows = 20;
         private const int MaxShapePartsPerEntity = 24;
         private const int MaxShadowPolygons = 240;
