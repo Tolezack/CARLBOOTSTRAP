@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Native terrain shadow projection with camera-relative texel-locked light view and independent native/voxel shadow masks composited on one receiver. Voxel/DDA shadows remain visible even when native light-space projection coordinates are invalid or outside the depth map. Adds runtime probes for non-zero voxel mask coverage and actual block-mesh draw calls, while retaining 1024x1024 double-buffered depth capture, animated entity and alpha-tested block casters, SSBO-aware chunk shaders, Chunkshadowmap uniform compatibility, CameraMatrixOriginf-safe camera compensation, clamped PCF sampling, 30 Hz refresh for animated entity capture, disposed receiver shader recovery, and 0.075-block receiver offset. No APK changes.",
+  "description": "Stabilizes native terrain shadows by anchoring the light-space texel grid to player position instead of the moving camera, while retaining camera-relative rendering. Adds normal-offset shadow sampling and weighted 3x3 PCF with a restrained depth bias to reduce shadow acne/flicker without washing out nearby silhouettes. Keeps native/voxel masks independent, double-buffered 1024x1024 depth capture, animated entity and alpha-tested block casters, SSBO-aware chunk shaders, and disposed receiver shader recovery. No APK changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.24",
+  "version": "0.6.25",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
