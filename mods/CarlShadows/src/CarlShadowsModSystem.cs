@@ -247,6 +247,7 @@ void main()
         private IShaderProgram _program;
         private IShaderProgram _silhouetteReceiverProgram;
         private FrameBufferRef _silhouetteFramebuffer;
+        private FrameBufferRef _silhouetteFramebufferBuild;
         private MeshRef _terrainShadowMesh;
         private MeshRef _entityShadowMesh;
         private MeshRef _silhouetteReceiverMesh;
@@ -462,7 +463,8 @@ void main()
                 if (!_loggedGraphicsRuntime) LogGraphicsRuntime();
 
                 if (_useNativeSilhouetteShadows
-                    && _silhouetteFramebuffer == null && !_nativeShadowMapUnavailable)
+                    && (_silhouetteFramebuffer == null || _silhouetteFramebufferBuild == null)
+                    && !_nativeShadowMapUnavailable)
                 {
                     try
                     {
@@ -755,6 +757,34 @@ void main()
 
         private void CreateSilhouetteFramebuffer()
         {
+            FrameBufferRef active = null;
+            FrameBufferRef build = null;
+            string activeFormat;
+            string buildFormat;
+            try
+            {
+                active = CreateSilhouetteFramebufferInstance("active", out activeFormat);
+                build = CreateSilhouetteFramebufferInstance("build", out buildFormat);
+                _silhouetteFramebuffer = active;
+                _silhouetteFramebufferBuild = build;
+                _api.Logger.Notification(
+                    "[CARL Shadows] Double-buffered silhouette maps created at {0}x{0} using {1}/{2}.",
+                    ShadowMapResolution, activeFormat, buildFormat);
+            }
+            catch
+            {
+                try { if (build != null) _api.Render.DestroyFrameBuffer(build); } catch { }
+                try { if (active != null) _api.Render.DestroyFrameBuffer(active); } catch { }
+                _silhouetteFramebuffer = null;
+                _silhouetteFramebufferBuild = null;
+                throw;
+            }
+        }
+
+        private FrameBufferRef CreateSilhouetteFramebufferInstance(
+            string instanceName,
+            out string selectedFormat)
+        {
             // Prefer GLES 3.x mandatory formats first. DepthComponent32 is
             // retained as a compatibility fallback for desktop/wrapper contexts.
             EnumTextureInternalFormat[] depthFormats = new EnumTextureInternalFormat[]
@@ -777,7 +807,8 @@ void main()
                 try
                 {
                     FramebufferAttrs attributes = new FramebufferAttrs(
-                        "carlshadows-native-silhouette", ShadowMapResolution, ShadowMapResolution);
+                        "carlshadows-native-silhouette-" + instanceName,
+                        ShadowMapResolution, ShadowMapResolution);
                     RawTexture colorTexture = new RawTexture
                     {
                         Width = ShadowMapResolution,
@@ -816,11 +847,8 @@ void main()
                         throw new InvalidOperationException(
                             formatNames[formatIndex] + " did not produce a readable depth texture.");
 
-                    _silhouetteFramebuffer = framebuffer;
-                    _api.Logger.Notification(
-                        "[CARL Shadows] Private alpha-tested silhouette map created at {0}x{0} using {1}.",
-                        ShadowMapResolution, formatNames[formatIndex]);
-                    return;
+                    selectedFormat = formatNames[formatIndex];
+                    return framebuffer;
                 }
                 catch (Exception exception)
                 {
@@ -834,6 +862,7 @@ void main()
                 }
             }
 
+            selectedFormat = "unavailable";
             throw new InvalidOperationException(
                 "No supported depth texture format could create the private silhouette framebuffer. "
                 + string.Join(" | ", failures.ToArray()));
@@ -988,13 +1017,13 @@ void main()
             float deltaTime,
             long now)
         {
-            long previousNativeRefreshMs = _lastNativeShadowRefreshMs;
             _lastNativeShadowRefreshMs = now;
-            float elapsedShadowSeconds = previousNativeRefreshMs <= 0
-                ? Math.Max(0f, deltaTime)
-                : Math.Max(0f, (now - previousNativeRefreshMs) / 1000f);
-            float renderDeltaTime = Math.Min(0.1f, elapsedShadowSeconds);
+            // This capture belongs to the current render frame. Do not pass the
+            // 33 ms shadow refresh interval to the entity renderer as another dt:
+            // that advances render interpolation independently of the game frame.
+            float renderDeltaTime = Math.Min(0.05f, Math.Max(0f, deltaTime));
             if (_nativeShadowMapUnavailable || _silhouetteFramebuffer == null
+                || _silhouetteFramebufferBuild == null
                 || player == null || sunY <= 0.015f) return;
 
             IRenderAPI render = _api.Render;
@@ -1009,8 +1038,8 @@ void main()
 
             try
             {
-                _nativeShadowMapValid = false;
                 Vec3d camera = player.CameraPos;
+                FrameBufferRef buildFramebuffer = _silhouetteFramebufferBuild;
                 float[] lightView = Mat4f.Create();
                 float[] lightProjection = Mat4f.Create();
                 float[] lightViewProjection = Mat4f.Create();
@@ -1031,10 +1060,10 @@ void main()
                 Mat4f.Mul(lightViewProjection, lightProjection, lightView);
 
                 if (previousShader != null) previousShader.Stop();
-                render.CurrentFrameBuffer = _silhouetteFramebuffer;
+                render.CurrentFrameBuffer = buildFramebuffer;
                 render.GlViewport(0, 0, ShadowMapResolution, ShadowMapResolution);
                 render.ClearFrameBuffer(
-                    _silhouetteFramebuffer,
+                    buildFramebuffer,
                     new float[] { 1f, 1f, 1f, 1f },
                     true,
                     true);
@@ -1095,6 +1124,11 @@ void main()
                 _shadowMapCameraZ = camera.Z;
                 for (int i = 0; i < 16; i++)
                     _lastLightViewProjection[i] = lightViewProjection[i];
+                // Publish only after a complete capture. A failed refresh keeps
+                // the previous depth map alive instead of flashing the shadow off.
+                FrameBufferRef previousActiveMap = _silhouetteFramebuffer;
+                _silhouetteFramebuffer = buildFramebuffer;
+                _silhouetteFramebufferBuild = previousActiveMap;
                 _nativeShadowMapValid = true;
                 _shadowMapSunY = sunY;
 
@@ -1108,11 +1142,12 @@ void main()
             }
             catch (Exception exception)
             {
-                _nativeShadowMapValid = false;
+                // The build target is disposable; the active texture still contains
+                // the last successful capture and remains valid for the receiver.
                 if (!_loggedNativeShadowFailure)
                 {
                     _api.Logger.Warning(
-                        "[CARL Shadows] Native silhouette pass failed; voxel terrain shadows remain active: {0}",
+                        "[CARL Shadows] Native silhouette refresh failed; preserving previous valid map: {0}",
                         exception);
                     _loggedNativeShadowFailure = true;
                 }
@@ -1279,7 +1314,13 @@ void main()
                     // shader only for the skinned body mesh.
                     preparationProgram.Use();
                     renderPhase = "player preparation renderer";
+                    // The local-player preparation pass also emits held items and
+                    // camera-attached geometry. Keep it for renderer setup, but stop
+                    // those non-batched pieces from writing into the depth map. The
+                    // animated body pass below still writes the actual player pose.
+                    if (isLocalPlayer) _api.Render.GLDepthMask(false);
                     renderer.DoRender3DOpaque(renderDelta, true);
+                    _api.Render.GLDepthMask(true);
                     preparationProgram.Stop();
 
                     renderPhase = "animated body shader activation";
@@ -1293,6 +1334,7 @@ void main()
                 {
                     try
                     {
+                        _api.Render.GLDepthMask(true);
                         preparationProgram.Stop();
                         shadowProgram.Stop();
                     }
@@ -2778,7 +2820,14 @@ void main()
                     _api.Render.DestroyFrameBuffer(_silhouetteFramebuffer);
             }
             catch { }
+            try
+            {
+                if (_silhouetteFramebufferBuild != null)
+                    _api.Render.DestroyFrameBuffer(_silhouetteFramebufferBuild);
+            }
+            catch { }
             _silhouetteFramebuffer = null;
+            _silhouetteFramebufferBuild = null;
             try { _program?.Dispose(); } catch { }
             _program = null;
         }

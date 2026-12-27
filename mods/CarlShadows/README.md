@@ -1,4 +1,12 @@
-# CARL Shadows 0.6.9
+# CARL Shadows 0.6.10
+
+## 0.6.10 — Corrige artefatos do Native Silhouette e evita flicker por falha de captura
+
+- O passe não-batched do jogador local ainda prepara a matriz do renderer, mas não escreve profundidade para itens/anexos ligados à câmera; somente o corpo animado participa da profundidade da sombra.
+- A renderização de entidades recebe o delta do frame atual, em vez do intervalo de 33 ms entre capturas, evitando avançar a interpolação de pose novamente no passe de sombra.
+- O mapa nativo usa dois framebuffers alternados: a captura nova só é publicada depois que entidades e blocos terminam; uma captura com erro preserva o último mapa válido, sem apagar a sombra no meio da atualização.
+- Ambos os framebuffers tentam `DepthComponent24` primeiro para OpenGL ES 3.x.
+- O passe voxel/DDA e o APK permanecem inalterados. A validação estática não substitui o teste visual no Galaxy A16.
 
 ## 0.6.9 — Isola o passe nativo e corrige inconsistências de profundidade
 
