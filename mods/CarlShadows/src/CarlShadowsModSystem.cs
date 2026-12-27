@@ -125,7 +125,7 @@ namespace CarlShadows
         private const float RefreshIntervalMs = 650f;
         private const float MaxPlayerDrift = 7.5f;
         private const int TerrainRowsPerFrame = 1;
-        private const float EntityRefreshIntervalMs = 50f;
+        private const float EntityRefreshIntervalMs = 33f;
         private const int MaxEntityShadows = 8;
         private const int MaxShapePartsPerEntity = 48;
         private const int MaxShadowPolygons = 320;
@@ -213,6 +213,7 @@ void main()
         private bool _disposed;
         private bool _loggedFirstMesh;
         private bool _loggedSunVector;
+        private bool _loggedLocalPlayerShadowProbe;
         private bool _hasGeneratedAtLeastOnce;
         private bool _shaderRebuildPending;
         private bool _loggedShaderFailure;
@@ -734,6 +735,23 @@ void main()
                     // O(1) identity lookups for every cuboid in this shape.
                     Dictionary<ShapeElement, float[]> animatedMatrices =
                         CollectAnimatedPoseMatrices(entity, shapeCache.Elements.Count);
+
+                    if (isLocalPlayer && !_loggedLocalPlayerShadowProbe)
+                    {
+                        int matchedPoseCount = 0;
+                        for (int poseIndex = 0; poseIndex < shapeCache.Elements.Count; poseIndex++)
+                        {
+                            if (animatedMatrices.ContainsKey(shapeCache.Elements[poseIndex]))
+                            {
+                                matchedPoseCount++;
+                            }
+                        }
+
+                        _api.Logger.Notification(
+                            "[CARL Shadows] Local player model: {0} shape parts, {1} animated pose matches.",
+                            shapeCache.Elements.Count, matchedPoseCount);
+                        _loggedLocalPlayerShadowProbe = true;
+                    }
 
                     float yaw = entity is EntityAgent
                         ? ((EntityAgent)entity).BodyYaw : entity.Pos.Yaw;
@@ -1290,6 +1308,12 @@ void main()
                 centerX /= count;
                 centerZ /= count;
 
+                // One terrain sample per projected body part is sufficient.
+                // Reusing it for all soft rings avoids hundreds of height-map reads
+                // and keeps each polygon planar instead of warping its rings.
+                int polygonGroundY = GetCachedRainMapHeightAt(
+                    blocks, (int)Math.Floor(centerX), (int)Math.Floor(centerZ));
+                float polygonWorldY = polygonGroundY + 1.055f;
                 float[] scales = new float[] { 1.28f, 1.10f, 1.0f };
                 float[] alphas = new float[] { 0f, 0.13f, 0.60f };
                 for (int ring = 0; ring < 3; ring++)
@@ -1298,14 +1322,11 @@ void main()
                     {
                         float worldX = centerX + (polygon.X[i] - centerX) * scales[ring];
                         float worldZ = centerZ + (polygon.Z[i] - centerZ) * scales[ring];
-                        int groundBlockY = GetCachedRainMapHeightAt(
-                            blocks, (int)Math.Floor(worldX), (int)Math.Floor(worldZ));
-                        float worldY = groundBlockY + 1.055f;
                         color[3] = (byte)Math.Max(0, Math.Min(255,
                             (int)Math.Round(alphas[ring] * polygon.Strength * 255f)));
                         data.AddVertex(
                             (float)(worldX - originX),
-                            (float)(worldY - originY),
+                            (float)(polygonWorldY - originY),
                             (float)(worldZ - originZ),
                             0f, 0f,
                             color);
@@ -1313,13 +1334,11 @@ void main()
                 }
 
                 int centerIndex = vertexBase + count * 3;
-                int centerGroundY = GetCachedRainMapHeightAt(
-                    blocks, (int)Math.Floor(centerX), (int)Math.Floor(centerZ));
                 color[3] = (byte)Math.Max(0, Math.Min(255,
                     (int)Math.Round(0.60f * polygon.Strength * 255f)));
                 data.AddVertex(
                     (float)(centerX - originX),
-                    (float)(centerGroundY + 1.055f - originY),
+                    (float)(polygonWorldY - originY),
                     (float)(centerZ - originZ),
                     0f, 0f, color);
 
@@ -1529,6 +1548,8 @@ void main()
 
             try { DeleteTerrainMesh(); } catch { }
             try { DeleteEntityShadowMesh(); } catch { }
+            _shapeModelCache.Clear();
+            _entityGroundHeightCache.Clear();
             try { _program?.Dispose(); } catch { }
             _program = null;
         }
