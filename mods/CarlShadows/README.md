@@ -79,7 +79,7 @@ Procure no log por:
 - `[CARL Shadows] Native silhouette pass active:` — confirma os passes de silhueta.
 - `Native silhouette pass failed` ou `Could not composite` — indica em qual etapa o mapa falhou.
 
-A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.8, o log também deve mostrar `Layer isolation: native silhouettes=..., voxel terrain fallback=...` `Solid receiver surface probe` e continuar mostrando `Animated entity silhouette casters rendered: 1` ou mais e `Native silhouette pass active`, sem `Already a different shader`. A CI não substitui o teste visual no Galaxy A16.
+A CI valida estrutura, código e pacote; ela não substitui o teste visual no Galaxy A16. Na versão 0.6.8, o log deve mostrar `Layer isolation: native silhouettes=..., voxel terrain fallback=...`. Com a camada nativa ativada, também devem aparecer `Animated entity silhouette casters rendered` e `Native silhouette pass active`.
 
 ## Configuração
 
