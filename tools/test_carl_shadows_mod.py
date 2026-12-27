@@ -1,41 +1,15 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.32 GUI, Native and expanded Voxel shadow paths."""
+"""Validate CARL Shadows 0.6.33 GUI, restored Native and expanded Voxel shadow paths."""
 from pathlib import Path
 import ast
 import json
-import math
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
 MOD = REPO / "mods" / "CarlShadows"
 
 
-def _round_away_from_zero(value: float) -> int:
-    return math.floor(value + 0.5) if value >= 0 else math.ceil(value - 0.5)
-
-
-def _locked_light_coordinate(
-    point: float, camera: float, stable_anchor: float, texel: float
-) -> float:
-    # Recreate the camera-relative vertex plus compensated light-view offset.
-    # Camera movement cancels out; stable_anchor alone chooses the texel grid.
-    anchor_texel = _round_away_from_zero(stable_anchor / texel) * texel
-    camera_relative_point = point - camera
-    light_view_translation = camera - anchor_texel
-    return camera_relative_point + light_view_translation
-
-
-def test_camera_bob_does_not_reanchor_native_shadow_grid() -> None:
-    texel = (2.0 * 31.0) / 1024.0
-    first = _locked_light_coordinate(4.0, camera=0.200, stable_anchor=0.200, texel=texel)
-    camera_bob = _locked_light_coordinate(4.0, camera=0.225, stable_anchor=0.200, texel=texel)
-    crossed = _locked_light_coordinate(4.0, camera=0.225, stable_anchor=0.220, texel=texel)
-    assert abs(first - camera_bob) < 1e-9
-    assert abs(abs(crossed - first) - texel) < 1e-9
-
-
 def main() -> None:
-    test_camera_bob_does_not_reanchor_native_shadow_grid()
     info = json.loads((MOD / "modinfo.json").read_text(encoding="utf-8"))
     source = (MOD / "src" / "CarlShadowsModSystem.cs").read_text(encoding="utf-8")
     installer = (ROOT / "CarlCatalogActivity.java").read_text(encoding="utf-8")
@@ -45,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.32"
+    assert info["version"] == "0.6.33"
     assert info["dependencies"]["game"] == "1.22.8"
     # Native flicker diagnostics: counters, timing, texture-pair and projection deltas.
     assert "EnableNativeDiagnostics" in source
@@ -180,7 +154,7 @@ def main() -> None:
         "preserving previous valid map",
         "float[] eye = new float[] { sunX * 72f, sunY * 72f, sunZ * 72f };",
         "float[] target = new float[] { 0f, 0f, 0f };",
-        "Native projection texel-lock:",
+        "Native shadow projection restored to the 0.6.10 camera-relative baseline.",
         "Native receiver mesh uploaded: available={0}, cells={1}, receiver height offset={2:F3}.",
         "Native receiver skipped: shader={0}, mesh={1}, framebuffer={2}, mapValid={3}.",
         "Native receiver mesh submitted to the camera-relative world pass.",
@@ -188,16 +162,13 @@ def main() -> None:
         "out bool allCastersSucceeded",
         "localPlayerRendered = true",
         "allCastersSucceeded = false",
-        "Native entity capture was incomplete",
-        "keeping the previous depth map",
+        "Native capture is publishing the available casters",
         "if (isLocalPlayer) _api.Render.GLDepthMask(false);",
         'RenderMultiTextureMesh(mesh, "tex2d")',
         "GetDefaultBlockMesh(caster.Block)",
         'BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0)',
         "storedDepth", "shadowTexelSize", "depthBias",
-        "depthBias = 0.00008f", "float normalBias = 0.004f",
-        "uniform float normalBias;", "vec3(0.0, normalBias, 0.0)",
-        "weighted PCF 3x3", "float totalWeight = 0.0;",
+        "float depthBias = 0.00025f", "shadowAmount /= 9.0;",
         "EntityRefreshIntervalMs = 33f",
         "EnumDrawType.Cross", "EnumDrawType.CrossAndSnowlayer",
         "typeof(ITextureAtlasAPI).GetProperty(\"AtlasTextures\")",
@@ -211,24 +182,15 @@ def main() -> None:
         'ReadGlStringSafely("Renderer")', 'ReadGlStringSafely("Vendor")',
         "IsDesktopOpenGl43OrNewer", "GLDepthMask(true)",
         "player.CameraPos", "ShadowMapResolution = 1024",
-        "SilhouetteReceiverHeightOffset = 0.025f",
+        "SilhouetteReceiverHeightOffset = 0.075f",
         "VoxelReceiverHeightOffset = 0.075f",
         "public bool UseNativeSilhouetteShadows = true;",
         "public bool UseVoxelTerrainShadows = false;",
         "bool useNativeSilhouetteShadows = config.UseNativeSilhouetteShadows;",
         "bool useVoxelTerrainShadows = config.UseVoxelTerrainShadows;",
         "Layer selection: native silhouettes={0}, voxel terrain fallback={1}; options are independent.",
-        "SnapLightViewTranslationToTexelGrid(",
-        "lightView[0] * renderOrigin.X",
-        "lightView[4] * renderOrigin.Y",
-        "lightView[8] * renderOrigin.Z",
         "stableShadowAnchor = new Vec3d(player.Pos.X, player.Pos.Y, player.Pos.Z);",
-        "SnapLightViewTranslationToTexelGrid(\n                    lightView, renderOrigin, stableShadowAnchor)",
-        "Math.Round(stableAnchorLightX / worldUnitsPerTexel",
-        "Math.Round(stableAnchorLightY / worldUnitsPerTexel",
-        "lightView[12] += (float)(cameraLightX - snappedAnchorLightX);",
-        "lightView[13] += (float)(cameraLightY - snappedAnchorLightY);",
-        "Native projection texel-lock:",
+        "Native shadow projection restored to the 0.6.10 camera-relative baseline.",
         "TryGetScissorStackState(render, out scissorWasActive)",
         'GetProperty("ScissorStack")',
         "render.GlScissorFlag(false);",
@@ -283,10 +245,14 @@ def main() -> None:
     assert "config.UseVoxelTerrainShadows = false;" not in source
     assert "useVoxelTerrainShadows = false;" not in source
     assert "using native silhouette-only mode" not in source
-    assert "Math.Round(stableAnchorLightX / worldUnitsPerTexel" in source
-    assert "Math.Round(stableAnchorLightY / worldUnitsPerTexel" in source
-    assert "Math.Round(cameraLightX / worldUnitsPerTexel" not in source
-    assert "Math.Round(cameraLightY / worldUnitsPerTexel" not in source
+    assert "SnapLightViewTranslationToTexelGrid(" not in source
+    assert "Native shadow projection restored to the 0.6.10 camera-relative baseline." in source
+    assert "uniform float normalBias;" not in source
+    assert "vec3(0.0, normalBias, 0.0)" not in source
+    assert "float totalWeight = 0.0;" not in source
+    assert "weighted PCF 3x3" not in source
+    assert "if (!localPlayerRendered || !allEntityCastersSucceeded)" not in source
+    assert "Native capture is publishing the available casters" in source
     # The renderer's preparation pass uses the chunk shader for attachments;
     # the skinned body pass uses the animated entity shader.
     assert "preparationProgram.Use()" in source
