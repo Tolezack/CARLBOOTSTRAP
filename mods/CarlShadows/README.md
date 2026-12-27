@@ -16,26 +16,12 @@ Este é um efeito aproximado, não um shadow map físico. As sombras de blocos e
 
 O cálculo de oclusão é feito em uma grade de baixa resolução para reduzir o custo no celular. A atualização da máscara é limitada por intervalo e deslocamento do jogador.
 
-Para usar este modo, deixe **Sombras dinâmicas nativas = Desativadas (0)** nas configurações gráficas do Vintage Story/CARLBOOTSTRAP. Isso evita que os passes nativos defeituosos continuem sendo usados. SMAA e as outras opções gráficas são independentes.
+Para usar este modo, deixe **Sombras dinâmicas nativas = Desativadas (0)** nas configurações gráficas do Vintage Story/CARLBOOTSTRAP. SMAA e as outras opções gráficas são independentes.
 
-## Atualizar sem atualizar o aplicativo
+## Atualizações pelo botão do launcher
 
-O pacote contém a estrutura:
+Na aba **Mods instalados**, o botão **ATUALIZAR** consulta o manifesto privado da branch `carlshadows-updates`, baixa somente o ZIP do mod e confere tamanho, SHA-256, identidade, versão e conteúdo antes de substituir apenas a pasta `Mods/CarlShadows`. O APK não é baixado nem reinstalado.
 
-```
-Mods/
-└── CarlShadows/
-    ├── modinfo.json
-    ├── README.md
-    └── src/
-        └── CarlShadowsModSystem.cs
-```
+A atualização usa o token privado já configurado no CARLBOOTSTRAP para envio de logs. Ele precisa ter acesso ao repositório `CARLBOOTSTRAP` com **Contents: Read and write**. O launcher não inclui nem armazena um token novo no APK.
 
-1. Extraia o ZIP no armazenamento do Android.
-2. No CARLBOOTSTRAP, abra **Arquivos → IMPORTAR PASTA MODIFICADA**.
-3. No seletor do Android, escolha a pasta **Mods** extraída do pacote (a que contém `CarlShadows`).
-4. Aguarde a cópia terminar e reinicie o Vintage Story.
-
-A importação copia os arquivos para a pasta Mods da instância ativa e substitui os arquivos de mesmo nome. Não substitui o APK, não apaga outros mods e não altera os mundos/saves.
-
-**Importante:** o botão interno **CRIAR/ATUALIZAR CARL SHADOWS** copia a versão incluída no APK instalado. Para instalar esta versão 0.4.0 sem atualizar o aplicativo, use o procedimento de importação de pasta acima.
+Para a primeira instalação ou em instalações não gerenciadas, continue usando **Arquivos → IMPORTAR PASTA MODIFICADA** ou o botão **CRIAR** da lista de mods.
