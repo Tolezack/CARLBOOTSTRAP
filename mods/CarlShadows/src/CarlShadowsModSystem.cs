@@ -292,6 +292,7 @@ void main()
         private bool _loggedNativeShadowFailure;
         private bool _loggedNativeShadowReady;
         private bool _loggedNativeEntityCount;
+        private bool _loggedNativeEntityUnavailable;
         private bool _loggedNativeBlockCasterCount;
         private bool _loggedShadowTexelSnapping;
         private bool _loggedSurfaceHeightProbe;
@@ -1047,11 +1048,19 @@ void main()
             }
         }
 
-        private bool TryGetEntityAtlasTextureInfo(out int textureId, out int pageCount)
+        private bool TryGetEntityAtlasTextureInfo(
+            out int textureId,
+            out int pageCount,
+            out string failureReason)
         {
             textureId = 0;
             pageCount = 0;
-            if (_api == null) return false;
+            failureReason = null;
+            if (_api == null)
+            {
+                failureReason = "client API is unavailable";
+                return false;
+            }
 
             try
             {
@@ -1060,32 +1069,68 @@ void main()
                 // so inspect the atlas, collection, indexer and TextureId only
                 // through reflection instead of binding the generic return type.
                 PropertyInfo atlasProperty = typeof(ICoreClientAPI).GetProperty("EntityTextureAtlas");
-                if (atlasProperty == null) return false;
+                if (atlasProperty == null)
+                {
+                    failureReason = "ICoreClientAPI.EntityTextureAtlas property was not found";
+                    return false;
+                }
 
                 object atlas = atlasProperty.GetValue(_api, null);
-                if (atlas == null) return false;
+                if (atlas == null)
+                {
+                    failureReason = "EntityTextureAtlas is null";
+                    return false;
+                }
 
                 PropertyInfo texturesProperty = atlas.GetType().GetProperty("AtlasTextures");
-                if (texturesProperty == null) return false;
+                if (texturesProperty == null)
+                {
+                    failureReason = "AtlasTextures property was not found on " + atlas.GetType().FullName;
+                    return false;
+                }
 
                 object textures = texturesProperty.GetValue(atlas, null);
-                if (textures == null) return false;
+                if (textures == null)
+                {
+                    failureReason = "AtlasTextures collection is null";
+                    return false;
+                }
 
                 Type collectionType = textures.GetType();
                 PropertyInfo countProperty = collectionType.GetProperty("Count");
-                if (countProperty == null) return false;
+                if (countProperty == null)
+                {
+                    failureReason = "AtlasTextures.Count property was not found";
+                    return false;
+                }
 
                 object countValue = countProperty.GetValue(textures, null);
-                if (countValue == null) return false;
+                if (countValue == null)
+                {
+                    failureReason = "AtlasTextures.Count returned null";
+                    return false;
+                }
 
                 pageCount = Convert.ToInt32(countValue);
-                if (pageCount <= 0) return false;
+                if (pageCount <= 0)
+                {
+                    failureReason = "entity texture atlas has no pages";
+                    return false;
+                }
 
                 PropertyInfo itemProperty = collectionType.GetProperty("Item", new Type[] { typeof(int) });
-                if (itemProperty == null) return false;
+                if (itemProperty == null)
+                {
+                    failureReason = "AtlasTextures integer indexer was not found";
+                    return false;
+                }
 
                 object firstTexture = itemProperty.GetValue(textures, new object[] { 0 });
-                if (firstTexture == null) return false;
+                if (firstTexture == null)
+                {
+                    failureReason = "first entity atlas page is null";
+                    return false;
+                }
 
                 Type textureType = firstTexture.GetType();
                 FieldInfo textureIdField = textureType.GetField("TextureId");
@@ -1097,19 +1142,30 @@ void main()
                 else
                 {
                     PropertyInfo textureIdProperty = textureType.GetProperty("TextureId");
-                    if (textureIdProperty == null) return false;
+                    if (textureIdProperty == null)
+                    {
+                        failureReason = "TextureId field/property was not found on " + textureType.FullName;
+                        return false;
+                    }
                     object value = textureIdProperty.GetValue(firstTexture, null);
                     if (value != null) textureId = Convert.ToInt32(value);
                 }
 
-                return textureId > 0;
+                if (textureId <= 0)
+                {
+                    failureReason = "first entity atlas page has an invalid GL texture ID";
+                    return false;
+                }
+
+                return true;
             }
-            catch
+            catch (Exception exception)
             {
-                // Atlas data can be unavailable during startup or asset reload.
-                // Reject only this capture and preserve the last valid depth map.
+                // A reflection failure should affect entity casters only. The
+                // caller still captures block silhouettes into the same depth map.
                 textureId = 0;
                 pageCount = 0;
+                failureReason = exception.GetType().Name + ": " + exception.Message;
                 return false;
             }
         }
@@ -1300,59 +1356,68 @@ void main()
                     throw new InvalidOperationException(
                         "Vintage Story did not provide the required chunk shadow shader variant: "
                         + chunkShadowProgram + ".");
-                if (entityProgram == null)
-                    throw new InvalidOperationException("Vintage Story did not provide Shadowmapentityanimated.");
 
                 int entityAtlasTextureId;
                 int entityAtlasPageCount;
-                if (!TryGetEntityAtlasTextureInfo(
-                    out entityAtlasTextureId, out entityAtlasPageCount))
+                string entityAtlasFailure;
+                bool entityAtlasReady = TryGetEntityAtlasTextureInfo(
+                    out entityAtlasTextureId, out entityAtlasPageCount, out entityAtlasFailure);
+                bool entityCaptureEnabled = entityAtlasReady && entityProgram != null;
+
+                if (entityCaptureEnabled)
                 {
-                    throw new InvalidOperationException(
-                        "Vintage Story's entity texture atlas is not ready or could not be read through reflection.");
+                    ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);
+                    // Vintage Story keeps one engine shader active at a time. The block
+                    // uniforms are now configured, so release Chunkshadowmap before
+                    // activating Shadowmapentityanimated for the skinned entity pass.
+                    blockProgram.Stop();
+                    entityProgram.Use();
+                    // The vanilla shadow stage binds this atlas explicitly before the
+                    // animated entity draw; do not rely on whichever texture a previous
+                    // render pass happened to leave on texture unit zero.
+                    entityProgram.BindTexture2D(
+                        "entityTex", entityAtlasTextureId, 0);
+                    entityProgram.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
+                    entityProgram.Uniform("addRenderFlags", 0);
+                    // RenderEntitySilhouettes starts with Chunkshadowmap for attachments.
+                    // Do not leave the animated shader active while it switches programs.
+                    entityProgram.Stop();
+
+                    bool localPlayerRendered;
+                    bool allEntityCastersSucceeded;
+                    int renderedEntities = RenderEntitySilhouettes(
+                        player, entityProgram, blockProgram, renderDeltaTime,
+                        out localPlayerRendered, out allEntityCastersSucceeded);
+                    if (!localPlayerRendered || !allEntityCastersSucceeded)
+                    {
+                        throw new InvalidOperationException(
+                            "Native entity capture was incomplete (local player rendered: "
+                            + localPlayerRendered + ", all casters succeeded: "
+                            + allEntityCastersSucceeded + "); keeping the previous depth map.");
+                    }
+                    if (!_loggedNativeEntityCount)
+                    {
+                        _api.Logger.Notification(
+                            "[CARL Shadows] Animated entity silhouette casters rendered: {0} (limit {1}); attachment shader={2}, UseSSBOs={3}, entity atlas pages={4}.",
+                            renderedEntities, MaxEntityShadows, chunkShadowProgram,
+                            render.UseSSBOs, entityAtlasPageCount);
+                        _loggedNativeEntityCount = true;
+                    }
+                }
+                else if (!_loggedNativeEntityUnavailable)
+                {
+                    string skipReason = entityAtlasReady
+                        ? "Shadowmapentityanimated shader is unavailable."
+                        : entityAtlasFailure;
+                    _api.Logger.Warning(
+                        "[CARL Shadows] Entity silhouettes skipped ({0}); continuing native capture with {1} cached block casters.",
+                        skipReason, _blockShadowCasters.Count);
+                    _loggedNativeEntityUnavailable = true;
                 }
 
-                ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);
-                // Vintage Story keeps one engine shader active at a time. The block
-                // uniforms are now configured, so release Chunkshadowmap before
-                // activating Shadowmapentityanimated for the skinned entity pass.
-                blockProgram.Stop();
-                entityProgram.Use();
-                // The vanilla shadow stage binds this atlas explicitly before the
-                // animated entity draw; do not rely on whichever texture a previous
-                // render pass happened to leave on texture unit zero.
-                entityProgram.BindTexture2D(
-                    "entityTex", entityAtlasTextureId, 0);
-                entityProgram.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
-                entityProgram.Uniform("addRenderFlags", 0);
-                // RenderEntitySilhouettes starts with Chunkshadowmap for attachments.
-                // Do not leave the animated shader active while it switches programs.
-                entityProgram.Stop();
-
-                bool localPlayerRendered;
-                bool allEntityCastersSucceeded;
-                int renderedEntities = RenderEntitySilhouettes(
-                    player, entityProgram, blockProgram, renderDeltaTime,
-                    out localPlayerRendered, out allEntityCastersSucceeded);
-                if (!localPlayerRendered || !allEntityCastersSucceeded)
-                {
-                    throw new InvalidOperationException(
-                        "Native entity capture was incomplete (local player rendered: "
-                        + localPlayerRendered + ", all casters succeeded: "
-                        + allEntityCastersSucceeded + "); keeping the previous depth map.");
-                }
-                if (!_loggedNativeEntityCount)
-                {
-                    _api.Logger.Notification(
-                        "[CARL Shadows] Animated entity silhouette casters rendered: {0} (limit {1}); attachment shader={2}, UseSSBOs={3}, entity atlas pages={4}.",
-                        renderedEntities, MaxEntityShadows, chunkShadowProgram,
-                        render.UseSSBOs, entityAtlasPageCount);
-                    _loggedNativeEntityCount = true;
-                }
-
-                // The entity preparation renderer may have changed uniforms on the
-                // shared Chunkshadowmap program. Restore the complete light-pass state
-                // before drawing cached block meshes.
+                // Entity preparation can change uniforms on the shared Chunkshadowmap
+                // program. Configure it again whether entity rendering ran or was
+                // skipped, then always rasterize cached block silhouettes.
                 ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);
                 DrawBlockShadowCasters(blockProgram, camera, render);
                 blockProgram.Stop();
@@ -1375,7 +1440,8 @@ void main()
                 if (!_loggedNativeShadowReady)
                 {
                     _api.Logger.Notification(
-                        "[CARL Shadows] Native silhouette pass active: engine animated entity mesh + alpha-tested block meshes; {0} block casters cached.",
+                        "[CARL Shadows] Native silhouette pass active: {0} + alpha-tested block meshes; {1} block casters cached.",
+                        _loggedNativeEntityCount ? "animated entity meshes" : "block-only entity-atlas fallback",
                         _blockShadowCasters.Count);
                     _loggedNativeShadowReady = true;
                 }
