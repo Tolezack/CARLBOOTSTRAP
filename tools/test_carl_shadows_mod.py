@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.8"
+    assert info["version"] == "0.6.9"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -43,12 +43,16 @@ def main() -> None:
         "_useNativeSilhouetteShadows", "_useVoxelTerrainShadows",
         "Layer isolation: native silhouettes={0}, voxel terrain fallback={1}.",
         "if (_useNativeSilhouetteShadows)",
+        "if (_useVoxelTerrainShadows && (_program == null || _shaderRebuildPending))",
+        "_shadowMapSunY = sunY;",
+        "float mapSunY = float.IsNaN(_shadowMapSunY) ? 0.5f : _shadowMapSunY;",
+        "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);",
         "System.Threading.Interlocked.Increment", "GridSize = 36",
         "TerrainShadowStrength", "RayLength = 36f", "TerrainRowsPerFrame = 1",
         "StartTerrainShadowBuild", "ProcessTerrainShadowBuild", "FinishTerrainShadowBuild",
         "BuildSilhouetteReceiverMesh", "DrawNativeShadowReceiver",
         "CreateFrameBuffer", "DepthComponent32", "DepthComponent24",
-        "DepthComponent16", "GL_OES_depth32", "DepthTextureId",
+        "DepthComponent16", "DepthTextureId", "mandatory formats",
         "No supported depth texture format", "Shadowmapentityanimated", "Chunkshadowmap",
         "DoRender3DOpaqueBatched", "ConfigureChunkShadowProgram",
         "preparationProgram.Use()", "renderer.DoRender3DOpaque(renderDelta, true)",
@@ -115,6 +119,26 @@ def main() -> None:
     assert "RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)" in source
     assert "GetDefaultBlockMeshRef(caster.Block)" not in source
     assert "shadowMapQuality" not in source
+
+    # Native-only mode must not activate the voxel program or change its blend/depth state.
+    native_draw_start = source.index("if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;")
+    native_draw_end = source.index("if (_useNativeSilhouetteShadows)\n                    DrawNativeShadowReceiver(player, render);", native_draw_start)
+    native_draw = source[native_draw_start:native_draw_end]
+    assert "if (_useVoxelTerrainShadows && _terrainShadowMesh != null)" in native_draw
+    assert "_program.Use();" in native_draw
+    assert "if (_useVoxelTerrainShadows && _program == null) return;" in source
+    assert "_shaderRebuildPending = _useVoxelTerrainShadows;" in source
+
+    # Prefer the GLES 3.x mandatory depth format before the compatibility fallback.
+    depth_format_start = source.index("EnumTextureInternalFormat[] depthFormats")
+    depth_format_end = source.index("string[] formatNames", depth_format_start)
+    depth_formats = source[depth_format_start:depth_format_end]
+    assert depth_formats.index("33190") < depth_formats.index("DepthComponent32")
+
+    # Restore the block shadow shader state after the entity renderer.
+    block_pass = source.index("DrawBlockShadowCasters(blockProgram, camera, render);")
+    assert "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);" in source[:block_pass][-300:]
+    assert "_shadowMapSunY" in source and "_lastSunY" not in source[source.index("float depthBias = 0.00025f") - 150:source.index("float depthBias = 0.00025f") + 200]
     assert "GL_VERSION" not in source or 'ReadGlString("Version")' in source
     assert "const float depthBias = 0.0014" not in source
 
@@ -180,7 +204,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.8 independent native/voxel shadow switches, collision-based receiver heights, partial-block DDA handling and GLES-safe shader sequence")
+    print("PASS: CARL Shadows 0.6.9 native-only GL-state isolation, GLES depth preference, synchronized depth bias and shader restoration")
 
 
 if __name__ == "__main__":
