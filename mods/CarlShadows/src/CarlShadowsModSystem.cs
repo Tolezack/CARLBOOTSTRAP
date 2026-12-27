@@ -320,6 +320,7 @@ void main()
         private bool _loggedVoxelMaskProbe;
         private bool _loggedVoxelFallbackDrawn;
         private bool _loggedVoxelEntityShadowReady;
+        private bool _nativeReceiverDrawFailed;
         private bool _loggedNativeBiasProbe;
         private bool _loggedNativeProjectionMode;
         private bool _loggedNativeReceiverMeshReady;
@@ -670,7 +671,13 @@ void main()
 
                 if (_terrainBuild != null) ProcessTerrainShadowBuild();
 
-                if (_useVoxelTerrainShadows
+                bool voxelEntityFallbackNeeded = !_useNativeSilhouetteShadows
+                    || _nativeReceiverDrawFailed
+                    || _silhouetteReceiverProgram == null
+                    || _silhouetteReceiverMesh == null
+                    || _silhouetteFramebuffer == null
+                    || !_nativeShadowMapValid;
+                if (_useVoxelTerrainShadows && voxelEntityFallbackNeeded
                     && now - _lastEntityRefreshMs >= (long)VoxelEntityRefreshIntervalMs)
                 {
                     RebuildEntityShadowMesh(player, sunX, sunY, sunZ, now);
@@ -2022,6 +2029,7 @@ void main()
                         _silhouetteFramebuffer != null, _nativeShadowMapValid);
                     _loggedNativeReceiverSkip = true;
                 }
+                _nativeReceiverDrawFailed = true;
                 return false;
             }
 
@@ -2091,6 +2099,7 @@ void main()
                 render.GlToggleBlend(false, EnumBlendMode.Standard);
                 render.GLDepthMask(true);
                 program.Stop();
+                _nativeReceiverDrawFailed = false;
                 return true;
             }
             catch (Exception exception)
@@ -2126,6 +2135,7 @@ void main()
                         exception.Message);
                     _loggedNativeShadowFailure = true;
                 }
+                _nativeReceiverDrawFailed = true;
                 return false;
             }
         }
