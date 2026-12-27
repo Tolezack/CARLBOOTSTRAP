@@ -1,6 +1,14 @@
-# CARL Shadows 0.5.3
+# CARL Shadows 0.5.4
 
 Mod independente de sombras simuladas para Vintage Story 1.22.8.
+
+## Correções da versão 0.5.4
+
+- Corrige o erro Android `CS0012` que aparecia três vezes ao compilar o mod: o compilador dinâmico não disponibilizava a referência `System.Collections, Version=10.0.0.0` exigida pelas propriedades de coleção expostas pela API.
+- A busca pelas poses animadas continua usando identidade exata de `ShapeElement`, mas acessa `RootPoses` e `ChildElementPoses` por reflexão para não exigir que a assinatura genérica `List<T>` seja resolvida durante a compilação do mod.
+- O fallback das transformações ancestrais também consulta `GetParentPath` por reflexão, preservando a hierarquia sem expor o tipo de coleção da API ao compilador.
+- Mantém a atualização limitada a 10 Hz e as medições de custo já adicionadas na versão anterior.
+
 
 ## Correções da versão 0.5.3
 
