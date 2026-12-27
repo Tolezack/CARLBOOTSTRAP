@@ -169,7 +169,7 @@ namespace CarlShadows
         private const float VoxelReceiverHeightOffset = 0.075f;
         private const int ShadowMapResolution = 1024;
         private const float ShadowMapRadius = 31f;
-        private const float SilhouetteReceiverHeightOffset = 0.075f;
+        private const float SilhouetteReceiverHeightOffset = 0.025f;
         private const int BlockCasterRadius = 13;
         private const int MaxBlockShadowCasters = 144;
         private static int _programSequence;
@@ -305,6 +305,7 @@ void main()
         private bool _loggedNativeBlockCasterCount;
         private bool _loggedNativeBlockRasterProbe;
         private bool _loggedVoxelMaskProbe;
+        private bool _loggedNativeBiasProbe;
         private bool _loggedNativeProjectionMode;
         private bool _loggedNativeReceiverMeshReady;
         private bool _loggedNativeReceiverSkip;
@@ -689,6 +690,7 @@ uniform mat4 viewMatrix;
 uniform mat4 modelMatrix;
 uniform mat4 lightViewProjection;
 uniform vec3 shadowOriginOffset;
+uniform float normalBias;
 
 out vec4 shadowPosition;
 out float receiverAlpha;
@@ -697,8 +699,11 @@ out float voxelShadowAmount;
 void main()
 {
     vec4 worldPosition = modelMatrix * vec4(vertexPosition, 1.0);
+    // Offset only the shadow lookup along the receiver's upward normal.
+    // The visible receiver plane itself stays close to the actual terrain.
     shadowPosition = lightViewProjection
-        * vec4(worldPosition.xyz + shadowOriginOffset, worldPosition.w);
+        * vec4(worldPosition.xyz + shadowOriginOffset
+            + vec3(0.0, normalBias, 0.0), worldPosition.w);
     receiverAlpha = vertexColor.a;
     voxelShadowAmount = vertexColor.r;
     gl_Position = projectionMatrix * viewMatrix * worldPosition;
@@ -738,7 +743,10 @@ void main()
 
             if (insideNativeMap)
             {
+                // A 3x3 tent kernel keeps PCF smooth without widening the
+                // filter so far that small entity silhouettes disappear.
                 float shadowAmount = 0.0;
+                float totalWeight = 0.0;
                 for (int y = -1; y <= 1; y++)
                 {
                     for (int x = -1; x <= 1; x++)
@@ -749,11 +757,17 @@ void main()
                             vec2(1.0) - shadowTexelSize * 0.5
                         );
                         float storedDepth = texture(shadowMap, sampleUv).r;
-                        shadowAmount += receiverDepth - depthBias > storedDepth ? 1.0 : 0.0;
+                        float weightX = x == 0 ? 2.0 : 1.0;
+                        float weightY = y == 0 ? 2.0 : 1.0;
+                        float weight = weightX * weightY;
+                        float shadowed =
+                            receiverDepth - depthBias > storedDepth ? 1.0 : 0.0;
+                        shadowAmount += shadowed * weight;
+                        totalWeight += weight;
                     }
                 }
 
-                shadowAmount /= 9.0;
+                shadowAmount /= max(totalWeight, 1.0);
                 nativeAlpha = shadowAmount * receiverAlpha * shadowOpacity;
             }
         }
@@ -1227,14 +1241,18 @@ void main()
 
         private static float SnapLightViewTranslationToTexelGrid(
             float[] lightView,
-            Vec3d renderOrigin)
+            Vec3d renderOrigin,
+            Vec3d stableAnchor)
         {
-            if (lightView == null || lightView.Length < 16 || renderOrigin == null)
-                throw new ArgumentException("A valid light-view matrix and camera origin are required.");
+            if (lightView == null || lightView.Length < 16
+                || renderOrigin == null || stableAnchor == null)
+            {
+                throw new ArgumentException(
+                    "A valid camera origin and stable shadow anchor are required.");
+            }
 
-            // Mat4f.LookAt stores a column-major matrix. Its first two rows are
-            // the light-space X/Y axes: [0,4,8] and [1,5,9]. Derive the snap
-            // from this exact matrix instead of rebuilding a second light basis.
+            // Mat4f.LookAt uses column-major storage. Its light-space X/Y axes
+            // are [0,4,8] and [1,5,9]. Keep the basis from this exact matrix.
             double worldUnitsPerTexel =
                 (2.0 * ShadowMapRadius) / ShadowMapResolution;
             double cameraLightX =
@@ -1246,18 +1264,33 @@ void main()
                 + (double)lightView[5] * renderOrigin.Y
                 + (double)lightView[9] * renderOrigin.Z;
 
-            double snappedCameraLightX =
-                Math.Round(cameraLightX / worldUnitsPerTexel,
+            // Anchor the texel grid to player.Pos, not CameraPos. The camera can
+            // bob while standing still; including that movement in the snap makes
+            // the shadow map jump by one texel even though the player has not moved.
+            // CameraPos remains the render origin because engine entity vertices
+            // are camera-relative (world - renderOrigin).
+            double stableAnchorLightX =
+                (double)lightView[0] * stableAnchor.X
+                + (double)lightView[4] * stableAnchor.Y
+                + (double)lightView[8] * stableAnchor.Z
+                + lightView[12];
+            double stableAnchorLightY =
+                (double)lightView[1] * stableAnchor.X
+                + (double)lightView[5] * stableAnchor.Y
+                + (double)lightView[9] * stableAnchor.Z
+                + lightView[13];
+
+            double snappedAnchorLightX =
+                Math.Round(stableAnchorLightX / worldUnitsPerTexel,
                     MidpointRounding.AwayFromZero) * worldUnitsPerTexel;
-            double snappedCameraLightY =
-                Math.Round(cameraLightY / worldUnitsPerTexel,
+            double snappedAnchorLightY =
+                Math.Round(stableAnchorLightY / worldUnitsPerTexel,
                     MidpointRounding.AwayFromZero) * worldUnitsPerTexel;
 
-            // Entity/block vertices are camera-relative (world - renderOrigin).
-            // Add the residual camera-to-grid offset to the view translation;
-            // the exact same adjusted matrix is then used for capture and receiver.
-            lightView[12] += (float)(cameraLightX - snappedCameraLightX);
-            lightView[13] += (float)(cameraLightY - snappedCameraLightY);
+            // For camera-relative vertices, compensate by CameraPos while
+            // snapping the world-space grid using the stable player position.
+            lightView[12] += (float)(cameraLightX - snappedAnchorLightX);
+            lightView[13] += (float)(cameraLightY - snappedAnchorLightY);
             return (float)worldUnitsPerTexel;
         }
 
@@ -1293,6 +1326,7 @@ void main()
             try
             {
                 Vec3d renderOrigin = new Vec3d(player.CameraPos.X, player.CameraPos.Y, player.CameraPos.Z);
+                Vec3d stableShadowAnchor = new Vec3d(player.Pos.X, player.Pos.Y, player.Pos.Z);
                 FrameBufferRef buildFramebuffer = _silhouetteFramebufferBuild;
                 float[] lightView = Mat4f.Create();
                 float[] lightProjection = Mat4f.Create();
@@ -1306,12 +1340,12 @@ void main()
                     ? new float[] { 0f, 0f, 1f }
                     : new float[] { 0f, 1f, 0f };
                 Mat4f.LookAt(lightView, eye, target, up);
-                float worldUnitsPerTexel =
-                    SnapLightViewTranslationToTexelGrid(lightView, renderOrigin);
+                float worldUnitsPerTexel = SnapLightViewTranslationToTexelGrid(
+                    lightView, renderOrigin, stableShadowAnchor);
                 if (!_loggedNativeProjectionMode)
                 {
                     _api.Logger.Notification(
-                        "[CARL Shadows] Native camera-relative projection is texel-locked: {0:F6} blocks per texel; snap uses Mat4f.LookAt axes.",
+                        "[CARL Shadows] Native projection texel-lock: {0:F6} blocks per texel; grid anchor=player.Pos, render origin=CameraPos (camera bob excluded).",
                         worldUnitsPerTexel);
                     _loggedNativeProjectionMode = true;
                 }
@@ -1755,12 +1789,21 @@ void main()
                 program.Uniform("voxelShadowOpacity", _shadowOpacity);
                 program.Uniform("shadowTexelSize",
                     1f / ShadowMapResolution, 1f / ShadowMapResolution);
-                // Smaller bias keeps the projected silhouette attached to the
-                // receiving surface instead of appearing detached above the floor.
+                // The receiver uses a small normal offset to reduce acne; keep
+                // the depth bias low so that nearby/native silhouettes still register.
                 float mapSunY = float.IsNaN(_shadowMapSunY) ? 0.5f : _shadowMapSunY;
-                float depthBias = 0.00025f
-                    + (1f - Math.Max(0f, Math.Min(1f, mapSunY))) * 0.00025f;
+                float clampedSunY = Math.Max(0f, Math.Min(1f, mapSunY));
+                float normalBias = 0.004f + (1f - clampedSunY) * 0.012f;
+                float depthBias = 0.00008f + (1f - clampedSunY) * 0.00006f;
+                program.Uniform("normalBias", normalBias);
                 program.Uniform("depthBias", depthBias);
+                if (!_loggedNativeBiasProbe)
+                {
+                    _api.Logger.Notification(
+                        "[CARL Shadows] Native receiver bias: normal offset={0:F3} blocks, depth bias={1:F6}, weighted PCF 3x3, receiver offset={2:F3}.",
+                        normalBias, depthBias, SilhouetteReceiverHeightOffset);
+                    _loggedNativeBiasProbe = true;
+                }
                 program.BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0);
 
                 render.GLEnableDepthTest();
