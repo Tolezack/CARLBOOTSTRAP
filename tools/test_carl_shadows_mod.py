@@ -39,7 +39,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.22"
+    assert info["version"] == "0.6.23"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "visible 0.6.10 entity-atlas binding behavior" in info["description"].lower()
     assert "masks are combined on one receiver mesh" in info["description"].lower()
@@ -160,6 +160,12 @@ def main() -> None:
         "MaxBlockShadowCasters = 144",
     ):
         assert token in source, f"missing native silhouette/fix behavior: {token}"
+
+    receiver_start = source.index("private void DrawNativeShadowReceiver(")
+    receiver_end = source.index("private void StartTerrainShadowBuild(", receiver_start)
+    receiver_body = source[receiver_start:receiver_end]
+    assert "NotifyShaderReload();" in receiver_body
+    assert "preserving the last valid depth map" in receiver_body.lower()
 
     # CameraMatrixOriginf is player-camera-relative. Rendered geometry and the
     # stored light-space map origin must therefore use CameraPos, not feet Pos.
