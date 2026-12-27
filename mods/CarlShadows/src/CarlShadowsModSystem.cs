@@ -289,6 +289,7 @@ void main()
                 if (calendar == null)
                 {
                     DeleteTerrainMesh();
+                    DeleteEntityShadowMesh();
                     _hasGeneratedAtLeastOnce = true;
                     return;
                 }
@@ -303,6 +304,7 @@ void main()
                 if (sunLength < 0.001f)
                 {
                     DeleteTerrainMesh();
+                    DeleteEntityShadowMesh();
                     _hasGeneratedAtLeastOnce = true;
                     return;
                 }
@@ -317,6 +319,8 @@ void main()
                 if (daylight <= 0.015f || sunY <= 0.015f)
                 {
                     DeleteTerrainMesh();
+                    DeleteEntityShadowMesh();
+                    _lastEntityRefreshMs = now;
                     _meshOriginX = player.Pos.X;
                     _meshOriginY = player.Pos.Y;
                     _meshOriginZ = player.Pos.Z;
