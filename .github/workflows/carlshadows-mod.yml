@@ -20,6 +20,7 @@ on:
       - carlshadows-0.6.13-gles-shadow-program-fix
       - carlshadows-0.6.14-reflection-entity-atlas
       - carlshadows-0.6.15-blocks-without-entity-atlas
+      - carlshadows-0.6.19-voxel-stability
     paths:
       - 'mods/CarlShadows/**'
       - 'tools/test_carl_shadows_mod.py'
@@ -101,7 +102,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Keeps native block silhouette capture running when the entity texture atlas cannot be read: only animated player/mob casters are skipped, while cached alpha-tested block casters are still drawn and published to the depth map. Logs the exact atlas reflection failure. Retains reflection-only atlas access and SSBO-aware shadow shaders. Voxel/DDA and APK unchanged.",
+              "notes": "Defaults to voxel/DDA terrain shadows on mobile to avoid overlapping native and voxel receiver planes; older configs with both layers enabled are normalized and saved as voxel-only. Throttles DDA terrain rebuilds to 2.5 seconds, raises the voxel receiver offset to 0.075 blocks, and restores the native receiver offset to the previously visible 0.075 baseline. Native-only mode remains selectable by disabling voxel terrain. No APK changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
