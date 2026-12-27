@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.21 texel-locked native projection and independent layer settings."""
+"""Validate CARL Shadows 0.6.22 native capture restoration and combined receiver layers."""
 from pathlib import Path
 import ast
 import json
@@ -72,7 +72,7 @@ def main() -> None:
         "localPlayer.CameraPos.X, localPlayer.CameraPos.Y, localPlayer.CameraPos.Z",
         "voxelShadowOpacity",
         "if (_useNativeSilhouetteShadows)",
-        "if (_useVoxelTerrainShadows && (_program == null || _shaderRebuildPending))",
+        "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows" ,
         "_shadowMapSunY = sunY;",
         "float mapSunY = float.IsNaN(_shadowMapSunY) ? 0.5f : _shadowMapSunY;",
         "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);",
@@ -229,8 +229,8 @@ def main() -> None:
     native_draw = source[native_draw_start:native_draw_end]
     assert "if (_useVoxelTerrainShadows && _terrainShadowMesh != null)" in native_draw
     assert "_program.Use();" in native_draw
-    assert "if (_useVoxelTerrainShadows && _program == null) return;" in source
-    assert "_shaderRebuildPending = _useVoxelTerrainShadows;" in source
+    assert "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows && _program == null) return;" in source
+    assert "_shaderRebuildPending = _useVoxelTerrainShadows && !_useNativeSilhouetteShadows;" in source
 
     # Prefer the GLES 3.x mandatory depth format before the compatibility fallback.
     depth_format_start = source.index("EnumTextureInternalFormat[] depthFormats")
