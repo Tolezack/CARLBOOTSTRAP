@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.24 independent voxel compositing and caster coverage diagnostics."""
+"""Validate CARL Shadows 0.6.25 stable native projection and anti-acne sampling."""
 from pathlib import Path
 import ast
 import json
@@ -14,22 +14,25 @@ def _round_away_from_zero(value: float) -> int:
     return math.floor(value + 0.5) if value >= 0 else math.ceil(value - 0.5)
 
 
-def _locked_light_coordinate(point: float, camera: float, texel: float) -> float:
-    camera_texel = _round_away_from_zero(camera / texel) * texel
-    return point - camera_texel
+def _locked_light_coordinate(
+    point: float, camera: float, stable_anchor: float, texel: float
+) -> float:
+    # camera is the render origin; only stable_anchor chooses the snapped grid.
+    anchor_texel = _round_away_from_zero(stable_anchor / texel) * texel
+    return point - anchor_texel
 
 
-def test_subtexel_camera_motion_does_not_swim() -> None:
+def test_camera_bob_does_not_reanchor_native_shadow_grid() -> None:
     texel = (2.0 * 31.0) / 1024.0
-    first = _locked_light_coordinate(point=4.0, camera=0.200, texel=texel)
-    nearby = _locked_light_coordinate(point=4.0, camera=0.205, texel=texel)
-    crossed = _locked_light_coordinate(point=4.0, camera=0.220, texel=texel)
-    assert abs(first - nearby) < 1e-9
+    first = _locked_light_coordinate(4.0, camera=0.200, stable_anchor=0.200, texel=texel)
+    camera_bob = _locked_light_coordinate(4.0, camera=0.225, stable_anchor=0.200, texel=texel)
+    crossed = _locked_light_coordinate(4.0, camera=0.225, stable_anchor=0.220, texel=texel)
+    assert abs(first - camera_bob) < 1e-9
     assert abs(abs(crossed - first) - texel) < 1e-9
 
 
 def main() -> None:
-    test_subtexel_camera_motion_does_not_swim()
+    test_camera_bob_does_not_reanchor_native_shadow_grid()
     info = json.loads((MOD / "modinfo.json").read_text(encoding="utf-8"))
     source = (MOD / "src" / "CarlShadowsModSystem.cs").read_text(encoding="utf-8")
     installer = (ROOT / "CarlCatalogActivity.java").read_text(encoding="utf-8")
@@ -39,7 +42,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.24"
+    assert info["version"] == "0.6.25"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "voxel shadow masks" in info["description"].lower()
     assert "voxel/dda shadows remain visible" in info["description"].lower()
@@ -115,7 +118,7 @@ def main() -> None:
         "preserving previous valid map",
         "float[] eye = new float[] { sunX * 72f, sunY * 72f, sunZ * 72f };",
         "float[] target = new float[] { 0f, 0f, 0f };",
-        "Native camera-relative projection is texel-locked",
+        "Native projection texel-lock:",
         "Native receiver mesh uploaded: available={0}, cells={1}, receiver height offset={2:F3}.",
         "Native receiver skipped: shader={0}, mesh={1}, framebuffer={2}, mapValid={3}.",
         "Native receiver mesh submitted to the camera-relative world pass.",
@@ -130,7 +133,10 @@ def main() -> None:
         "GetDefaultBlockMesh(caster.Block)",
         'BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0)',
         "storedDepth", "shadowTexelSize", "depthBias",
-        "depthBias = 0.00025f", "EntityRefreshIntervalMs = 33f",
+        "depthBias = 0.00008f", "float normalBias = 0.004f",
+        "uniform float normalBias;", "vec3(0.0, normalBias, 0.0)",
+        "weighted PCF 3x3", "float totalWeight = 0.0;",
+        "EntityRefreshIntervalMs = 33f",
         "EnumDrawType.Cross", "EnumDrawType.CrossAndSnowlayer",
         "typeof(ITextureAtlasAPI).GetProperty(\"AtlasTextures\")",
         "EnumTextureWrap.ClampToEdge", "any(isnan(projected))",
@@ -143,7 +149,7 @@ def main() -> None:
         'ReadGlStringSafely("Renderer")', 'ReadGlStringSafely("Vendor")',
         "IsDesktopOpenGl43OrNewer", "GLDepthMask(true)",
         "player.CameraPos", "ShadowMapResolution = 1024",
-        "SilhouetteReceiverHeightOffset = 0.075f",
+        "SilhouetteReceiverHeightOffset = 0.025f",
         "VoxelReceiverHeightOffset = 0.075f",
         "public bool UseNativeSilhouetteShadows = true;",
         "public bool UseVoxelTerrainShadows = false;",
@@ -154,9 +160,13 @@ def main() -> None:
         "lightView[0] * renderOrigin.X",
         "lightView[4] * renderOrigin.Y",
         "lightView[8] * renderOrigin.Z",
-        "lightView[12] += (float)(cameraLightX - snappedCameraLightX);",
-        "lightView[13] += (float)(cameraLightY - snappedCameraLightY);",
-        "Native camera-relative projection is texel-locked",
+        "stableShadowAnchor = new Vec3d(player.Pos.X, player.Pos.Y, player.Pos.Z);",
+        "SnapLightViewTranslationToTexelGrid(lightView, renderOrigin, stableShadowAnchor)",
+        "Math.Round(stableAnchorLightX / worldUnitsPerTexel",
+        "Math.Round(stableAnchorLightY / worldUnitsPerTexel",
+        "lightView[12] += (float)(cameraLightX - snappedAnchorLightX);",
+        "lightView[13] += (float)(cameraLightY - snappedAnchorLightY);",
+        "Native projection texel-lock:",
         "TryGetScissorStackState(render, out scissorWasActive)",
         'GetProperty("ScissorStack")',
         "render.GlScissorFlag(false);",
@@ -260,7 +270,8 @@ def main() -> None:
     # Restore the block shadow shader state after the entity renderer.
     block_pass = source.index("DrawBlockShadowCasters(\n                    blockProgram, renderOrigin, render,")
     assert "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);" in source[:block_pass][-300:]
-    assert "_shadowMapSunY" in source and "_lastSunY" not in source[source.index("float depthBias = 0.00025f") - 150:source.index("float depthBias = 0.00025f") + 200]
+    bias_index = source.index("float depthBias = 0.00008f")
+    assert "_shadowMapSunY" in source and "_lastSunY" not in source[bias_index - 250:bias_index + 250]
     assert "GL_VERSION" not in source or 'ReadGlString("Version")' in source
     assert "const float depthBias = 0.0014" not in source
 
