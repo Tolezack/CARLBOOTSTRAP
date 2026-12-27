@@ -335,6 +335,7 @@ void main()
 
                 if (sunLength < 0.001f)
                 {
+                    _terrainBuild = null;
                     DeleteTerrainMesh();
                     DeleteEntityShadowMesh();
                     _hasGeneratedAtLeastOnce = true;
