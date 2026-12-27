@@ -32,7 +32,7 @@ def main() -> None:
         "StoreModConfig", "carlshadows.json", "ShadowOpacity", "Enabled",
         "ReloadShader += OnReloadShader", "NotifyShaderReload",
         "System.Threading.Interlocked.Increment", "CollectEntityShadows",
-        "clientWorld.LoadedEntities.Values", "IsShadowRendered",
+        "clientWorld.LoadedEntities.Values", "IsRendered",
         "SoftenShadowMask", "EvaluateEntityShadow", "SmoothStep",
     ):
         assert token in source, f"missing simulated-shadow feature: {token}"
