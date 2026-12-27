@@ -21,7 +21,7 @@ def main() -> None:
     assert info["side"].lower() == "client"
     assert info["version"] == "0.6.16"
     assert info["dependencies"]["game"] == "1.22.8"
-    assert "camera-stable" in info["description"].lower()
+    assert "player-origin-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
     assert "30 hz refresh" in info["description"].lower()
 
@@ -46,7 +46,7 @@ def main() -> None:
         "if (_useVoxelTerrainShadows && (_program == null || _shaderRebuildPending))",
         "_shadowMapSunY = sunY;",
         "float mapSunY = float.IsNaN(_shadowMapSunY) ? 0.5f : _shadowMapSunY;",
-        "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);",
+        "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);",
         "System.Threading.Interlocked.Increment", "GridSize = 36",
         "TerrainShadowStrength", "RayLength = 36f", "TerrainRowsPerFrame = 1",
         "StartTerrainShadowBuild", "ProcessTerrainShadowBuild", "FinishTerrainShadowBuild",
@@ -81,8 +81,8 @@ def main() -> None:
         "_silhouetteFramebufferBuild = previousActiveMap;",
         "preserving previous valid map",
         "CreateTexelSnappedLightCamera(",
-        "Math.Round(", "cameraLightX / texelWorldSize",
-        "cameraLightY / texelWorldSize",
+        "Math.Round(", "originLightX / texelWorldSize",
+        "originLightY / texelWorldSize",
         "Native shadow texel snapping active",
         "out bool localPlayerRendered",
         "out bool allCastersSucceeded",
@@ -117,8 +117,8 @@ def main() -> None:
     ):
         assert token in source, f"missing native silhouette/fix behavior: {token}"
 
-    # Camera-relative model geometry and receiver geometry must use the same
-    # light-space origin even while the player moves between map updates.
+    # Player-origin-relative model geometry and receiver geometry must use the
+    # same light-space origin even while the player moves between map updates.
     for token in (
         "_shadowMapOriginX = renderOrigin.X",
         "_shadowMapOriginY = renderOrigin.Y",
@@ -135,15 +135,15 @@ def main() -> None:
     # must still be drawn when that optional entity path is unavailable.
     capture_start = source.index("bool entityCaptureEnabled = entityAtlasReady && entityProgram != null;")
     entity_branch = source.index("if (entityCaptureEnabled)", capture_start)
-    block_draw = source.index("DrawBlockShadowCasters(blockProgram, camera, render);", entity_branch)
+    block_draw = source.index("DrawBlockShadowCasters(blockProgram, renderOrigin, render);", entity_branch)
     assert "else if (!_loggedNativeEntityUnavailable)" in source[entity_branch:block_draw]
-    assert "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);" in source[block_draw - 500:block_draw]
+    assert "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);" in source[block_draw - 500:block_draw]
     # The renderer's preparation pass uses the chunk shader for attachments;
     # the skinned body pass uses the animated entity shader.
     assert "preparationProgram.Use()" in source
     assert "shadowProgram.Use()" in source
     # Chunkshadowmap must be stopped before the engine permits the animated shader.
-    shader_setup = source.index("ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);")
+    shader_setup = source.index("ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);")
     entity_shader_use = source.index("entityProgram.Use();", shader_setup)
     assert "blockProgram.Stop();" in source[shader_setup:entity_shader_use]
     entity_uniform_setup = source.index('entityProgram.Uniform("addRenderFlags", 0);', entity_shader_use)
@@ -183,8 +183,8 @@ def main() -> None:
     assert depth_formats.index("33190") < depth_formats.index("DepthComponent32")
 
     # Restore the block shadow shader state after the entity renderer.
-    block_pass = source.index("DrawBlockShadowCasters(blockProgram, camera, render);")
-    assert "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);" in source[:block_pass][-300:]
+    block_pass = source.index("DrawBlockShadowCasters(blockProgram, renderOrigin, render);")
+    assert "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);" in source[:block_pass][-300:]
     assert "_shadowMapSunY" in source and "_lastSunY" not in source[source.index("float depthBias = 0.00025f") - 150:source.index("float depthBias = 0.00025f") + 200]
     assert "GL_VERSION" not in source or 'ReadGlString("Version")' in source
     assert "const float depthBias = 0.0014" not in source
