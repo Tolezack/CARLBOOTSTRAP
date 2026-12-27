@@ -8,9 +8,9 @@ using Vintagestory.API.MathTools;
 namespace CarlShadows
 {
     /// <summary>
-    /// Client-only prototype. Builds a low-resolution light-occlusion mesh from
-    /// nearby world blocks and draws it directly over the terrain. It does not
-    /// enable or modify the engine's native shadow-map setting.
+    /// Client-only simulated shadow renderer. Builds a low-resolution terrain
+    /// occlusion mask and adds soft projected silhouettes for nearby rendered entities.
+    /// It does not read or modify the engine's native shadow-map buffers.
     /// </summary>
     public sealed class CarlShadowsConfig
     {
@@ -65,8 +65,8 @@ namespace CarlShadows
                 _renderer = new CarlShadowsRenderer(api, opacity);
                 api.Event.ReloadShader += OnReloadShader;
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
-                api.Logger.Notification("[CARL Shadows] Terrain overlay registered; opacity {0:F2}. "
-                    + "Native entity/block shadow maps are controlled by the game graphics setting.", opacity);
+                api.Logger.Notification("[CARL Shadows] Simulated terrain/entity shadows active; opacity {0:F2}. "
+                    + "Native shadow maps are not used by this renderer.", opacity);
             }
             catch (Exception exception)
             {
@@ -559,7 +559,7 @@ void main()
             foreach (Entity entity in clientWorld.LoadedEntities.Values)
             {
                 if (shadows.Count >= MaxEntityShadows) break;
-                if (entity == null || entity.Pos == null || !entity.IsShadowRendered) continue;
+                if (entity == null || entity.Pos == null || !entity.IsRendered) continue;
                 if (entity.Pos.Dimension != 0) continue;
 
                 Cuboidf bounds = entity.OriginCollisionBox;
