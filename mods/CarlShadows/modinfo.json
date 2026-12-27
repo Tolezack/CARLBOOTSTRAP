@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Adds an in-game CARL Shadows settings GUI with a touch-accessible SOMBRAS button for Android and an F7 hotkey (rebindable in Controls). The panel provides live Native/Voxel/terrain refresh intervals, per-camera-frame Native capture, diagnostics and Native debug view. Keeps Voxel fallback casting for nearby entities and non-cubic/partial blocks, shape-projected player/creature shadows, DDA collision-volume and cross-plant tests, and independent voxel shadow masks; voxel/DDA shadows remain visible when native map projection is unavailable. Uses Vintage Story Chunkshadowmap uniform compatibility, GLES 3.0 shaders, stable texel anchor, weighted 3x3 PCF and double-buffered 1024x1024 depth maps, with 30 Hz refresh for animated entity capture. Voxel projections remain geometric approximations; exact textured mesh silhouettes use Native. No APK changes.",
+  "description": "Restores the known-visible 0.6.10 camera-relative Native silhouette projection for Android OpenGL ES, including its uniform 3x3 PCF and receiver offset, while retaining the later entity-atlas binding, SSBO-aware chunk shadow shader selection, alpha-tested block casters, partial-capture publishing, double-buffered 1024x1024 depth maps, shader recovery, GLES 3.0 receiver, Native diagnostics, and in-game GUI with Android SOMBRAS touch access. The independent Voxel/DDA fallback remains available for nearby entities and partial blocks when selected; exact textured mesh silhouettes use Native. No APK changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.32",
+  "version": "0.6.33",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
