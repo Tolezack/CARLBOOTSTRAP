@@ -42,7 +42,7 @@ def main() -> None:
         "UseNativeSilhouetteShadows", "UseVoxelTerrainShadows",
         "_useNativeSilhouetteShadows", "_useVoxelTerrainShadows",
         "Layer isolation: native silhouettes={0}, voxel terrain fallback={1}.",
-        "if (_useNativeSilhouetteShadows)", "if (_useVoxelTerrainShadows)",
+        "if (_useNativeSilhouetteShadows)",
         "System.Threading.Interlocked.Increment", "GridSize = 36",
         "TerrainShadowStrength", "RayLength = 36f", "TerrainRowsPerFrame = 1",
         "StartTerrainShadowBuild", "ProcessTerrainShadowBuild", "FinishTerrainShadowBuild",
@@ -107,9 +107,9 @@ def main() -> None:
     assert "RebuildEntityShadowMesh(player, sunX, sunY, sunZ, now)" not in source
     assert "DrawNativeShadowReceiver(player, render)" in source
     assert "if (_useNativeSilhouetteShadows)" in source
-    assert "if (_useVoxelTerrainShadows)" in source
     assert "_useNativeSilhouetteShadows\n                    && _silhouetteFramebuffer == null" in source
     assert "build.RawShadowMask[index] = _useVoxelTerrainShadows" in source
+    assert "_useVoxelTerrainShadows\n                        && IsPointOccluded(" in source
     assert "MeshData meshData = _useVoxelTerrainShadows" in source
     assert "MeshData receiverData = _useNativeSilhouetteShadows" in source
     assert "RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)" in source
