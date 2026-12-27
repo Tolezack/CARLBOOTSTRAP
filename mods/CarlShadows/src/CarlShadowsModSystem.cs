@@ -303,6 +303,8 @@ void main()
         private bool _loggedNativeEntityCount;
         private bool _loggedNativeEntityUnavailable;
         private bool _loggedNativeBlockCasterCount;
+        private bool _loggedNativeBlockRasterProbe;
+        private bool _loggedVoxelMaskProbe;
         private bool _loggedNativeProjectionMode;
         private bool _loggedNativeReceiverMeshReady;
         private bool _loggedNativeReceiverSkip;
@@ -717,35 +719,46 @@ out vec4 fragColor;
 
 void main()
 {
-    if (shadowPosition.w <= 0.0 || receiverAlpha <= 0.002) discard;
+    if (receiverAlpha <= 0.002) discard;
 
-    vec3 projected = shadowPosition.xyz / shadowPosition.w;
-    if (any(isnan(projected)) || any(isinf(projected))) discard;
-
-    vec2 uv = projected.xy * 0.5 + 0.5;
-    float receiverDepth = projected.z * 0.5 + 0.5;
-
-    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0
-        || receiverDepth < 0.0 || receiverDepth > 1.0) discard;
-
-    float shadowAmount = 0.0;
-    for (int y = -1; y <= 1; y++)
+    // The voxel/DDA mask is already projected into the receiver mesh. It must
+    // remain visible even if the native light-space coordinate is outside the
+    // shadow map or invalid; native projection failure must not discard both.
+    float nativeAlpha = 0.0;
+    if (shadowPosition.w > 0.0)
     {
-        for (int x = -1; x <= 1; x++)
+        vec3 projected = shadowPosition.xyz / shadowPosition.w;
+        if (!any(isnan(projected)) && !any(isinf(projected)))
         {
-            vec2 sampleUv = clamp(
-                uv + vec2(float(x), float(y)) * shadowTexelSize,
-                shadowTexelSize * 0.5,
-                vec2(1.0) - shadowTexelSize * 0.5
-            );
-            float storedDepth = texture(shadowMap, sampleUv).r;
-            shadowAmount += receiverDepth - depthBias > storedDepth ? 1.0 : 0.0;
+            vec2 uv = projected.xy * 0.5 + 0.5;
+            float receiverDepth = projected.z * 0.5 + 0.5;
+            bool insideNativeMap =
+                uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0
+                && receiverDepth >= 0.0 && receiverDepth <= 1.0;
+
+            if (insideNativeMap)
+            {
+                float shadowAmount = 0.0;
+                for (int y = -1; y <= 1; y++)
+                {
+                    for (int x = -1; x <= 1; x++)
+                    {
+                        vec2 sampleUv = clamp(
+                            uv + vec2(float(x), float(y)) * shadowTexelSize,
+                            shadowTexelSize * 0.5,
+                            vec2(1.0) - shadowTexelSize * 0.5
+                        );
+                        float storedDepth = texture(shadowMap, sampleUv).r;
+                        shadowAmount += receiverDepth - depthBias > storedDepth ? 1.0 : 0.0;
+                    }
+                }
+
+                shadowAmount /= 9.0;
+                nativeAlpha = shadowAmount * receiverAlpha * shadowOpacity;
+            }
         }
     }
 
-    shadowAmount /= 9.0;
-    // Both masks share one receiver plane when the two user options are selected.
-    float nativeAlpha = shadowAmount * receiverAlpha * shadowOpacity;
     float voxelAlpha = clamp(voxelShadowAmount, 0.0, 1.0)
         * receiverAlpha * voxelShadowOpacity;
     float alpha = clamp(max(nativeAlpha, voxelAlpha), 0.0, 0.85);
@@ -1412,7 +1425,18 @@ void main()
                 // program. Configure it again whether entity rendering ran or was
                 // skipped, then always rasterize cached block silhouettes.
                 ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);
-                DrawBlockShadowCasters(blockProgram, renderOrigin, render);
+                int renderedBlockMeshes;
+                int skippedBlockMeshes;
+                DrawBlockShadowCasters(
+                    blockProgram, renderOrigin, render,
+                    out renderedBlockMeshes, out skippedBlockMeshes);
+                if (!_loggedNativeBlockRasterProbe && _blockShadowCasters.Count > 0)
+                {
+                    _api.Logger.Notification(
+                        "[CARL Shadows] Native block raster probe: cached={0}, mesh draw calls={1}, skipped without geometry={2}.",
+                        _blockShadowCasters.Count, renderedBlockMeshes, skippedBlockMeshes);
+                    _loggedNativeBlockRasterProbe = true;
+                }
                 blockProgram.Stop();
 
                 // Save the exact camera origin paired with this map. The player/camera
@@ -1523,20 +1547,36 @@ void main()
         private void DrawBlockShadowCasters(
             IShaderProgram blockProgram,
             Vec3d renderOrigin,
-            IRenderAPI render)
+            IRenderAPI render,
+            out int renderedMeshes,
+            out int skippedWithoutGeometry)
         {
+            renderedMeshes = 0;
+            skippedWithoutGeometry = 0;
             for (int i = 0; i < _blockShadowCasters.Count; i++)
             {
                 BlockShadowCaster caster = _blockShadowCasters[i];
-                if (caster.Block == null) continue;
+                if (caster.Block == null)
+                {
+                    skippedWithoutGeometry++;
+                    continue;
+                }
 
                 MultiTextureMeshRef mesh;
                 if (!_blockShadowMeshes.TryGetValue(caster.Block.Id, out mesh) || mesh == null)
                 {
                     MeshData blockMeshData = _api.TesselatorManager.GetDefaultBlockMesh(caster.Block);
-                    if (blockMeshData == null || blockMeshData.VerticesCount <= 0) continue;
+                    if (blockMeshData == null || blockMeshData.VerticesCount <= 0)
+                    {
+                        skippedWithoutGeometry++;
+                        continue;
+                    }
                     mesh = render.UploadMultiTextureMesh(blockMeshData);
-                    if (mesh == null) continue;
+                    if (mesh == null)
+                    {
+                        skippedWithoutGeometry++;
+                        continue;
+                    }
                     _blockShadowMeshes[caster.Block.Id] = mesh;
                 }
 
@@ -1545,6 +1585,7 @@ void main()
                     (float)(caster.Y - renderOrigin.Y),
                     (float)(caster.Z - renderOrigin.Z));
                 render.RenderMultiTextureMesh(mesh, "tex2d");
+                renderedMeshes++;
             }
         }
 
@@ -1830,6 +1871,23 @@ void main()
         private void FinishTerrainShadowBuild(TerrainBuildState build)
         {
             long meshStart = Stopwatch.GetTimestamp();
+            if (!_loggedVoxelMaskProbe)
+            {
+                int activeVoxelCells = 0;
+                float maximumVoxelMask = 0f;
+                for (int i = 0; i < build.RawShadowMask.Length; i++)
+                {
+                    float value = build.RawShadowMask[i];
+                    if (value > 0.001f) activeVoxelCells++;
+                    maximumVoxelMask = Math.Max(maximumVoxelMask, value);
+                }
+                _api.Logger.Notification(
+                    "[CARL Shadows] Voxel receiver mask probe: enabled={0}, active cells={1}/{2}, max strength={3:F3}.",
+                    _useVoxelTerrainShadows, activeVoxelCells,
+                    build.RawShadowMask.Length, maximumVoxelMask);
+                _loggedVoxelMaskProbe = true;
+            }
+
             MeshData meshData = _useVoxelTerrainShadows && !_useNativeSilhouetteShadows
                 ? BuildTerrainMesh(build) : null;
             MeshData receiverData = _useNativeSilhouetteShadows
