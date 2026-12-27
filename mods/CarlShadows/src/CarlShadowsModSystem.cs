@@ -1220,7 +1220,7 @@ void main()
                 blockProgram.Stop();
 
                 // Save the exact camera origin paired with this map. The player/camera
-                // can move before the next 66 ms update; the receiver shader compensates.
+                // can move before the next 33 ms map refresh; the receiver shader compensates.
                 _shadowMapCameraX = camera.X;
                 _shadowMapCameraY = camera.Y;
                 _shadowMapCameraZ = camera.Z;
