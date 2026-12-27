@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Hybrid terrain shadows for Vintage Story 1.22.8 using native animated entity and alpha-tested block silhouettes in a private 1024x1024 depth framebuffer. Smooths solar direction changes and reduces terrain fallback angular snap to approximately 0.26 degrees, with stable camera-relative projection, 30 Hz refresh, PCF receiver and GLES depth fallbacks.",
+  "description": "Hybrid terrain shadows for Vintage Story 1.22.8 using native animated entity and alpha-tested block silhouettes in a private 1024x1024 depth framebuffer. Fixes Chunkshadowmap uniform compatibility and GLES engine shader transitions, with camera-stable projection, smoothed solar direction, stable caster selection, 30 Hz refresh, PCF receiver and GLES depth format fallbacks.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
