@@ -290,11 +290,13 @@ void main()
         private bool _loggedNativeShadowFailure;
         private bool _loggedNativeShadowReady;
         private bool _loggedNativeEntityCount;
+        private bool _loggedNativeBlockCasterCount;
         private bool _loggedSurfaceHeightProbe;
         private bool _receiverShaderRebuildPending;
         private bool _loggedReceiverShaderFailure;
         private bool _nativeShadowMapUnavailable;
         private bool _nativeShadowMapValid;
+        private float _shadowMapSunY = float.NaN;
         private long _nextShaderRetryMs;
         private long _nextReceiverShaderRetryMs;
         private long _lastNativeShadowRefreshMs;
@@ -317,7 +319,7 @@ void main()
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
             _useNativeSilhouetteShadows = useNativeSilhouetteShadows;
             _useVoxelTerrainShadows = useVoxelTerrainShadows;
-            CreateShader();
+            if (_useVoxelTerrainShadows) CreateShader();
 
             if (_useNativeSilhouetteShadows)
             {
@@ -380,7 +382,7 @@ void main()
             // The engine may already have disposed registered shader programs.
             // Keep the framebuffer and uploaded meshes, but rebuild our receiver shader.
             _program = null;
-            _shaderRebuildPending = true;
+            _shaderRebuildPending = _useVoxelTerrainShadows;
             _nextShaderRetryMs = 0;
             _silhouetteReceiverProgram = null;
             _receiverShaderRebuildPending = true;
@@ -430,7 +432,7 @@ void main()
             if (_disposed || stage != EnumRenderStage.Opaque) return;
 
             long frameNow = _api.ElapsedMilliseconds;
-            if (_program == null || _shaderRebuildPending)
+            if (_useVoxelTerrainShadows && (_program == null || _shaderRebuildPending))
             {
                 if (frameNow < _nextShaderRetryMs) return;
                 _shaderRebuildPending = false;
@@ -453,7 +455,7 @@ void main()
                 }
             }
 
-            if (_program == null) return;
+            if (_useVoxelTerrainShadows && _program == null) return;
 
             try
             {
@@ -602,28 +604,30 @@ void main()
                 if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;
 
                 IRenderAPI render = _api.Render;
-                _program.Use();
-                _program.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
-                _program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
-                _program.Uniform("shadowOpacity", _shadowOpacity);
-
-                render.GLEnableDepthTest();
-                render.GLDepthMask(false);
-                render.GlToggleBlend(true, EnumBlendMode.Standard);
-
-                if (_terrainShadowMesh != null)
+                if (_useVoxelTerrainShadows && _terrainShadowMesh != null)
                 {
+                    if (_program == null) return;
+
+                    _program.Use();
+                    _program.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
+                    _program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
+                    _program.Uniform("shadowOpacity", _shadowOpacity);
+
+                    render.GLEnableDepthTest();
+                    render.GLDepthMask(false);
+                    render.GlToggleBlend(true, EnumBlendMode.Standard);
+
                     float[] terrainModel = IdentityMatrix();
                     terrainModel[12] = (float)(_meshOriginX - player.CameraPos.X);
                     terrainModel[13] = (float)(_meshOriginY - player.CameraPos.Y);
                     terrainModel[14] = (float)(_meshOriginZ - player.CameraPos.Z);
                     _program.UniformMatrix("modelMatrix", terrainModel);
                     render.RenderMesh(_terrainShadowMesh);
-                }
 
-                render.GlToggleBlend(false, EnumBlendMode.Standard);
-                render.GLDepthMask(true);
-                _program.Stop();
+                    render.GlToggleBlend(false, EnumBlendMode.Standard);
+                    render.GLDepthMask(true);
+                    _program.Stop();
+                }
 
                 if (_useNativeSilhouetteShadows)
                     DrawNativeShadowReceiver(player, render);
@@ -751,19 +755,18 @@ void main()
 
         private void CreateSilhouetteFramebuffer()
         {
-            // DepthComponent24 is core in OpenGL ES 3.x; DepthComponent16 is
-            // the broadest fallback. Some GLES wrappers expose DepthComponent32
-            // only when GL_OES_depth32 is present.
+            // Prefer GLES 3.x mandatory formats first. DepthComponent32 is
+            // retained as a compatibility fallback for desktop/wrapper contexts.
             EnumTextureInternalFormat[] depthFormats = new EnumTextureInternalFormat[]
             {
-                EnumTextureInternalFormat.DepthComponent32,
                 (EnumTextureInternalFormat)33190, // GL_DEPTH_COMPONENT24
+                EnumTextureInternalFormat.DepthComponent32,
                 (EnumTextureInternalFormat)33189  // GL_DEPTH_COMPONENT16
             };
             string[] formatNames = new string[]
             {
-                "DepthComponent32",
                 "DepthComponent24",
+                "DepthComponent32",
                 "DepthComponent16"
             };
             List<string> failures = new List<string>();
@@ -1078,9 +1081,10 @@ void main()
                     _loggedNativeEntityCount = true;
                 }
 
-                // Draw the nearby non-cubic block meshes using the same atlas alpha
-                // test and vertex-warp uniforms that the engine's native pass uses.
-                blockProgram.Use();
+                // The entity preparation renderer may have changed uniforms on the
+                // shared Chunkshadowmap program. Restore the complete light-pass state
+                // before drawing cached block meshes.
+                ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);
                 DrawBlockShadowCasters(blockProgram, camera, render);
                 blockProgram.Stop();
 
@@ -1092,6 +1096,7 @@ void main()
                 for (int i = 0; i < 16; i++)
                     _lastLightViewProjection[i] = lightViewProjection[i];
                 _nativeShadowMapValid = true;
+                _shadowMapSunY = sunY;
 
                 if (!_loggedNativeShadowReady)
                 {
@@ -1335,8 +1340,9 @@ void main()
                     1f / ShadowMapResolution, 1f / ShadowMapResolution);
                 // Smaller bias keeps the projected silhouette attached to the
                 // receiving surface instead of appearing detached above the floor.
+                float mapSunY = float.IsNaN(_shadowMapSunY) ? 0.5f : _shadowMapSunY;
                 float depthBias = 0.00025f
-                    + (1f - Math.Max(0f, Math.Min(1f, _lastSunY))) * 0.00025f;
+                    + (1f - Math.Max(0f, Math.Min(1f, mapSunY))) * 0.00025f;
                 program.Uniform("depthBias", depthBias);
                 program.BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0);
 
@@ -1487,6 +1493,14 @@ void main()
             }
             _blockShadowCasters.Clear();
             _blockShadowCasters.AddRange(build.BlockCasters);
+            if (_useNativeSilhouetteShadows && !_loggedNativeBlockCasterCount
+                && _blockShadowCasters.Count > 0)
+            {
+                _api.Logger.Notification(
+                    "[CARL Shadows] Native block silhouette casters cached after terrain build: {0}.",
+                    _blockShadowCasters.Count);
+                _loggedNativeBlockCasterCount = true;
+            }
             _meshOriginX = build.OriginX;
             _meshOriginY = build.OriginY;
             _meshOriginZ = build.OriginZ;
