@@ -225,6 +225,12 @@ void main()
         private readonly Dictionary<int, MultiTextureMeshRef> _blockShadowMeshes =
             new Dictionary<int, MultiTextureMeshRef>(32);
         private readonly float[] _lastLightViewProjection = IdentityMatrix();
+        // The shadow map is rendered in a camera-relative coordinate frame.
+        // Keep that origin so the receiver can compensate for camera movement
+        // between shadow-map refreshes.
+        private double _shadowMapCameraX;
+        private double _shadowMapCameraY;
+        private double _shadowMapCameraZ;
         private TerrainBuildState _terrainBuild;
         private readonly Dictionary<long, int> _entityGroundHeightCache =
             new Dictionary<long, int>(2048);
@@ -253,6 +259,7 @@ void main()
         private bool _loggedGraphicsRuntime;
         private bool _loggedNativeShadowFailure;
         private bool _loggedNativeShadowReady;
+        private bool _loggedNativeEntityCount;
         private bool _receiverShaderRebuildPending;
         private bool _loggedReceiverShaderFailure;
         private bool _nativeShadowMapUnavailable;
@@ -561,6 +568,7 @@ uniform mat4 projectionMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 modelMatrix;
 uniform mat4 lightViewProjection;
+uniform vec3 shadowOriginOffset;
 
 out vec4 shadowPosition;
 out float receiverAlpha;
@@ -568,7 +576,8 @@ out float receiverAlpha;
 void main()
 {
     vec4 worldPosition = modelMatrix * vec4(vertexPosition, 1.0);
-    shadowPosition = lightViewProjection * worldPosition;
+    shadowPosition = lightViewProjection
+        * vec4(worldPosition.xyz + shadowOriginOffset, worldPosition.w);
     receiverAlpha = vertexColor.a;
     gl_Position = projectionMatrix * viewMatrix * worldPosition;
 }";
@@ -580,6 +589,7 @@ in float receiverAlpha;
 uniform sampler2D shadowMap;
 uniform vec2 shadowTexelSize;
 uniform float shadowOpacity;
+uniform float depthBias;
 
 out vec4 fragColor;
 
@@ -595,7 +605,6 @@ void main()
         || receiverDepth < 0.0 || receiverDepth > 1.0) discard;
 
     float shadowAmount = 0.0;
-    const float depthBias = 0.0014;
     for (int y = -1; y <= 1; y++)
     {
         for (int x = -1; x <= 1; x++)
@@ -908,6 +917,8 @@ void main()
                     ? new float[] { 0f, 0f, 1f }
                     : new float[] { 0f, 1f, 0f };
 
+                // EntityRenderer.ModelMat is camera-relative. The light camera must
+                // use the same world-axis-relative origin, not an absolute world origin.
                 Mat4f.LookAt(lightView, eye, target, up);
                 Mat4f.Ortho(
                     lightProjection,
@@ -934,73 +945,44 @@ void main()
                 modelViewPushed = true;
                 render.PMatrix.Push(ToDoubleMatrix(lightProjection));
                 projectionPushed = true;
-                entityProgram = render.GetEngineShader(EnumShaderProgram.Shadowmapentityanimated);
-                if (entityProgram != null)
-                {
-                    entityProgram.Use();
-                    entityProgram.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
-                    entityProgram.Uniform("addRenderFlags", 0);
-                    RenderEntitySilhouettes(player, entityProgram, deltaTime);
-                    entityProgram.Stop();
-                }
-                else
-                {
-                    throw new InvalidOperationException("Vintage Story did not provide Shadowmapentityanimated.");
-                }
 
+                // The native renderer uses Chunkshadowmap while DoRender3DOpaque()
+                // prepares the model matrix and draws held items/attachments. It then
+                // switches to Shadowmapentityanimated for the skinned body mesh.
                 blockProgram = render.GetEngineShader(EnumShaderProgram.Chunkshadowmap);
-                if (blockProgram != null)
-                {
-                    blockProgram.Use();
-                    blockProgram.UniformMatrix("mvpMatrix", lightViewProjection);
-                    blockProgram.Uniform(
-                        "subpixelPaddingX", _api.BlockTextureAtlas.SubPixelPaddingX);
-                    blockProgram.Uniform(
-                        "subpixelPaddingY", _api.BlockTextureAtlas.SubPixelPaddingY);
-                    blockProgram.Uniform("playerpos",
-                        (float)camera.X, (float)camera.Y, (float)camera.Z);
-                    blockProgram.Uniform("windWaveIntensity", render.ShaderUniforms.WindWaveIntensity);
-                    blockProgram.Uniform("windWaveCounter", render.ShaderUniforms.WindWaveCounter);
-                    blockProgram.Uniform("windWaveCounterHighFreq", render.ShaderUniforms.WindWaveCounterHighFreq);
-                    blockProgram.Uniform("waterWaveCounter", render.ShaderUniforms.WaterWaveCounter);
-                    blockProgram.Uniform("windSpeed", render.ShaderUniforms.WindSpeed);
-                    blockProgram.Uniform("timeCounter", render.ShaderUniforms.TimeCounter);
-                    blockProgram.Uniform("globalWarpIntensity", render.ShaderUniforms.GlobalWorldWarp);
-                    blockProgram.Uniform("glitchWaviness", render.ShaderUniforms.GlitchWaviness);
-                    blockProgram.Uniform("perceptionEffectId", render.ShaderUniforms.PerceptionEffectId);
-                    blockProgram.Uniform("perceptionEffectIntensity", render.ShaderUniforms.PerceptionEffectIntensity);
-                    blockProgram.Uniform("addRenderFlags", 0);
-                    blockProgram.Uniform("dontWarpVertices", 0);
-
-                    for (int i = 0; i < _blockShadowCasters.Count; i++)
-                    {
-                        BlockShadowCaster caster = _blockShadowCasters[i];
-                        if (caster.Block == null) continue;
-
-                        MultiTextureMeshRef mesh;
-                        if (!_blockShadowMeshes.TryGetValue(caster.Block.Id, out mesh) || mesh == null)
-                        {
-                            MeshData blockMeshData = _api.TesselatorManager.GetDefaultBlockMesh(caster.Block);
-                            if (blockMeshData == null || blockMeshData.VerticesCount <= 0) continue;
-                            mesh = render.UploadMultiTextureMesh(blockMeshData);
-                            if (mesh == null) continue;
-                            _blockShadowMeshes[caster.Block.Id] = mesh;
-                        }
-
-                        blockProgram.Uniform("origin",
-                            (float)(caster.X - camera.X),
-                            (float)(caster.Y - camera.Y),
-                            (float)(caster.Z - camera.Z));
-                        render.RenderMultiTextureMesh(mesh, "tex2d");
-                    }
-
-                    blockProgram.Stop();
-                }
-                else
-                {
+                entityProgram = render.GetEngineShader(EnumShaderProgram.Shadowmapentityanimated);
+                if (blockProgram == null)
                     throw new InvalidOperationException("Vintage Story did not provide Chunkshadowmap.");
-                }
+                if (entityProgram == null)
+                    throw new InvalidOperationException("Vintage Story did not provide Shadowmapentityanimated.");
 
+                ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);
+                entityProgram.Use();
+                entityProgram.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
+                entityProgram.Uniform("addRenderFlags", 0);
+
+                int renderedEntities = RenderEntitySilhouettes(
+                    player, entityProgram, blockProgram, deltaTime);
+                if (!_loggedNativeEntityCount)
+                {
+                    _api.Logger.Notification(
+                        "[CARL Shadows] Animated entity silhouette casters rendered: {0} (limit {1}).",
+                        renderedEntities, MaxEntityShadows);
+                    _loggedNativeEntityCount = true;
+                }
+                entityProgram.Stop();
+
+                // Draw the nearby non-cubic block meshes using the same atlas alpha
+                // test and vertex-warp uniforms that the engine's native pass uses.
+                blockProgram.Use();
+                DrawBlockShadowCasters(blockProgram, camera, render);
+                blockProgram.Stop();
+
+                // Save the exact camera origin paired with this map. The player/camera
+                // can move before the next 66 ms update; the receiver shader compensates.
+                _shadowMapCameraX = camera.X;
+                _shadowMapCameraY = camera.Y;
+                _shadowMapCameraZ = camera.Z;
                 for (int i = 0; i < 16; i++)
                     _lastLightViewProjection[i] = lightViewProjection[i];
                 _nativeShadowMapValid = true;
@@ -1015,6 +997,7 @@ void main()
             }
             catch (Exception exception)
             {
+                _nativeShadowMapValid = false;
                 if (!_loggedNativeShadowFailure)
                 {
                     _api.Logger.Warning(
@@ -1046,13 +1029,70 @@ void main()
             }
         }
 
-        private void RenderEntitySilhouettes(
+        private void ConfigureChunkShadowProgram(
+            IShaderProgram blockProgram,
+            float[] lightViewProjection,
+            Vec3d camera,
+            IRenderAPI render)
+        {
+            blockProgram.Use();
+            blockProgram.UniformMatrix("mvpMatrix", lightViewProjection);
+            blockProgram.Uniform(
+                "subpixelPaddingX", _api.BlockTextureAtlas.SubPixelPaddingX);
+            blockProgram.Uniform(
+                "subpixelPaddingY", _api.BlockTextureAtlas.SubPixelPaddingY);
+            blockProgram.Uniform("playerpos",
+                (float)camera.X, (float)camera.Y, (float)camera.Z);
+            blockProgram.Uniform("windWaveIntensity", render.ShaderUniforms.WindWaveIntensity);
+            blockProgram.Uniform("windWaveCounter", render.ShaderUniforms.WindWaveCounter);
+            blockProgram.Uniform("windWaveCounterHighFreq", render.ShaderUniforms.WindWaveCounterHighFreq);
+            blockProgram.Uniform("waterWaveCounter", render.ShaderUniforms.WaterWaveCounter);
+            blockProgram.Uniform("windSpeed", render.ShaderUniforms.WindSpeed);
+            blockProgram.Uniform("timeCounter", render.ShaderUniforms.TimeCounter);
+            blockProgram.Uniform("globalWarpIntensity", render.ShaderUniforms.GlobalWorldWarp);
+            blockProgram.Uniform("glitchWaviness", render.ShaderUniforms.GlitchWaviness);
+            blockProgram.Uniform("perceptionEffectId", render.ShaderUniforms.PerceptionEffectId);
+            blockProgram.Uniform("perceptionEffectIntensity", render.ShaderUniforms.PerceptionEffectIntensity);
+            blockProgram.Uniform("addRenderFlags", 0);
+            blockProgram.Uniform("dontWarpVertices", 0);
+        }
+
+        private void DrawBlockShadowCasters(
+            IShaderProgram blockProgram,
+            Vec3d camera,
+            IRenderAPI render)
+        {
+            for (int i = 0; i < _blockShadowCasters.Count; i++)
+            {
+                BlockShadowCaster caster = _blockShadowCasters[i];
+                if (caster.Block == null) continue;
+
+                MultiTextureMeshRef mesh;
+                if (!_blockShadowMeshes.TryGetValue(caster.Block.Id, out mesh) || mesh == null)
+                {
+                    MeshData blockMeshData = _api.TesselatorManager.GetDefaultBlockMesh(caster.Block);
+                    if (blockMeshData == null || blockMeshData.VerticesCount <= 0) continue;
+                    mesh = render.UploadMultiTextureMesh(blockMeshData);
+                    if (mesh == null) continue;
+                    _blockShadowMeshes[caster.Block.Id] = mesh;
+                }
+
+                blockProgram.Uniform("origin",
+                    (float)(caster.X - camera.X),
+                    (float)(caster.Y - camera.Y),
+                    (float)(caster.Z - camera.Z));
+                render.RenderMultiTextureMesh(mesh, "tex2d");
+            }
+        }
+
+        private int RenderEntitySilhouettes(
             EntityPlayer localPlayer,
             IShaderProgram shadowProgram,
+            IShaderProgram preparationProgram,
             float deltaTime)
         {
             IClientWorldAccessor clientWorld = _api.World as IClientWorldAccessor;
-            if (clientWorld == null || localPlayer == null) return;
+            if (clientWorld == null || localPlayer == null) return 0;
 
             Vec3d camera = localPlayer.CameraPos;
             double searchRadius = GridRadius + 12.0;
@@ -1074,7 +1114,29 @@ void main()
                 }
             }
 
+            // Stable nearest-first order prevents an unordered world entity list from
+            // making shadows jump between mobs when the eight-caster budget is reached.
+            candidates.Sort((left, right) =>
+            {
+                if (ReferenceEquals(left, localPlayer)) return -1;
+                if (ReferenceEquals(right, localPlayer)) return 1;
+
+                double leftX = left.Pos.X - localPlayer.Pos.X;
+                double leftY = left.Pos.Y - localPlayer.Pos.Y;
+                double leftZ = left.Pos.Z - localPlayer.Pos.Z;
+                double rightX = right.Pos.X - localPlayer.Pos.X;
+                double rightY = right.Pos.Y - localPlayer.Pos.Y;
+                double rightZ = right.Pos.Z - localPlayer.Pos.Z;
+                double leftDistance = leftX * leftX + leftY * leftY + leftZ * leftZ;
+                double rightDistance = rightX * rightX + rightY * rightY + rightZ * rightZ;
+                int distanceOrder = leftDistance.CompareTo(rightDistance);
+                return distanceOrder != 0
+                    ? distanceOrder
+                    : left.EntityId.CompareTo(right.EntityId);
+            });
+
             int rendered = 0;
+            float renderDelta = Math.Min(0.05f, Math.Max(0f, deltaTime));
             for (int i = 0; i < candidates.Count && rendered < MaxEntityShadows; i++)
             {
                 Entity entity = candidates[i];
@@ -1083,7 +1145,8 @@ void main()
                 bool isLocalPlayer = ReferenceEquals(entity, localPlayer);
                 bool isPlayer = entity is EntityPlayer;
                 if (!isLocalPlayer && !isPlayer && !entity.IsCreature) continue;
-                if (!isLocalPlayer && !entity.IsRendered) continue;
+                // Do not require entity.IsRendered: that flag follows the main camera
+                // frustum and used to make a nearby mob lose its shadow while off-screen.
                 if (entity.Properties == null || entity.Properties.Client == null) continue;
 
                 double dx = entity.Pos.X - localPlayer.Pos.X;
@@ -1095,19 +1158,34 @@ void main()
 
                 try
                 {
+                    // Native EntityShapeRenderer uses the chunk shadow shader for the
+                    // preparation pass (held items/attachments) and the animated entity
+                    // shader only for the skinned body mesh.
+                    preparationProgram.Use();
+                    renderer.DoRender3DOpaque(renderDelta, true);
+                    preparationProgram.Stop();
+
                     shadowProgram.Use();
-                    renderer.DoRender3DOpaque(Math.Min(0.1f, Math.Max(0f, deltaTime)), true);
-                    shadowProgram.Use();
-                    renderer.DoRender3DOpaqueBatched(Math.Min(0.1f, Math.Max(0f, deltaTime)), true);
+                    renderer.DoRender3DOpaqueBatched(renderDelta, true);
+                    shadowProgram.Stop();
                     rendered++;
                 }
                 catch (Exception exception)
                 {
+                    try
+                    {
+                        preparationProgram.Stop();
+                        shadowProgram.Stop();
+                    }
+                    catch { }
+
                     _api.Logger.Debug(
                         "[CARL Shadows] Could not rasterize entity {0} ({1}) into the silhouette map: {2}",
                         entity.EntityId, entity.Code, exception.Message);
                 }
             }
+
+            return rendered;
         }
 
         private void DrawNativeShadowReceiver(EntityPlayer player, IRenderAPI render)
@@ -1128,9 +1206,18 @@ void main()
                 model[14] = (float)(_meshOriginZ - player.CameraPos.Z);
                 program.UniformMatrix("modelMatrix", model);
                 program.UniformMatrix("lightViewProjection", _lastLightViewProjection);
+                program.Uniform("shadowOriginOffset",
+                    (float)(player.CameraPos.X - _shadowMapCameraX),
+                    (float)(player.CameraPos.Y - _shadowMapCameraY),
+                    (float)(player.CameraPos.Z - _shadowMapCameraZ));
                 program.Uniform("shadowOpacity", Math.Min(0.80f, _shadowOpacity * 1.35f));
                 program.Uniform("shadowTexelSize",
                     1f / ShadowMapResolution, 1f / ShadowMapResolution);
+                // Smaller bias keeps the projected silhouette attached to the
+                // receiving surface instead of appearing detached above the floor.
+                float depthBias = 0.00025f
+                    + (1f - Math.Max(0f, Math.Min(1f, _lastSunY))) * 0.00025f;
+                program.Uniform("depthBias", depthBias);
                 program.BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0);
 
                 render.GLEnableDepthTest();
