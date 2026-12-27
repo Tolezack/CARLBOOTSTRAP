@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Adds an in-game CARL Shadows settings GUI (F7 by default, configurable in Controls) with live Native/Voxel/terrain refresh intervals, per-camera-frame Native capture, diagnostics and Native debug view. Keeps Voxel fallback casting for nearby entities and non-cubic/partial blocks, shape-projected player/creature shadows, DDA collision-volume and cross-plant tests, independent Native/Voxel masks, GLES 3.0 shaders, stable texel anchor, weighted 3x3 PCF and double-buffered 1024x1024 depth maps. Voxel projections remain geometric approximations; exact textured mesh silhouettes use Native. No APK changes.",
+  "description": "Adds an in-game CARL Shadows settings GUI (F7 by default, configurable in Controls) with live Native/Voxel/terrain refresh intervals, per-camera-frame Native capture, diagnostics and Native debug view. Keeps Voxel fallback casting for nearby entities and non-cubic/partial blocks, shape-projected player/creature shadows, DDA collision-volume and cross-plant tests, and independent voxel shadow masks; voxel/DDA shadows remain visible when native map projection is unavailable. Uses Vintage Story Chunkshadowmap uniform compatibility, GLES 3.0 shaders, stable texel anchor, weighted 3x3 PCF and double-buffered 1024x1024 depth maps, with 30 Hz refresh for animated entity capture. Voxel projections remain geometric approximations; exact textured mesh silhouettes use Native. No APK changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
