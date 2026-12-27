@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Hybrid terrain shadows for Vintage Story 1.22.8 using native animated entity and alpha-tested block silhouettes in a private 1024x1024 depth framebuffer. Fixes Chunkshadowmap uniform compatibility and GLES engine shader transitions, with camera-stable projection, smoothed solar direction, stable caster selection, 30 Hz refresh, collision-based solid receiver heights, independently switchable native-silhouette and voxel-terrain layers, native-only GL-state isolation, synchronized depth bias and GLES-first depth framebuffer format, local-player attachment depth isolation, current-frame entity interpolation delta and double-buffered native depth maps that preserve the last successful capture.",
+  "description": "Hybrid terrain shadows for Vintage Story 1.22.8 using native animated entity and alpha-tested block silhouettes in a private 1024x1024 depth framebuffer. Fixes Chunkshadowmap uniform compatibility and GLES engine shader transitions, with camera-stable projection, smoothed solar direction, stable caster selection, 30 Hz refresh, collision-based solid receiver heights, independently switchable native-silhouette and voxel-terrain layers, native-only GL-state isolation, synchronized depth bias and GLES-first depth framebuffer format, local-player attachment depth isolation, current-frame entity interpolation delta and double-buffered native depth maps that preserve the last successful capture. Native light-space texel-snapped projection and incomplete entity-capture rejection that preserves the last successful depth map. Full depth-buffer clearing with depth writes enabled and scissor disabled, plus reduced native receiver lift.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.10",
+  "version": "0.6.11",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"

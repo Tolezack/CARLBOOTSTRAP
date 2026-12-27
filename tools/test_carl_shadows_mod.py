@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.10 native silhouette capture stability and GLES compatibility."""
+"""Validate CARL Shadows 0.6.11 texel-snapped native silhouette capture stability and GLES compatibility."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.10"
+    assert info["version"] == "0.6.11"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -58,7 +58,8 @@ def main() -> None:
         "preparationProgram.Use()", "renderer.DoRender3DOpaque(renderDelta, true)",
         "renderer.DoRender3DOpaqueBatched(renderDelta, true)",
         "int renderedEntities = RenderEntitySilhouettes(",
-        "player, entityProgram, blockProgram, renderDeltaTime);",
+        "player, entityProgram, blockProgram, renderDeltaTime,",
+        "out localPlayerRendered, out allEntityCastersSucceeded);",
         "float renderDeltaTime = Math.Min(0.05f, Math.Max(0f, deltaTime));",
         "_silhouetteFramebufferBuild",
         "CreateSilhouetteFramebufferInstance(\"active\", out activeFormat)",
@@ -67,6 +68,16 @@ def main() -> None:
         "_silhouetteFramebuffer = buildFramebuffer;",
         "_silhouetteFramebufferBuild = previousActiveMap;",
         "preserving previous valid map",
+        "CreateTexelSnappedLightCamera(",
+        "Math.Round(", "cameraLightX / texelWorldSize",
+        "cameraLightY / texelWorldSize",
+        "Native shadow texel snapping active",
+        "out bool localPlayerRendered",
+        "out bool allCastersSucceeded",
+        "localPlayerRendered = true",
+        "allCastersSucceeded = false",
+        "Native entity capture was incomplete",
+        "keeping the previous depth map",
         "if (isLocalPlayer) _api.Render.GLDepthMask(false);",
         'RenderMultiTextureMesh(mesh, "tex2d")',
         "GetDefaultBlockMesh(caster.Block)",
@@ -81,6 +92,10 @@ def main() -> None:
         'ReadGlStringSafely("Renderer")', 'ReadGlStringSafely("Vendor")',
         "IsDesktopOpenGl43OrNewer", "GLDepthMask(true)",
         "player.CameraPos", "ShadowMapResolution = 1024",
+        "SilhouetteReceiverHeightOffset = 0.035f",
+        "render.ScissorStack != null",
+        "render.GlScissorFlag(false);",
+        "if (scissorAdjusted) render.GlScissorFlag(restoreScissor);",
         "MaxBlockShadowCasters = 144",
     ):
         assert token in source, f"missing native silhouette/fix behavior: {token}"
@@ -157,6 +172,17 @@ def main() -> None:
     assert "render.CurrentFrameBuffer = previousFramebuffer" in source
     assert "render.PMatrix.Pop()" in source and "render.MvMatrix.Pop()" in source
 
+    # A stale engine scissor or depth-write mask must not clip the private depth clear.
+    clear_method = source.index("private void RebuildNativeShadowMap(")
+    clear_index = source.index("render.ClearFrameBuffer(", clear_method)
+    depth_mask_index = source.rindex("render.GLDepthMask(true);", clear_method, clear_index)
+    scissor_disable_index = source.rindex("render.GlScissorFlag(false);", clear_method, clear_index)
+    assert depth_mask_index < clear_index
+    assert scissor_disable_index < clear_index
+    assert "true,\n                    false);" in source[clear_index:clear_index + 300]
+    assert "if (scissorAdjusted) render.GlScissorFlag(restoreScissor);" in source
+    assert "build.SurfaceHeights[index] + SilhouetteReceiverHeightOffset" in source
+
     # The native shader references preserve real joint transforms and alpha cutout.
     entity_vertex = (REPO / "shaders" / "shadowmapentityanimated.vsh").read_text(encoding="utf-8")
     entity_fragment = (REPO / "shaders" / "shadowmapentityanimated.fsh").read_text(encoding="utf-8")
@@ -213,7 +239,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.10 player attachment-depth isolation, per-frame pose delta, double-buffered native map and GLES depth preference")
+    print("PASS: CARL Shadows 0.6.11 texel snapping, clean full-depth captures, complete entity capture guard and GLES compatibility")
 
 
 if __name__ == "__main__":

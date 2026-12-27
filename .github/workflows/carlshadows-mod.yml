@@ -15,6 +15,7 @@ on:
       - carlshadows-0.6.7-compile-fix-no-apk-on-logs
       - carlshadows-0.6.8-isolate-shadow-layers
       - carlshadows-0.6.9-native-flicker-isolation
+      - carlshadows-0.6.11-texel-stability
     paths:
       - 'mods/CarlShadows/**'
       - 'tools/test_carl_shadows_mod.py'
@@ -96,7 +97,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Fixes Native Silhouette artifacts by excluding camera-attached local-player geometry from depth writes, using the current frame delta for entity interpolation and double-buffering native depth maps so failed captures preserve the last valid shadow. Voxel/DDA and APK unchanged.",
+              "notes": "Stabilizes the private orthographic Native Silhouette map with light-space texel snapping, forces depth writes and disables scissor before clearing the depth attachment, rejects incomplete entity captures and reduces the native receiver lift. Voxel/DDA, game CSM settings and APK unchanged.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

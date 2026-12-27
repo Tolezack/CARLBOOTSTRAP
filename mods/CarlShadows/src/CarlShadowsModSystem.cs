@@ -160,6 +160,7 @@ namespace CarlShadows
         private const float TerrainShadowStrength = 0.96f;
         private const int ShadowMapResolution = 1024;
         private const float ShadowMapRadius = 31f;
+        private const float SilhouetteReceiverHeightOffset = 0.035f;
         private const int BlockCasterRadius = 13;
         private const int MaxBlockShadowCasters = 144;
         private static int _programSequence;
@@ -292,6 +293,7 @@ void main()
         private bool _loggedNativeShadowReady;
         private bool _loggedNativeEntityCount;
         private bool _loggedNativeBlockCasterCount;
+        private bool _loggedShadowTexelSnapping;
         private bool _loggedSurfaceHeightProbe;
         private bool _receiverShaderRebuildPending;
         private bool _loggedReceiverShaderFailure;
@@ -1009,6 +1011,88 @@ void main()
             return result;
         }
 
+        private static void CreateTexelSnappedLightCamera(
+            Vec3d camera,
+            float sunX,
+            float sunY,
+            float sunZ,
+            out float[] eye,
+            out float[] target,
+            out float[] up,
+            out float worldUnitsPerTexel)
+        {
+            // The map is camera-relative, but its world-space sampling grid must not
+            // slide by fractional texels as the camera moves. Snap the camera origin
+            // in the light's XY plane, then use the residual as the light-view offset.
+            up = Math.Abs(sunY) > 0.95f
+                ? new float[] { 0f, 0f, 1f }
+                : new float[] { 0f, 1f, 0f };
+
+            float forwardX = -sunX;
+            float forwardY = -sunY;
+            float forwardZ = -sunZ;
+            float forwardLength = (float)Math.Sqrt(
+                forwardX * forwardX + forwardY * forwardY + forwardZ * forwardZ);
+            if (forwardLength > 0.000001f)
+            {
+                forwardX /= forwardLength;
+                forwardY /= forwardLength;
+                forwardZ /= forwardLength;
+            }
+
+            // Match the right/up basis used by a standard LookAt matrix.
+            float rightX = forwardY * up[2] - forwardZ * up[1];
+            float rightY = forwardZ * up[0] - forwardX * up[2];
+            float rightZ = forwardX * up[1] - forwardY * up[0];
+            float rightLength = (float)Math.Sqrt(
+                rightX * rightX + rightY * rightY + rightZ * rightZ);
+            if (rightLength > 0.000001f)
+            {
+                rightX /= rightLength;
+                rightY /= rightLength;
+                rightZ /= rightLength;
+            }
+
+            float lightUpX = rightY * forwardZ - rightZ * forwardY;
+            float lightUpY = rightZ * forwardX - rightX * forwardZ;
+            float lightUpZ = rightX * forwardY - rightY * forwardX;
+            float lightUpLength = (float)Math.Sqrt(
+                lightUpX * lightUpX + lightUpY * lightUpY + lightUpZ * lightUpZ);
+            if (lightUpLength > 0.000001f)
+            {
+                lightUpX /= lightUpLength;
+                lightUpY /= lightUpLength;
+                lightUpZ /= lightUpLength;
+            }
+
+            double texelWorldSize = (2.0 * ShadowMapRadius) / ShadowMapResolution;
+            double cameraLightX = rightX * camera.X + rightY * camera.Y + rightZ * camera.Z;
+            double cameraLightY = lightUpX * camera.X + lightUpY * camera.Y + lightUpZ * camera.Z;
+            double snappedLightX = Math.Round(
+                cameraLightX / texelWorldSize, MidpointRounding.AwayFromZero) * texelWorldSize;
+            double snappedLightY = Math.Round(
+                cameraLightY / texelWorldSize, MidpointRounding.AwayFromZero) * texelWorldSize;
+
+            // EntityRenderer.ModelMat and Chunkshadowmap origins are camera-relative.
+            // A LookAt target offset of (snapped - camera) makes their projected
+            // world-space texel grid remain fixed until the camera crosses a texel.
+            double offsetX = snappedLightX - cameraLightX;
+            double offsetY = snappedLightY - cameraLightY;
+            target = new float[]
+            {
+                (float)(rightX * offsetX + lightUpX * offsetY),
+                (float)(rightY * offsetX + lightUpY * offsetY),
+                (float)(rightZ * offsetX + lightUpZ * offsetY)
+            };
+            eye = new float[]
+            {
+                target[0] + sunX * 72f,
+                target[1] + sunY * 72f,
+                target[2] + sunZ * 72f
+            };
+            worldUnitsPerTexel = (float)texelWorldSize;
+        }
+
         private void RebuildNativeShadowMap(
             EntityPlayer player,
             float sunX,
@@ -1033,6 +1117,8 @@ void main()
             int previousHeight = render.FrameHeight;
             bool modelViewPushed = false;
             bool projectionPushed = false;
+            bool scissorAdjusted = false;
+            bool restoreScissor = false;
             IShaderProgram entityProgram = null;
             IShaderProgram blockProgram = null;
 
@@ -1043,15 +1129,24 @@ void main()
                 float[] lightView = Mat4f.Create();
                 float[] lightProjection = Mat4f.Create();
                 float[] lightViewProjection = Mat4f.Create();
-                float[] eye = new float[] { sunX * 72f, sunY * 72f, sunZ * 72f };
-                float[] target = new float[] { 0f, 0f, 0f };
-                float[] up = Math.Abs(sunY) > 0.95f
-                    ? new float[] { 0f, 0f, 1f }
-                    : new float[] { 0f, 1f, 0f };
+                float[] eye;
+                float[] target;
+                float[] up;
+                float worldUnitsPerTexel;
+                CreateTexelSnappedLightCamera(
+                    camera, sunX, sunY, sunZ,
+                    out eye, out target, out up, out worldUnitsPerTexel);
 
-                // EntityRenderer.ModelMat is camera-relative. The light camera must
-                // use the same world-axis-relative origin, not an absolute world origin.
+                // EntityRenderer.ModelMat is camera-relative. The snapped light-view
+                // offset converts it back to a stable world-space texel grid.
                 Mat4f.LookAt(lightView, eye, target, up);
+                if (!_loggedShadowTexelSnapping)
+                {
+                    _api.Logger.Notification(
+                        "[CARL Shadows] Native shadow texel snapping active: {0} world units per texel at {1}x{1}.",
+                        worldUnitsPerTexel, ShadowMapResolution);
+                    _loggedShadowTexelSnapping = true;
+                }
                 Mat4f.Ortho(
                     lightProjection,
                     -ShadowMapRadius, ShadowMapRadius,
@@ -1062,14 +1157,22 @@ void main()
                 if (previousShader != null) previousShader.Stop();
                 render.CurrentFrameBuffer = buildFramebuffer;
                 render.GlViewport(0, 0, ShadowMapResolution, ShadowMapResolution);
+
+                // glClear respects depth/color write masks and the scissor test.
+                // A previous engine/mod pass can leave depth writes disabled or a
+                // partial scissor active, which would retain stale silhouettes.
+                render.GLDepthMask(true);
+                restoreScissor = render.ScissorStack != null
+                    && render.ScissorStack.Count > 0;
+                render.GlScissorFlag(false);
+                scissorAdjusted = true;
                 render.ClearFrameBuffer(
                     buildFramebuffer,
                     new float[] { 1f, 1f, 1f, 1f },
                     true,
-                    true);
+                    false);
 
                 render.GLEnableDepthTest();
-                render.GLDepthMask(true);
                 render.GlToggleBlend(false, EnumBlendMode.Standard);
                 render.GlDisableCullFace();
 
@@ -1100,8 +1203,18 @@ void main()
                 // Do not leave the animated shader active while it switches programs.
                 entityProgram.Stop();
 
+                bool localPlayerRendered;
+                bool allEntityCastersSucceeded;
                 int renderedEntities = RenderEntitySilhouettes(
-                    player, entityProgram, blockProgram, renderDeltaTime);
+                    player, entityProgram, blockProgram, renderDeltaTime,
+                    out localPlayerRendered, out allEntityCastersSucceeded);
+                if (!localPlayerRendered || !allEntityCastersSucceeded)
+                {
+                    throw new InvalidOperationException(
+                        "Native entity capture was incomplete (local player rendered: "
+                        + localPlayerRendered + ", all casters succeeded: "
+                        + allEntityCastersSucceeded + "); keeping the previous depth map.");
+                }
                 if (!_loggedNativeEntityCount)
                 {
                     _api.Logger.Notification(
@@ -1118,7 +1231,7 @@ void main()
                 blockProgram.Stop();
 
                 // Save the exact camera origin paired with this map. The player/camera
-                // can move before the next 66 ms update; the receiver shader compensates.
+                // can move before the next 33 ms map refresh; the receiver shader compensates.
                 _shadowMapCameraX = camera.X;
                 _shadowMapCameraY = camera.Y;
                 _shadowMapCameraZ = camera.Z;
@@ -1164,6 +1277,11 @@ void main()
                 catch { }
                 try { render.CurrentFrameBuffer = previousFramebuffer; } catch { }
                 try { render.GlViewport(0, 0, previousWidth, previousHeight); } catch { }
+                try
+                {
+                    if (scissorAdjusted) render.GlScissorFlag(restoreScissor);
+                }
+                catch { }
                 try
                 {
                     render.GLDepthMask(true);
@@ -1237,8 +1355,12 @@ void main()
             EntityPlayer localPlayer,
             IShaderProgram shadowProgram,
             IShaderProgram preparationProgram,
-            float deltaTime)
+            float deltaTime,
+            out bool localPlayerRendered,
+            out bool allCastersSucceeded)
         {
+            localPlayerRendered = false;
+            allCastersSucceeded = true;
             IClientWorldAccessor clientWorld = _api.World as IClientWorldAccessor;
             if (clientWorld == null || localPlayer == null) return 0;
 
@@ -1328,10 +1450,12 @@ void main()
                     renderPhase = "animated body renderer";
                     renderer.DoRender3DOpaqueBatched(renderDelta, true);
                     shadowProgram.Stop();
+                    if (isLocalPlayer) localPlayerRendered = true;
                     rendered++;
                 }
                 catch (Exception exception)
                 {
+                    allCastersSucceeded = false;
                     try
                     {
                         _api.Render.GLDepthMask(true);
@@ -1590,7 +1714,7 @@ void main()
 
                     float x0 = x;
                     float z0 = z;
-                    float y = build.SurfaceHeights[index] + 0.075f - (float)build.OriginY;
+                    float y = build.SurfaceHeights[index] + SilhouetteReceiverHeightOffset - (float)build.OriginY;
                     data.AddVertex(x0, y, z0, 0f, 0f, color);
                     data.AddVertex(x0, y, z0 + 1f, 0f, 0f, color);
                     data.AddVertex(x0 + 1f, y, z0 + 1f, 0f, 0f, color);
