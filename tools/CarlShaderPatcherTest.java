@@ -403,8 +403,8 @@ public final class CarlShaderPatcherTest {
                 + "    return vec4(0.0);\n"
                 + "}\n"
                 + "void main(){\n"
-                + "    vec3 world = unproject(iMvpMatrix * vec4(vec2(0.0), texelFetch(depthTex, ivec2(gl_FragCoord), 0).r * 2.0 - 1.0, 1.0));\n"
-                + "    vec3 liquid = unproject(iMvpMatrix * vec4(vec2(0.0), texelFetch(liquidDepth, ivec2(gl_FragCoord / 4.0), 0).r * 2.0 - 1.0, 1.0));\n"
+                + "    vec3 world = unproject(iMvpMatrix * vec4(ndc, texelFetch(depthTex, ivec2(gl_FragCoord), 0).r * 2.0 - 1.0, 1.0));\n"
+                + "    vec3 liquid = unproject(iMvpMatrix * vec4(ndc, texelFetch(liquidDepth, ivec2(gl_FragCoord / 4.0), 0).r * 2.0 - 1.0, 1.0));\n"
                 + "}\n");
 
         put(assets, "survival/shaders/machinegear.vsh",
