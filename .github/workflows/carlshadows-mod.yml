@@ -79,7 +79,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Optimizes animated entity shadows with a single-pass pose cache and bounded shape metadata; explicitly includes the first-person player, follows BodyYaw, targets 30 Hz updates, reduces terrain height queries and prevents height/neighbor shadow bleed. Keeps Android CS0012 reflection-safe access. No APK rebuild.",
+              "notes": "Fixes deferred animated entity poses by using the animator's exact RootElements, recalculating matrices when CalculateMatrices is deferred without advancing animation time; preserves first-person player shadows, BodyYaw alignment, 30 Hz updates, height-aware terrain filtering and Android-safe reflection. No APK rebuild.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

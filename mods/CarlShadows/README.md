@@ -1,6 +1,13 @@
-# CARL Shadows 0.5.5
+# CARL Shadows 0.5.6
 
 Mod independente de sombras simuladas para Vintage Story 1.22.8.
+
+## Correções da versão 0.5.6
+
+- A coleta das peças do modelo agora prioriza `Animator.RootElements`, usando exatamente os mesmos objetos `ShapeElement` armazenados em `ElementPose.ForElement`. Isso evita perder a animação quando `LoadedShapeForEntity` aponta para outra instância do recurso de forma.
+- Quando o animador ainda não expôs `RootElements`, o mod mantém o fallback para `LoadedShapeForEntity`; se ambos estiverem ausentes, o diagnóstico deixa isso explícito.
+- O mod verifica `CalculateMatrices`. Quando uma otimização adia o cálculo, chama `RecalculateMatrices()` por reflexão, que recompõe as matrizes no quadro de animação atual sem avançar o relógio da animação.
+- O diagnóstico do jogador agora é emitido mesmo quando não existe cache de forma e informa origem do modelo, peças, poses encontradas, correspondências, animações ativas e resultado do recálculo.
 
 ## Correções da versão 0.5.5
 
