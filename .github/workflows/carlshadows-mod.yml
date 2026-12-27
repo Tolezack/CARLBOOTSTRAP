@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: carlshadows-mod-\${{ github.ref }}
+  group: carlshadows-mod-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -130,7 +130,7 @@ jobs:
       - name: Upload downloadable standalone mod
         uses: actions/upload-artifact@v4
         with:
-          name: CARLShadows-\${{ steps.package.outputs.version }}
+          name: CARLShadows-${{ steps.package.outputs.version }}
           path: |
             dist/*.zip
             dist/SHA256SUMS.txt
@@ -143,7 +143,7 @@ jobs:
       - name: Publish standalone mod branch (separate from the APK updater)
         shell: bash
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           PUBLISH_DIR="$(mktemp -d)"
@@ -155,8 +155,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add .
-          git commit -m "Publish CARL Shadows \${{ steps.package.outputs.version }}"
-          git remote add origin "https://x-access-token:\${GH_TOKEN}@github.com/\${GITHUB_REPOSITORY}.git"
+          git commit -m "Publish CARL Shadows ${{ steps.package.outputs.version }}"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           GIT_TERMINAL_PROMPT=0 git push --force origin HEAD:refs/heads/carlshadows-updates
           echo "Published CARL Shadows branch without modifying the APK update branch."
 
@@ -166,9 +166,9 @@ jobs:
           {
             echo "## CARL Shadows standalone package"
             echo
-            echo "- Version: \${{ steps.package.outputs.version }}"
-            echo "- Package: \${{ steps.package.outputs.package }}"
-            echo "- SHA-256: \`\${{ steps.package.outputs.sha256 }}\`"
+            echo "- Version: ${{ steps.package.outputs.version }}"
+            echo "- Package: ${{ steps.package.outputs.package }}"
+            echo "- SHA-256: \`${{ steps.package.outputs.sha256 }}\`"
             echo "- Android APK build: **not run**"
-            echo "- Permanent package branch: [carlshadows-updates](https://github.com/\${GITHUB_REPOSITORY}/tree/carlshadows-updates)"
+            echo "- Permanent package branch: [carlshadows-updates](https://github.com/${GITHUB_REPOSITORY}/tree/carlshadows-updates)"
           } >> "$GITHUB_STEP_SUMMARY"
