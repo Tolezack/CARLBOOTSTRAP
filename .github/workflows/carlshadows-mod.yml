@@ -123,20 +123,7 @@ jobs:
           print("PASS: standalone mod archive structure and SHA-256")
           PY
 
-      - name: Upload downloadable standalone mod
-        uses: actions/upload-artifact@v4
-        with:
-          name: CARLShadows-${{ steps.package.outputs.version }}
-          path: |
-            dist/*.zip
-            dist/SHA256SUMS.txt
-            dist/update.json
-            dist/README.txt
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 90
-
-      - name: Publish standalone mod branch (separate from the APK updater)
+      - name: Publish standalone mod package permanently (separate from the APK updater)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -166,5 +153,6 @@ jobs:
             echo "- Package: ${{ steps.package.outputs.package }}"
             echo "- SHA-256: \`${{ steps.package.outputs.sha256 }}\`"
             echo "- Android APK build: **not run**"
+            echo "- Artifact upload: skipped because GitHub Actions storage quota is full"
             echo "- Permanent package branch: [carlshadows-updates](https://github.com/${GITHUB_REPOSITORY}/tree/carlshadows-updates)"
           } >> "$GITHUB_STEP_SUMMARY"
