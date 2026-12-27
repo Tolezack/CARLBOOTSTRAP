@@ -10,9 +10,9 @@ using Vintagestory.API.MathTools;
 namespace CarlShadows
 {
     /// <summary>
-    /// Client-only simulated shadow renderer. Builds a low-resolution terrain
-    /// occlusion mask and adds soft projected silhouettes for nearby rendered entities.
-    /// It does not read or modify the engine's native shadow-map buffers.
+    /// Client-only shadow renderer. Keeps the inexpensive voxel fallback for solid
+    /// terrain and uses the engine's animated entity and block shadow shaders to
+    /// rasterize actual model/mesh silhouettes into a private depth map.
     /// </summary>
     public sealed class CarlShadowsConfig
     {
@@ -67,8 +67,8 @@ namespace CarlShadows
                 _renderer = new CarlShadowsRenderer(api, opacity);
                 api.Event.ReloadShader += OnReloadShader;
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
-                api.Logger.Notification("[CARL Shadows] Simulated terrain/entity shadows active; opacity {0:F2}. "
-                    + "Native shadow maps are not used by this renderer.", opacity);
+                api.Logger.Notification("[CARL Shadows] Hybrid shadows active; animated entity silhouettes, "
+                    + "alpha-tested block meshes and voxel fallback; opacity {0:F2}.", opacity);
             }
             catch (Exception exception)
             {
@@ -76,6 +76,565 @@ namespace CarlShadows
                 api.Logger.Error("[CARL Shadows] Renderer could not be initialized: {0}", exception);
                 _renderer?.Dispose();
                 _renderer = null;
+            }
+        }
+
+
+        private const string SilhouetteReceiverVertexShader = @"#version 330 core
+layout(location = 0) in vec3 vertexPosition;
+layout(location = 2) in vec4 vertexColor;
+
+uniform mat4 projectionMatrix;
+uniform mat4 viewMatrix;
+uniform mat4 modelMatrix;
+uniform mat4 lightViewProjection;
+
+out vec4 shadowPosition;
+out float receiverAlpha;
+
+void main()
+{
+    vec4 worldPosition = modelMatrix * vec4(vertexPosition, 1.0);
+    shadowPosition = lightViewProjection * worldPosition;
+    receiverAlpha = vertexColor.a;
+    gl_Position = projectionMatrix * viewMatrix * worldPosition;
+}";
+
+        private const string SilhouetteReceiverFragmentShader = @"#version 330 core
+in vec4 shadowPosition;
+in float receiverAlpha;
+
+uniform sampler2D shadowMap;
+uniform vec2 shadowTexelSize;
+uniform float shadowOpacity;
+
+out vec4 fragColor;
+
+void main()
+{
+    if (shadowPosition.w <= 0.0 || receiverAlpha <= 0.002) discard;
+
+    vec3 projected = shadowPosition.xyz / shadowPosition.w;
+    vec2 uv = projected.xy * 0.5 + 0.5;
+    float receiverDepth = projected.z * 0.5 + 0.5;
+
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0
+        || receiverDepth < 0.0 || receiverDepth > 1.0) discard;
+
+    float shadowAmount = 0.0;
+    const float depthBias = 0.0014;
+    for (int y = -1; y <= 1; y++)
+    {
+        for (int x = -1; x <= 1; x++)
+        {
+            float storedDepth = texture(
+                shadowMap,
+                uv + vec2(float(x), float(y)) * shadowTexelSize
+            ).r;
+            shadowAmount += receiverDepth - depthBias > storedDepth ? 1.0 : 0.0;
+        }
+    }
+
+    shadowAmount /= 9.0;
+    float alpha = clamp(shadowAmount * receiverAlpha * shadowOpacity, 0.0, 0.85);
+    if (alpha < 0.004) discard;
+    fragColor = vec4(0.012, 0.016, 0.012, alpha);
+}";
+
+        private void CreateSilhouetteReceiverShader()
+        {
+            IShaderProgram program = null;
+            try
+            {
+                IShader vertex = _api.Shader.NewShader(EnumShaderType.VertexShader);
+                vertex.Code = SilhouetteReceiverVertexShader;
+                IShader fragment = _api.Shader.NewShader(EnumShaderType.FragmentShader);
+                fragment.Code = SilhouetteReceiverFragmentShader;
+
+                program = _api.Shader.NewShaderProgram();
+                program.VertexShader = vertex;
+                program.FragmentShader = fragment;
+
+                string shaderName = "carlshadows-receiver-" +
+                    System.Threading.Interlocked.Increment(ref _programSequence).ToString();
+                _api.Shader.RegisterMemoryShaderProgram(shaderName, program);
+                if (!program.Compile())
+                    throw new InvalidOperationException("The CARL Shadows silhouette receiver shader did not compile.");
+
+                _silhouetteReceiverProgram = program;
+                _receiverShaderRebuildPending = false;
+                _loggedReceiverShaderFailure = false;
+            }
+            catch
+            {
+                try { program?.Dispose(); } catch { }
+                throw;
+            }
+        }
+
+        private void CreateSilhouetteFramebuffer()
+        {
+            FramebufferAttrs attributes = new FramebufferAttrs(
+                "carlshadows-native-silhouette", ShadowMapResolution, ShadowMapResolution);
+            RawTexture colorTexture = new RawTexture
+            {
+                Width = ShadowMapResolution,
+                Height = ShadowMapResolution,
+                PixelInternalFormat = EnumTextureInternalFormat.Rgba8,
+                PixelFormat = EnumTexturePixelFormat.Rgba,
+                MinFilter = EnumTextureFilter.Nearest,
+                MagFilter = EnumTextureFilter.Nearest
+            };
+            RawTexture depthTexture = new RawTexture
+            {
+                Width = ShadowMapResolution,
+                Height = ShadowMapResolution,
+                PixelInternalFormat = EnumTextureInternalFormat.DepthComponent32,
+                PixelFormat = EnumTexturePixelFormat.DepthComponent,
+                MinFilter = EnumTextureFilter.Nearest,
+                MagFilter = EnumTextureFilter.Nearest
+            };
+
+            attributes.Attachments = new FramebufferAttrsAttachment[]
+            {
+                new FramebufferAttrsAttachment
+                {
+                    Texture = colorTexture,
+                    AttachmentType = EnumFramebufferAttachment.ColorAttachment0
+                },
+                new FramebufferAttrsAttachment
+                {
+                    Texture = depthTexture,
+                    AttachmentType = EnumFramebufferAttachment.DepthAttachment
+                }
+            };
+
+            FrameBufferRef framebuffer = _api.Render.CreateFrameBuffer(attributes);
+            if (framebuffer == null || framebuffer.DepthTextureId <= 0)
+                throw new InvalidOperationException("The private framebuffer has no readable depth texture.");
+
+            _silhouetteFramebuffer = framebuffer;
+            _api.Logger.Notification(
+                "[CARL Shadows] Private alpha-tested silhouette map created at {0}x{0}.",
+                ShadowMapResolution);
+        }
+
+        private void LogGraphicsRuntime()
+        {
+            _loggedGraphicsRuntime = true;
+            try
+            {
+                string version = ReadGlString("Version");
+                string shadingLanguage = ReadGlString("ShadingLanguageVersion");
+                string renderer = ReadGlString("Renderer");
+                string vendor = ReadGlString("Vendor");
+                string extensions = ReadGlString("Extensions");
+
+                string extensionSummary = "unavailable";
+                if (!string.IsNullOrEmpty(extensions))
+                {
+                    string[] known = new string[]
+                    {
+                        "GL_OES_depth_texture",
+                        "GL_EXT_color_buffer_float",
+                        "GL_EXT_color_buffer_half_float",
+                        "GL_EXT_texture_format_BGRA8888",
+                        "GL_EXT_shader_texture_lod",
+                        "GL_OES_element_index_uint",
+                        "GL_ARB_depth_texture"
+                    };
+                    List<string> present = new List<string>();
+                    for (int i = 0; i < known.Length; i++)
+                        if (extensions.IndexOf(known[i], StringComparison.Ordinal) >= 0)
+                            present.Add(known[i]);
+                    extensionSummary = "count=" + CountExtensionTokens(extensions)
+                        + "; key=[" + string.Join(", ", present.ToArray()) + "]";
+                }
+
+                bool desktop43 = IsDesktopOpenGl43OrNewer(version);
+                _api.Logger.Notification(
+                    "[CARL Shadows] GL runtime: version='{0}', GLSL='{1}', vendor='{2}', renderer='{3}', desktop-OpenGL-4.3-or-newer={4}, extensions={5}.",
+                    SafeLogValue(version), SafeLogValue(shadingLanguage),
+                    SafeLogValue(vendor), SafeLogValue(renderer), desktop43, extensionSummary);
+            }
+            catch (Exception exception)
+            {
+                _api.Logger.Warning(
+                    "[CARL Shadows] GL runtime diagnostic could not query the current context: {0}",
+                    exception.Message);
+            }
+        }
+
+        private static string ReadGlString(string enumName)
+        {
+            Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            string[] glTypeNames = new string[]
+            {
+                "OpenTK.Graphics.OpenGL.GL",
+                "OpenTK.Graphics.OpenGL4.GL",
+                "OpenTK.Graphics.ES20.GL"
+            };
+
+            for (int a = 0; a < assemblies.Length; a++)
+            {
+                for (int t = 0; t < glTypeNames.Length; t++)
+                {
+                    Type glType = assemblies[a].GetType(glTypeNames[t], false);
+                    if (glType == null) continue;
+
+                    MethodInfo[] methods = glType.GetMethods(BindingFlags.Public | BindingFlags.Static);
+                    for (int m = 0; m < methods.Length; m++)
+                    {
+                        MethodInfo method = methods[m];
+                        if (method.Name != "GetString") continue;
+                        ParameterInfo[] parameters = method.GetParameters();
+                        if (parameters.Length != 1 || !parameters[0].ParameterType.IsEnum) continue;
+
+                        Type enumType = parameters[0].ParameterType;
+                        if (!Enum.IsDefined(enumType, enumName)) continue;
+                        object enumValue = Enum.Parse(enumType, enumName);
+                        object result = method.Invoke(null, new object[] { enumValue });
+                        if (result != null) return result.ToString();
+                    }
+                }
+            }
+
+            return "unavailable";
+        }
+
+        private static int CountExtensionTokens(string extensions)
+        {
+            int count = 0;
+            bool inToken = false;
+            for (int i = 0; i < extensions.Length; i++)
+            {
+                bool whitespace = char.IsWhiteSpace(extensions[i]);
+                if (!whitespace && !inToken) count++;
+                inToken = !whitespace;
+            }
+            return count;
+        }
+
+        private static string SafeLogValue(string value)
+        {
+            return string.IsNullOrEmpty(value) ? "unavailable" : value.Replace("\r", " ").Replace("\n", " ");
+        }
+
+        private static bool IsDesktopOpenGl43OrNewer(string version)
+        {
+            if (string.IsNullOrEmpty(version)
+                || version == "unavailable"
+                || version.IndexOf("OpenGL ES", StringComparison.OrdinalIgnoreCase) >= 0)
+                return false;
+
+            for (int i = 0; i < version.Length - 2; i++)
+            {
+                if (!char.IsDigit(version[i])) continue;
+                int dot = version.IndexOf('.', i + 1);
+                if (dot < 0) return false;
+                int end = dot + 1;
+                while (end < version.Length && char.IsDigit(version[end])) end++;
+                int major;
+                int minor;
+                if (int.TryParse(version.Substring(i, dot - i), out major)
+                    && int.TryParse(version.Substring(dot + 1, end - dot - 1), out minor))
+                {
+                    return major > 4 || (major == 4 && minor >= 3);
+                }
+                return false;
+            }
+            return false;
+        }
+
+        private static double[] ToDoubleMatrix(float[] source)
+        {
+            double[] result = new double[16];
+            for (int i = 0; i < 16; i++) result[i] = source[i];
+            return result;
+        }
+
+        private void RebuildNativeShadowMap(
+            EntityPlayer player,
+            float sunX,
+            float sunY,
+            float sunZ,
+            float deltaTime,
+            long now)
+        {
+            _lastNativeShadowRefreshMs = now;
+            if (_nativeShadowMapUnavailable || _silhouetteFramebuffer == null
+                || player == null || sunY <= 0.015f) return;
+
+            IRenderAPI render = _api.Render;
+            FrameBufferRef previousFramebuffer = render.CurrentFrameBuffer;
+            IShaderProgram previousShader = render.CurrentActiveShader;
+            int previousWidth = render.FrameWidth;
+            int previousHeight = render.FrameHeight;
+            bool modelViewPushed = false;
+            bool projectionPushed = false;
+            IShaderProgram entityProgram = null;
+            IShaderProgram blockProgram = null;
+
+            try
+            {
+                Vec3d camera = player.CameraPos;
+                float[] lightView = Mat4f.Create();
+                float[] lightProjection = Mat4f.Create();
+                float[] lightViewProjection = Mat4f.Create();
+                float[] eye = new float[] { sunX * 72f, sunY * 72f, sunZ * 72f };
+                float[] target = new float[] { 0f, 0f, 0f };
+                float[] up = Math.Abs(sunY) > 0.95f
+                    ? new float[] { 0f, 0f, 1f }
+                    : new float[] { 0f, 1f, 0f };
+
+                Mat4f.LookAt(lightView, eye, target, up);
+                Mat4f.Ortho(
+                    lightProjection,
+                    -ShadowMapRadius, ShadowMapRadius,
+                    -ShadowMapRadius, ShadowMapRadius,
+                    0.1f, 160f);
+                Mat4f.Mul(lightViewProjection, lightProjection, lightView);
+
+                if (previousShader != null) previousShader.Stop();
+                render.CurrentFrameBuffer = _silhouetteFramebuffer;
+                render.GlViewport(0, 0, ShadowMapResolution, ShadowMapResolution);
+                render.ClearFrameBuffer(
+                    _silhouetteFramebuffer,
+                    new float[] { 1f, 1f, 1f, 1f },
+                    true,
+                    true);
+
+                render.GLEnableDepthTest();
+                render.GLDepthMask(true);
+                render.GlToggleBlend(false, EnumBlendMode.Standard);
+                render.GlDisableCullFace();
+
+                render.MvMatrix.Push(ToDoubleMatrix(lightView));
+                modelViewPushed = true;
+                render.PMatrix.Push(ToDoubleMatrix(lightProjection));
+                projectionPushed = true;
+                _lastLightViewProjection[0] = lightViewProjection[0];
+                for (int i = 0; i < 16; i++)
+                    _lastLightViewProjection[i] = lightViewProjection[i];
+
+                entityProgram = render.GetEngineShader(EnumShaderProgram.Shadowmapentityanimated);
+                if (entityProgram != null)
+                {
+                    entityProgram.Use();
+                    entityProgram.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
+                    entityProgram.Uniform("addRenderFlags", 0);
+                    RenderEntitySilhouettes(player, entityProgram, deltaTime);
+                    entityProgram.Stop();
+                }
+                else
+                {
+                    throw new InvalidOperationException("Vintage Story did not provide Shadowmapentityanimated.");
+                }
+
+                blockProgram = render.GetEngineShader(EnumShaderProgram.Chunkshadowmap);
+                if (blockProgram != null)
+                {
+                    blockProgram.Use();
+                    blockProgram.UniformMatrix("mvpMatrix", lightViewProjection);
+                    blockProgram.Uniform(
+                        "subpixelPaddingX", _api.BlockTextureAtlas.SubPixelPaddingX);
+                    blockProgram.Uniform(
+                        "subpixelPaddingY", _api.BlockTextureAtlas.SubPixelPaddingY);
+                    blockProgram.Uniform("playerpos",
+                        (float)camera.X, (float)camera.Y, (float)camera.Z);
+                    blockProgram.Uniform("windWaveIntensity", render.ShaderUniforms.WindWaveIntensity);
+                    blockProgram.Uniform("windWaveCounter", render.ShaderUniforms.WindWaveCounter);
+                    blockProgram.Uniform("windWaveCounterHighFreq", render.ShaderUniforms.WindWaveCounterHighFreq);
+                    blockProgram.Uniform("waterWaveCounter", render.ShaderUniforms.WaterWaveCounter);
+                    blockProgram.Uniform("windSpeed", render.ShaderUniforms.WindSpeed);
+                    blockProgram.Uniform("timeCounter", render.ShaderUniforms.TimeCounter);
+                    blockProgram.Uniform("globalWarpIntensity", render.ShaderUniforms.GlobalWorldWarp);
+                    blockProgram.Uniform("glitchWaviness", render.ShaderUniforms.GlitchWaviness);
+                    blockProgram.Uniform("perceptionEffectId", render.ShaderUniforms.PerceptionEffectId);
+                    blockProgram.Uniform("perceptionEffectIntensity", render.ShaderUniforms.PerceptionEffectIntensity);
+                    blockProgram.Uniform("addRenderFlags", 0);
+                    blockProgram.Uniform("dontWarpVertices", 0);
+
+                    for (int i = 0; i < _blockShadowCasters.Count; i++)
+                    {
+                        BlockShadowCaster caster = _blockShadowCasters[i];
+                        if (caster.Block == null) continue;
+
+                        MultiTextureMeshRef mesh;
+                        if (!_blockShadowMeshes.TryGetValue(caster.Block.Id, out mesh) || mesh == null)
+                        {
+                            mesh = _api.TesselatorManager.GetDefaultBlockMeshRef(caster.Block);
+                            if (mesh == null) continue;
+                            _blockShadowMeshes[caster.Block.Id] = mesh;
+                        }
+
+                        blockProgram.Uniform("origin",
+                            (float)(caster.X - camera.X),
+                            (float)(caster.Y - camera.Y),
+                            (float)(caster.Z - camera.Z));
+                        render.RenderMultiTextureMesh(mesh, "tex2d");
+                    }
+
+                    blockProgram.Stop();
+                }
+                else
+                {
+                    throw new InvalidOperationException("Vintage Story did not provide Chunkshadowmap.");
+                }
+
+                if (!_loggedNativeShadowReady)
+                {
+                    _api.Logger.Notification(
+                        "[CARL Shadows] Native silhouette pass active: engine animated entity mesh + alpha-tested block meshes; {0} block casters cached.",
+                        _blockShadowCasters.Count);
+                    _loggedNativeShadowReady = true;
+                }
+            }
+            catch (Exception exception)
+            {
+                if (!_loggedNativeShadowFailure)
+                {
+                    _api.Logger.Warning(
+                        "[CARL Shadows] Native silhouette pass failed; voxel terrain shadows remain active: {0}",
+                        exception);
+                    _loggedNativeShadowFailure = true;
+                }
+            }
+            finally
+            {
+                try { entityProgram?.Stop(); } catch { }
+                try { blockProgram?.Stop(); } catch { }
+                try
+                {
+                    if (projectionPushed) render.PMatrix.Pop();
+                    if (modelViewPushed) render.MvMatrix.Pop();
+                }
+                catch { }
+                try { render.CurrentFrameBuffer = previousFramebuffer; } catch { }
+                try { render.GlViewport(0, 0, previousWidth, previousHeight); } catch { }
+                try
+                {
+                    render.GLDepthMask(true);
+                    render.GlToggleBlend(false, EnumBlendMode.Standard);
+                    render.GlEnableCullFace();
+                }
+                catch { }
+                try { previousShader?.Use(); } catch { }
+            }
+        }
+
+        private void RenderEntitySilhouettes(
+            EntityPlayer localPlayer,
+            IShaderProgram shadowProgram,
+            float deltaTime)
+        {
+            IClientWorldAccessor clientWorld = _api.World as IClientWorldAccessor;
+            if (clientWorld == null || localPlayer == null) return;
+
+            Vec3d camera = localPlayer.CameraPos;
+            double searchRadius = GridRadius + 12.0;
+            Entity[] nearby = clientWorld.GetEntitiesAround(
+                new Vec3d(camera.X, camera.Y, camera.Z),
+                (float)searchRadius,
+                48f);
+
+            List<Entity> candidates = new List<Entity>(
+                (nearby == null ? 0 : nearby.Length) + 1);
+            candidates.Add(localPlayer);
+            if (nearby != null)
+            {
+                for (int i = 0; i < nearby.Length; i++)
+                {
+                    Entity candidate = nearby[i];
+                    if (candidate == null || ReferenceEquals(candidate, localPlayer)) continue;
+                    candidates.Add(candidate);
+                }
+            }
+
+            int rendered = 0;
+            for (int i = 0; i < candidates.Count && rendered < MaxEntityShadows; i++)
+            {
+                Entity entity = candidates[i];
+                if (entity == null || entity.Pos == null || entity.Pos.Dimension != 0) continue;
+
+                bool isLocalPlayer = ReferenceEquals(entity, localPlayer);
+                bool isPlayer = entity is EntityPlayer;
+                if (!isLocalPlayer && !isPlayer && !entity.IsCreature) continue;
+                if (!isLocalPlayer && !entity.IsRendered) continue;
+                if (entity.Properties == null || entity.Properties.Client == null) continue;
+
+                double dx = entity.Pos.X - localPlayer.Pos.X;
+                double dz = entity.Pos.Z - localPlayer.Pos.Z;
+                if (dx * dx + dz * dz > searchRadius * searchRadius) continue;
+
+                EntityRenderer renderer = entity.Properties.Client.Renderer;
+                if (renderer == null) continue;
+
+                try
+                {
+                    shadowProgram.Use();
+                    renderer.DoRender3DOpaque(Math.Min(0.1f, Math.Max(0f, deltaTime)), true);
+                    shadowProgram.Use();
+                    renderer.DoRender3DOpaqueBatched(Math.Min(0.1f, Math.Max(0f, deltaTime)), true);
+                    rendered++;
+                }
+                catch (Exception exception)
+                {
+                    _api.Logger.Debug(
+                        "[CARL Shadows] Could not rasterize entity {0} ({1}) into the silhouette map: {2}",
+                        entity.EntityId, entity.Code, exception.Message);
+                }
+            }
+        }
+
+        private void DrawNativeShadowReceiver(EntityPlayer player, IRenderAPI render)
+        {
+            if (_silhouetteReceiverProgram == null || _silhouetteReceiverMesh == null
+                || _silhouetteFramebuffer == null || _lastLightViewProjection == null) return;
+
+            IShaderProgram program = _silhouetteReceiverProgram;
+            try
+            {
+                program.Use();
+                program.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
+                program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
+
+                float[] model = IdentityMatrix();
+                model[12] = (float)(_meshOriginX - player.CameraPos.X);
+                model[13] = (float)(_meshOriginY - player.CameraPos.Y);
+                model[14] = (float)(_meshOriginZ - player.CameraPos.Z);
+                program.UniformMatrix("modelMatrix", model);
+                program.UniformMatrix("lightViewProjection", _lastLightViewProjection);
+                program.Uniform("shadowOpacity", Math.Min(0.80f, _shadowOpacity * 1.35f));
+                program.Uniform("shadowTexelSize",
+                    1f / ShadowMapResolution, 1f / ShadowMapResolution);
+                program.BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0);
+
+                render.GLEnableDepthTest();
+                render.GLDepthMask(false);
+                render.GlToggleBlend(true, EnumBlendMode.Standard);
+                render.RenderMesh(_silhouetteReceiverMesh);
+                render.GlToggleBlend(false, EnumBlendMode.Standard);
+                render.GLDepthMask(true);
+                program.Stop();
+            }
+            catch (Exception exception)
+            {
+                try
+                {
+                    render.GlToggleBlend(false, EnumBlendMode.Standard);
+                    render.GLDepthMask(true);
+                    program.Stop();
+                }
+                catch { }
+
+                if (!_loggedNativeShadowFailure)
+                {
+                    _api.Logger.Warning(
+                        "[CARL Shadows] Could not composite the native silhouette map onto terrain: {0}",
+                        exception.Message);
+                    _loggedNativeShadowFailure = true;
+                }
             }
         }
 
@@ -125,13 +684,33 @@ namespace CarlShadows
         private const float RefreshIntervalMs = 650f;
         private const float MaxPlayerDrift = 7.5f;
         private const int TerrainRowsPerFrame = 1;
-        private const float EntityRefreshIntervalMs = 33f;
+        private const float EntityRefreshIntervalMs = 66f;
         private const int MaxEntityShadows = 8;
         private const int MaxShapePartsPerEntity = 48;
         private const int MaxShadowPolygons = 320;
         private const float EntityShadowStrength = 0.74f;
         private const float TerrainShadowStrength = 0.96f;
+        private const int ShadowMapResolution = 512;
+        private const float ShadowMapRadius = 31f;
+        private const int BlockCasterRadius = 13;
+        private const int MaxBlockShadowCasters = 144;
         private static int _programSequence;
+
+        private struct BlockShadowCaster
+        {
+            public Block Block;
+            public int X;
+            public int Y;
+            public int Z;
+
+            public BlockShadowCaster(Block block, int x, int y, int z)
+            {
+                Block = block;
+                X = x;
+                Y = y;
+                Z = z;
+            }
+        }
 
         private sealed class TerrainBuildState
         {
@@ -143,6 +722,8 @@ namespace CarlShadows
             public readonly float SunZ;
             public readonly float[] RawShadowMask = new float[GridSize * GridSize];
             public readonly int[] SurfaceHeights = new int[GridSize * GridSize];
+            public readonly List<BlockShadowCaster> BlockCasters =
+                new List<BlockShadowCaster>(MaxBlockShadowCasters * 3);
             public int NextRow;
             public int FramesProcessed;
             public long WorkTicks;
@@ -192,8 +773,16 @@ void main()
         private readonly ICoreClientAPI _api;
         private readonly float _shadowOpacity;
         private IShaderProgram _program;
+        private IShaderProgram _silhouetteReceiverProgram;
+        private FrameBufferRef _silhouetteFramebuffer;
         private MeshRef _terrainShadowMesh;
         private MeshRef _entityShadowMesh;
+        private MeshRef _silhouetteReceiverMesh;
+        private readonly List<BlockShadowCaster> _blockShadowCasters =
+            new List<BlockShadowCaster>(MaxBlockShadowCasters);
+        private readonly Dictionary<int, MultiTextureMeshRef> _blockShadowMeshes =
+            new Dictionary<int, MultiTextureMeshRef>(32);
+        private readonly float[] _lastLightViewProjection = IdentityMatrix();
         private TerrainBuildState _terrainBuild;
         private readonly Dictionary<long, int> _entityGroundHeightCache =
             new Dictionary<long, int>(2048);
@@ -219,7 +808,15 @@ void main()
         private bool _hasGeneratedAtLeastOnce;
         private bool _shaderRebuildPending;
         private bool _loggedShaderFailure;
+        private bool _loggedGraphicsRuntime;
+        private bool _loggedNativeShadowFailure;
+        private bool _loggedNativeShadowReady;
+        private bool _receiverShaderRebuildPending;
+        private bool _loggedReceiverShaderFailure;
+        private bool _nativeShadowMapUnavailable;
         private long _nextShaderRetryMs;
+        private long _nextReceiverShaderRetryMs;
+        private long _lastNativeShadowRefreshMs;
 
         public double RenderOrder => 0.48;
         public int RenderRange => 48;
@@ -229,6 +826,31 @@ void main()
             _api = api ?? throw new ArgumentNullException(nameof(api));
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
             CreateShader();
+
+            try
+            {
+                CreateSilhouetteFramebuffer();
+            }
+            catch (Exception exception)
+            {
+                _nativeShadowMapUnavailable = true;
+                _api.Logger.Warning(
+                    "[CARL Shadows] Private silhouette framebuffer unavailable; solid-terrain fallback remains active: {0}",
+                    exception.Message);
+            }
+
+            try
+            {
+                CreateSilhouetteReceiverShader();
+            }
+            catch (Exception exception)
+            {
+                _receiverShaderRebuildPending = true;
+                _nextReceiverShaderRetryMs = _api.ElapsedMilliseconds + 2500;
+                _api.Logger.Warning(
+                    "[CARL Shadows] Silhouette receiver shader unavailable; native mesh shadows are temporarily disabled: {0}",
+                    exception.Message);
+            }
         }
 
         private void CreateShader()
@@ -272,11 +894,14 @@ void main()
         {
             if (_disposed) return;
 
-            // Do not dispose the old reference here: the engine may already own and
-            // have disposed it as part of ReloadShaders().
+            // The engine may already have disposed registered shader programs.
+            // Keep the framebuffer and uploaded meshes, but rebuild our receiver shader.
             _program = null;
             _shaderRebuildPending = true;
             _nextShaderRetryMs = 0;
+            _silhouetteReceiverProgram = null;
+            _receiverShaderRebuildPending = true;
+            _nextReceiverShaderRetryMs = 0;
         }
 
         public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
@@ -311,7 +936,31 @@ void main()
 
             try
             {
-                EntityAgent player = _api.World?.Player?.Entity;
+                if (!_loggedGraphicsRuntime) LogGraphicsRuntime();
+
+                if ((_silhouetteReceiverProgram == null || _receiverShaderRebuildPending)
+                    && frameNow >= _nextReceiverShaderRetryMs)
+                {
+                    try
+                    {
+                        CreateSilhouetteReceiverShader();
+                    }
+                    catch (Exception receiverShaderError)
+                    {
+                        _silhouetteReceiverProgram = null;
+                        _receiverShaderRebuildPending = true;
+                        _nextReceiverShaderRetryMs = frameNow + 2500;
+                        if (!_loggedReceiverShaderFailure)
+                        {
+                            _api.Logger.Warning(
+                                "[CARL Shadows] Receiver shader recreation failed; retrying safely: {0}",
+                                receiverShaderError.Message);
+                            _loggedReceiverShaderFailure = true;
+                        }
+                    }
+                }
+
+                EntityPlayer player = _api.World?.Player?.Entity;
                 if (player == null || player.Pos == null) return;
 
                 // The height-map APIs used by this prototype describe the main world only.
@@ -398,12 +1047,12 @@ void main()
 
                 if (_terrainBuild != null) ProcessTerrainShadowBuild();
 
-                if (now - _lastEntityRefreshMs >= (long)EntityRefreshIntervalMs)
+                if (now - _lastNativeShadowRefreshMs >= (long)EntityRefreshIntervalMs)
                 {
-                    RebuildEntityShadowMesh(player, sunX, sunY, sunZ, now);
+                    RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now);
                 }
 
-                if (_terrainShadowMesh == null && _entityShadowMesh == null) return;
+                if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;
 
                 IRenderAPI render = _api.Render;
                 _program.Use();
@@ -418,26 +1067,18 @@ void main()
                 if (_terrainShadowMesh != null)
                 {
                     float[] terrainModel = IdentityMatrix();
-                    terrainModel[12] = (float)(_meshOriginX - player.Pos.X);
-                    terrainModel[13] = (float)(_meshOriginY - player.Pos.Y);
-                    terrainModel[14] = (float)(_meshOriginZ - player.Pos.Z);
+                    terrainModel[12] = (float)(_meshOriginX - player.CameraPos.X);
+                    terrainModel[13] = (float)(_meshOriginY - player.CameraPos.Y);
+                    terrainModel[14] = (float)(_meshOriginZ - player.CameraPos.Z);
                     _program.UniformMatrix("modelMatrix", terrainModel);
                     render.RenderMesh(_terrainShadowMesh);
-                }
-
-                if (_entityShadowMesh != null)
-                {
-                    float[] entityModel = IdentityMatrix();
-                    entityModel[12] = (float)(_entityMeshOriginX - player.Pos.X);
-                    entityModel[13] = (float)(_entityMeshOriginY - player.Pos.Y);
-                    entityModel[14] = (float)(_entityMeshOriginZ - player.Pos.Z);
-                    _program.UniformMatrix("modelMatrix", entityModel);
-                    render.RenderMesh(_entityShadowMesh);
                 }
 
                 render.GlToggleBlend(false, EnumBlendMode.Standard);
                 render.GLDepthMask(true);
                 _program.Stop();
+
+                DrawNativeShadowReceiver(player, render);
             }
             catch (Exception exception)
             {
@@ -497,6 +1138,11 @@ void main()
                     int surfaceY = Math.Max(1, topBlockY + 1);
 
                     build.SurfaceHeights[index] = surfaceY;
+                    if (Math.Abs(x - GridSize / 2) <= BlockCasterRadius
+                        && Math.Abs(z - GridSize / 2) <= BlockCasterRadius)
+                    {
+                        CollectBlockShadowCasters(build, blocks, worldX, topBlockY, worldZ);
+                    }
                     build.RawShadowMask[index] = IsPointOccluded(
                         blocks, worldX, surfaceY, worldZ,
                         build.SunX, build.SunY, build.SunZ)
@@ -514,14 +1160,18 @@ void main()
         {
             long meshStart = Stopwatch.GetTimestamp();
             MeshData meshData = BuildTerrainMesh(build);
+            MeshData receiverData = BuildSilhouetteReceiverMesh(build);
             MeshRef newMesh = null;
+            MeshRef newReceiverMesh = null;
             try
             {
                 newMesh = _api.Render.UploadMesh(meshData);
+                newReceiverMesh = _api.Render.UploadMesh(receiverData);
             }
             finally
             {
                 meshData.Dispose();
+                receiverData.Dispose();
             }
             double meshMilliseconds =
                 (Stopwatch.GetTimestamp() - meshStart) * 1000.0 / Stopwatch.Frequency;
@@ -535,7 +1185,25 @@ void main()
             }
 
             MeshRef previousMesh = _terrainShadowMesh;
+            MeshRef previousReceiverMesh = _silhouetteReceiverMesh;
             _terrainShadowMesh = newMesh;
+            _silhouetteReceiverMesh = newReceiverMesh;
+            build.BlockCasters.Sort((a, b) =>
+            {
+                double ax = a.X + 0.5 - (build.OriginX + GridRadius);
+                double az = a.Z + 0.5 - (build.OriginZ + GridRadius);
+                double bx = b.X + 0.5 - (build.OriginX + GridRadius);
+                double bz = b.Z + 0.5 - (build.OriginZ + GridRadius);
+                return (ax * ax + az * az).CompareTo(bx * bx + bz * bz);
+            });
+            if (build.BlockCasters.Count > MaxBlockShadowCasters)
+            {
+                build.BlockCasters.RemoveRange(
+                    MaxBlockShadowCasters,
+                    build.BlockCasters.Count - MaxBlockShadowCasters);
+            }
+            _blockShadowCasters.Clear();
+            _blockShadowCasters.AddRange(build.BlockCasters);
             _meshOriginX = build.OriginX;
             _meshOriginY = build.OriginY;
             _meshOriginZ = build.OriginZ;
@@ -547,6 +1215,7 @@ void main()
             if (ReferenceEquals(_terrainBuild, build)) _terrainBuild = null;
 
             if (previousMesh != null) _api.Render.DeleteMesh(previousMesh);
+            if (previousReceiverMesh != null) _api.Render.DeleteMesh(previousReceiverMesh);
 
             if (!_loggedSunVector)
             {
@@ -555,6 +1224,45 @@ void main()
                     build.SunX, build.SunY, build.SunZ);
                 _loggedSunVector = true;
             }
+        }
+
+        private MeshData BuildSilhouetteReceiverMesh(TerrainBuildState build)
+        {
+            int cellCount = GridSize * GridSize;
+            MeshData data = new MeshData(cellCount * 4, cellCount * 6, false, true, true, false);
+            data.mode = EnumDrawMode.Triangles;
+            data.XyzStatic = true;
+            data.UvStatic = true;
+            data.RgbaStatic = true;
+            data.IndicesStatic = true;
+
+            byte[] color = new byte[] { 2, 3, 2, 255 };
+            for (int z = 0; z < GridSize; z++)
+            {
+                for (int x = 0; x < GridSize; x++)
+                {
+                    int index = z * GridSize + x;
+                    int vertexBase = index * 4;
+                    float edgeDistance = Math.Min(
+                        Math.Min(x, GridSize - 1 - x),
+                        Math.Min(z, GridSize - 1 - z));
+                    color[3] = (byte)Math.Max(0, Math.Min(255,
+                        (int)Math.Round(SmoothStep(0f, 3f, edgeDistance) * 255f)));
+
+                    float x0 = x;
+                    float z0 = z;
+                    float y = build.SurfaceHeights[index] + 0.075f - (float)build.OriginY;
+                    data.AddVertex(x0, y, z0, 0f, 0f, color);
+                    data.AddVertex(x0, y, z0 + 1f, 0f, 0f, color);
+                    data.AddVertex(x0 + 1f, y, z0 + 1f, 0f, 0f, color);
+                    data.AddVertex(x0 + 1f, y, z0, 0f, 0f, color);
+                    data.AddIndices(
+                        vertexBase, vertexBase + 1, vertexBase + 2,
+                        vertexBase, vertexBase + 2, vertexBase + 3);
+                }
+            }
+
+            return data;
         }
 
         private MeshData BuildTerrainMesh(TerrainBuildState build)
@@ -1535,6 +2243,51 @@ void main()
             return amount * amount * (3f - 2f * amount);
         }
 
+        private static bool IsMeshSilhouetteBlock(Block block)
+        {
+            if (block == null || block.Id == 0) return false;
+            if (block.BlockMaterial == EnumBlockMaterial.Leaves
+                || block.BlockMaterial == EnumBlockMaterial.Plant) return true;
+
+            switch (block.DrawType)
+            {
+                case EnumDrawType.JSON:
+                case EnumDrawType.Cross:
+                case EnumDrawType.Transparent:
+                case EnumDrawType.CrossAndSnowlayer:
+                case EnumDrawType.JSONAndWater:
+                case EnumDrawType.JSONAndSnowLayer:
+                case EnumDrawType.CrossAndSnowlayer_2:
+                case EnumDrawType.CrossAndSnowlayer_3:
+                case EnumDrawType.CrossAndSnowlayer_4:
+                case EnumDrawType.SurfaceLayer:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private void CollectBlockShadowCasters(
+            TerrainBuildState build,
+            IBlockAccessor blocks,
+            int worldX,
+            int topBlockY,
+            int worldZ)
+        {
+            if (build.BlockCasters.Count >= MaxBlockShadowCasters * 3) return;
+
+            int minY = Math.Max(1, topBlockY - 1);
+            int maxY = Math.Min(255, topBlockY + 17);
+            for (int y = minY; y <= maxY; y++)
+            {
+                Block block = blocks.GetBlock(worldX, y, worldZ);
+                if (!IsMeshSilhouetteBlock(block)) continue;
+
+                build.BlockCasters.Add(new BlockShadowCaster(block, worldX, y, worldZ));
+                if (build.BlockCasters.Count >= MaxBlockShadowCasters * 3) return;
+            }
+        }
+
         private bool IsPointOccluded(
             IBlockAccessor blocks,
             int worldX,
@@ -1573,7 +2326,10 @@ void main()
             for (int step = 0; step < 80 && travelled <= RayLength; step++)
             {
                 Block block = blocks.GetBlock(cellX, cellY, cellZ);
-                if (block != null && block.Id != 0) return true;
+                if (block != null && block.Id != 0 && !IsMeshSilhouetteBlock(block))
+                {
+                    return true;
+                }
 
                 double next = Math.Min(maxX, Math.Min(maxY, maxZ));
                 if (next == double.MaxValue || double.IsInfinity(next)) break;
@@ -1615,10 +2371,20 @@ void main()
 
         private void DeleteTerrainMesh()
         {
-            if (_terrainShadowMesh == null) return;
+            if (_terrainShadowMesh != null)
+            {
+                _api.Render.DeleteMesh(_terrainShadowMesh);
+                _terrainShadowMesh = null;
+            }
 
-            _api.Render.DeleteMesh(_terrainShadowMesh);
-            _terrainShadowMesh = null;
+            DeleteSilhouetteReceiverMesh();
+        }
+
+        private void DeleteSilhouetteReceiverMesh()
+        {
+            if (_silhouetteReceiverMesh == null) return;
+            _api.Render.DeleteMesh(_silhouetteReceiverMesh);
+            _silhouetteReceiverMesh = null;
         }
 
         private void DeleteEntityShadowMesh()
@@ -1638,6 +2404,17 @@ void main()
             _shapeModelCache.Clear();
             _animatorShapeModelCache.Clear();
             _entityGroundHeightCache.Clear();
+            _blockShadowCasters.Clear();
+            _blockShadowMeshes.Clear();
+            try { _silhouetteReceiverProgram?.Dispose(); } catch { }
+            _silhouetteReceiverProgram = null;
+            try
+            {
+                if (_silhouetteFramebuffer != null)
+                    _api.Render.DestroyFrameBuffer(_silhouetteFramebuffer);
+            }
+            catch { }
+            _silhouetteFramebuffer = null;
             try { _program?.Dispose(); } catch { }
             _program = null;
         }
