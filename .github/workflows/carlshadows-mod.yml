@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - carlshadows-native-silhouette-gl-diagnostics
     paths:
       - 'mods/CarlShadows/**'
       - 'tools/test_carl_shadows_mod.py'
@@ -124,6 +125,7 @@ jobs:
           PY
 
       - name: Publish standalone mod package permanently (separate from the APK updater)
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -154,5 +156,9 @@ jobs:
             echo "- SHA-256: \`${{ steps.package.outputs.sha256 }}\`"
             echo "- Android APK build: **not run**"
             echo "- Artifact upload: skipped because GitHub Actions storage quota is full"
-            echo "- Permanent package branch: [carlshadows-updates](https://github.com/${GITHUB_REPOSITORY}/tree/carlshadows-updates)"
+            if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+              echo "- Permanent package branch: [carlshadows-updates](https://github.com/${GITHUB_REPOSITORY}/tree/carlshadows-updates)"
+            else
+              echo "- Package publication: **skipped on feature branch**; the launcher update branch was not changed."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
