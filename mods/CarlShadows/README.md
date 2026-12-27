@@ -1,4 +1,13 @@
-# CARL Shadows 0.6.24
+# CARL Shadows 0.6.25
+
+## 0.6.25 — Estabiliza a grade Native e corrige acne de sombra
+
+- A grade de texels da projeção Native agora é ancorada em `player.Pos`, enquanto `CameraPos` continua sendo usada como origem relativa do renderer. O balanço da câmera/cabeça não desloca mais a grade quando o jogador está parado.
+- Adiciona `normal-offset shadow sampling` no receptor: a comparação de profundidade é deslocada alguns milímetros ao longo da normal do terreno, com intensidade adaptada à altura do sol.
+- Ajusta o depth bias para um intervalo menor, evitando que a comparação descarte sombras pequenas ou próximas.
+- Substitui o PCF 3x3 uniforme por uma filtragem 3x3 ponderada (kernel tent), mantendo o filtro compacto para preservar silhuetas de jogadores e mobs.
+- Reduz o offset geométrico do receptor Native de 0,075 para 0,025 bloco; o offset de amostragem fica separado da altura visual do plano.
+- Mantém as opções Native/Voxel independentes, a captura dupla e a versão do APK inalterada. A confirmação visual ainda depende do teste no aparelho.
 
 ## 0.6.24 — Corrige o descarte cruzado das camadas e mede os casters
 
