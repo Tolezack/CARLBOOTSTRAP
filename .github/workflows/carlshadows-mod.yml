@@ -9,6 +9,7 @@ on:
       - carlshadows-0.6.1-shadow-jitter-fix
       - carlshadows-0.6.2-chunkshader-uniform-fix
       - carlshadows-0.6.3-shader-state-transition-fix
+      - carlshadows-0.6.4-player-shadow-quality-fix
     paths:
       - 'mods/CarlShadows/**'
       - 'tools/test_carl_shadows_mod.py'
@@ -83,7 +84,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Fixes the GLES native silhouette pass by removing undeclared Chunkshadowmap uniforms and stopping Chunkshadowmap after configuring its uniforms but before activating Shadowmapentityanimated. Prevents the engine's Already a different shader exception. Retains camera-relative projection, stable caster selection, 30 Hz refresh, adaptive depth bias, alpha-tested block silhouettes, private 512x512 depth FBO, PCF receiver and GLES depth fallbacks. No APK rebuild.",
+              "notes": "Fixes the remaining player-caster shader conflict by stopping Shadowmapentityanimated after setting its uniforms and before the entity renderer switches back to Chunkshadowmap for preparation. Throttles repeated entity-render error logs and increases the private depth map from 512x512 to 1024x1024 for cleaner silhouettes while retaining 3x3 PCF and 30 Hz refresh. Includes the 0.6.2 Chunkshadowmap uniform fix and 0.6.3 shader transition fix. No APK rebuild.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
