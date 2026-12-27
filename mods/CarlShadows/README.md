@@ -1,4 +1,12 @@
-# CARL Shadows 0.6.31
+# CARL Shadows 0.6.32
+
+## 0.6.32 — Corrige a compilação dos callbacks da interface
+
+- Qualifica explicitamente `System.Func<CarlShadowsConfig, bool, bool>` nos callbacks do configurador, evitando a ambiguidade com `Vintagestory.API.Common.Func` no compilador Roslyn do jogo.
+- Corrige os erros `CS0104`, `CS1503` e `CS1955` registrados no log; mantém o botão de toque `SOMBRAS`, o atalho F7 e os ajustes de renderização em tempo real.
+- Não altera a lógica do renderer Native/Voxel nem os shaders.
+
+## 0.6.31 — Botão de toque para Android
 
 ## 0.6.31 — Botão de toque para Android
 
