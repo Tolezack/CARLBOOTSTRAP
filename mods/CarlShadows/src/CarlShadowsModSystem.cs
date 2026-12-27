@@ -37,6 +37,7 @@ namespace CarlShadows
         private CarlShadowsRenderer _renderer;
         private CarlShadowsConfig _config;
         private CarlShadowsSettingsDialog _settingsDialog;
+        private CarlShadowsTouchLauncher _touchLauncher;
         private bool _configWritable;
 
         public override bool ShouldLoad(EnumAppSide forSide)
@@ -113,13 +114,18 @@ namespace CarlShadows
                 {
                     _settingsDialog = new CarlShadowsSettingsDialog(api, config, OnSettingsChanged, configLoadedSafely);
                     api.Gui.RegisterDialog(_settingsDialog);
+                    _touchLauncher = new CarlShadowsTouchLauncher(
+                        api,
+                        () => { if (_settingsDialog != null) _settingsDialog.TryOpen(); });
+                    api.Gui.RegisterDialog(_touchLauncher);
+                    _touchLauncher.TryOpen();
                     api.Input.RegisterHotKey(
                         SettingsHotkeyCode,
                         "CARL Shadows - abrir configurador",
                         GlKeys.F7,
                         HotkeyType.GUIOrOtherControls);
                     api.Input.SetHotKeyHandler(SettingsHotkeyCode, OnSettingsHotkey);
-                    api.Logger.Notification("[CARL Shadows] In-game settings GUI enabled; default hotkey F7 (editable in Controls).");
+                    api.Logger.Notification("[CARL Shadows] In-game settings GUI enabled; tap the SOMBRAS touch button or press F7 (editable in Controls).");
                 }
                 api.Logger.Notification(
                     "[CARL Shadows] Layer selection: native silhouettes={0}, voxel terrain fallback={1}; options are independent.",
@@ -206,6 +212,9 @@ namespace CarlShadows
             try { _settingsDialog?.TryClose(); } catch { }
             try { _settingsDialog?.Dispose(); } catch { }
             _settingsDialog = null;
+            try { _touchLauncher?.TryClose(); } catch { }
+            try { _touchLauncher?.Dispose(); } catch { }
+            _touchLauncher = null;
             if (_api != null && _renderer != null)
             {
                 _api.Event.UnregisterRenderer(_renderer, EnumRenderStage.Opaque);
@@ -215,6 +224,43 @@ namespace CarlShadows
             _renderer = null;
             _api = null;
             base.Dispose();
+        }
+    }
+
+    internal sealed class CarlShadowsTouchLauncher : GuiDialogGeneric
+    {
+        private readonly Action _openSettings;
+
+        public override string ToggleKeyCombinationCode => null;
+        public override bool Focusable => false;
+        public override bool CaptureAllInputs() => false;
+        public override bool CaptureRawMouse() => false;
+        public override bool PrefersUngrabbedMouse => false;
+        public override double DrawOrder => 0.075;
+        public override double InputOrder => 9999;
+
+        public CarlShadowsTouchLauncher(ICoreClientAPI capi, Action openSettings)
+            : base("CARL Shadows touch button", capi)
+        {
+            _openSettings = openSettings;
+            ElementBounds dialogBounds = ElementBounds.Fixed(-12, 138, 104, 44)
+                .WithAlignment(EnumDialogArea.RightTop);
+
+            SingleComposer = capi.Gui.CreateCompo("carlshadows-touch-launcher", dialogBounds)
+                .AddDialogBG(ElementBounds.Fill, false, 0.78f)
+                .AddButton(
+                    "SOMBRAS",
+                    OnOpenSettings,
+                    ElementBounds.Fixed(4, 4, 96, 36),
+                    EnumButtonStyle.Normal,
+                    "openSettings")
+                .Compose();
+        }
+
+        private bool OnOpenSettings()
+        {
+            _openSettings?.Invoke();
+            return true;
         }
     }
 
