@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.27 stable native projection and anti-acne sampling."""
+"""Validate CARL Shadows 0.6.29 Native and expanded Voxel shadow paths."""
 from pathlib import Path
 import ast
 import json
@@ -45,7 +45,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.28"
+    assert info["version"] == "0.6.29"
     assert info["dependencies"]["game"] == "1.22.8"
     # Native flicker diagnostics: counters, timing, texture-pair and projection deltas.
     assert "EnableNativeDiagnostics" in source
@@ -120,7 +120,7 @@ def main() -> None:
         "if (_useNativeSilhouetteShadows)",
         "nativeDebugIsolationActive",
         "bool nativeReceiverDrawn = false;",
-        "if (_useVoxelTerrainShadows && _terrainShadowMesh != null",
+        "if (_useVoxelTerrainShadows\n                    && (!_useNativeSilhouetteShadows || !nativeReceiverDrawn)",
         "&& (!_useNativeSilhouetteShadows || !nativeReceiverDrawn)",
         "_shadowMapSunY = sunY;",
         "float mapSunY = float.IsNaN(_shadowMapSunY) ? 0.5f : _shadowMapSunY;",
@@ -284,12 +284,21 @@ def main() -> None:
     assert "left.EntityId.CompareTo(right.EntityId)" in source
     assert "if (!isLocalPlayer && !entity.IsRendered) continue;" not in source
 
-    assert "RebuildEntityShadowMesh(player, sunX, sunY, sunZ, now)" not in source
+    assert "RebuildEntityShadowMesh(player, sunX, sunY, sunZ, now)" in source
+    assert "VoxelEntityRefreshIntervalMs = 150f;" in source
+    assert "_entityShadowMesh != null" in source
+    assert "Voxel entity shadow mesh uploaded" in source
+    assert "|| (!entity.IsRendered && !isLocalPlayer)" not in source
+    assert "IsBlockVolumeOccludingRay(" in source
+    assert "Math.Abs(localX - localZ) <= crossHalfThickness" in source
+    assert "block.GetCollisionBoxes(blocks, position)" in source
     assert "DrawNativeShadowReceiver(player, render)" in source
     assert "if (_useNativeSilhouetteShadows)" in source
     assert "_useNativeSilhouetteShadows\n                    && (_silhouetteFramebuffer == null || _silhouetteFramebufferBuild == null)" in source
     assert "build.RawShadowMask[index] = _useVoxelTerrainShadows" in source
     assert "_useVoxelTerrainShadows\n                        && IsPointOccluded(" in source
+    assert "if (!isReceiverBlock && block != null && block.Id != 0)" in source
+    assert "!IsMeshSilhouetteBlock(block)" not in source[source.index("private bool IsPointOccluded("):source.index("private bool IsBlockVolumeOccludingRay(")]
     assert "MeshData meshData = _useVoxelTerrainShadows" in source
     assert "MeshData receiverData = _useNativeSilhouetteShadows" in source
     assert "RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)" in source
@@ -297,13 +306,14 @@ def main() -> None:
     assert "shadowMapQuality" not in source
 
     # When native is selected without Voxel, the voxel pass stays inactive.
-    native_draw_start = source.index("if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;")
+    native_draw_start = source.index("if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null\n                    && _entityShadowMesh == null) return;")
     native_draw_end = source.index("if (_useNativeSilhouetteShadows)\n                    LogNativeDiagnostics", native_draw_start)
     native_draw = source[native_draw_start:native_draw_end]
     assert "bool nativeReceiverDrawn = false;" in native_draw
-    assert "if (_useVoxelTerrainShadows && _terrainShadowMesh != null" in native_draw
+    assert "if (_useVoxelTerrainShadows" in native_draw
+    assert "(_terrainShadowMesh != null || _entityShadowMesh != null)" in native_draw
     assert "&& (!_useNativeSilhouetteShadows || !nativeReceiverDrawn)" in native_draw
-    assert "&& !nativeDebugIsolationActive)" in native_draw
+    assert "&& !nativeDebugIsolationActive" in native_draw
     assert "_program.Use();" in native_draw
     assert "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows && _program == null) return;" in source
     assert "_shaderRebuildPending = _useVoxelTerrainShadows;" in source
@@ -404,7 +414,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.28 independent Native/Voxel fallback, caster diagnostics, stable texel anchor and anti-acne PCF")
+    print("PASS: CARL Shadows 0.6.29 Native/Voxel fallback, entity and partial-block casters, diagnostics and stable projection")
 
 
 if __name__ == "__main__":

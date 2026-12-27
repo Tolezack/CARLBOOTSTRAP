@@ -1,4 +1,14 @@
-# CARL Shadows 0.6.28
+# CARL Shadows 0.6.29
+
+## 0.6.29 — Entidades e blocos parciais no Voxel
+
+- Reativa no caminho Voxel a projeção de sombras do jogador e de criaturas próximas, usando as partes da forma da entidade e uma malha própria com bordas suavizadas.
+- Atualiza as sombras de entidades a cada 150 ms para limitar o custo de CPU no Android. Entidades próximas deixam de depender de `Entity.IsRendered`, que pode variar com o enquadramento da câmera.
+- O DDA passa a testar o volume de colisão do bloco atingido pelo raio solar. Isso permite sombras em cercas, slabs, blocos JSON e outras formas parciais quando elas expõem caixas de colisão.
+- Plantas em formato Cross usam um teste geométrico das duas diagonais; folhas e modelos sem caixas de colisão recebem um fallback conservador em volume Voxel, em vez de serem ignorados.
+- Native continua independente. Quando Native desenha com sucesso, ele mantém as silhuetas reais do motor e o Voxel não desenha a segunda malha; quando Native está desligado ou falha, Voxel desenha terreno e entidades.
+- O caminho Voxel continua sendo uma aproximação geométrica: recortes por textura e silhuetas exatas de modelos arbitrários ainda dependem do Native.
+
 
 ## 0.6.28 — Restaura o fallback Voxel quando Native não desenha
 
