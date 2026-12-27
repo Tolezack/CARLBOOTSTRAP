@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Native silhouette and Voxel/DDA terrain shadow switches are independent; saved layer selections are respected without migration or forced disabling. New installs default to native silhouettes enabled and Voxel/DDA disabled. The native 1024x1024 depth map locks its light-space translation to whole texels using the exact Mat4f.LookAt basis (about 0.060547 blocks per texel), preventing sub-texel camera-motion swimming while keeping capture and receiver projections identical. Retains animated entity and alpha-tested block casters, SSBO-aware shaders, ITextureAtlasAPI atlas lookup, CameraMatrixOriginf-safe translation, clamped PCF sampling, Chunkshadowmap uniform compatibility, double-buffered capture, and 30 Hz entity refresh. No APK changes.",
+  "description": "Native silhouette and Voxel/DDA terrain shadow switches are independent; saved layer selections are respected without migration or forced disabling. New installs default to native silhouettes enabled and Voxel/DDA disabled. The native 1024x1024 depth map locks its light-space translation to whole texels using the exact Mat4f.LookAt basis (about 0.060547 blocks per texel), preventing sub-texel camera-motion swimming while keeping capture and receiver projections identical. Retains animated entity and alpha-tested block casters, SSBO-aware shaders, ITextureAtlasAPI atlas lookup, CameraMatrixOriginf-safe translation, clamped PCF sampling, Chunkshadowmap uniform compatibility, double-buffered capture, and 30 Hz refresh for animated entities. No APK changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
