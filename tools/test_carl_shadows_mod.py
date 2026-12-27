@@ -87,7 +87,7 @@ def main() -> None:
 
     # The player fallback is explicit and first-person rendering state is bypassed.
     assert "if (localPlayerEntity != null && !localPlayerIncluded)" in source
-    assert "entity.IsRendered && !isLocalPlayer" in source
+    assert "(!entity.IsRendered && !isLocalPlayer)" in source
     assert "(!entity.IsCreature && !isLocalPlayer)" in source
 
     # Terrain blur may attenuate an already-shadowed cell, but cannot create new
