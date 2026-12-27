@@ -1024,9 +1024,9 @@ void main()
                         color[3] = (byte)Math.Max(0, Math.Min(255,
                             (int)Math.Round(alphas[ring] * polygon.Strength * 255f)));
                         data.AddVertex(
-                            worldX - originX,
-                            worldY - originY,
-                            worldZ - originZ,
+                            (float)(worldX - originX),
+                            (float)(worldY - originY),
+                            (float)(worldZ - originZ),
                             0f, 0f,
                             color);
                     }
@@ -1037,8 +1037,11 @@ void main()
                     (int)Math.Floor(centerX), (int)Math.Floor(centerZ));
                 color[3] = (byte)Math.Max(0, Math.Min(255,
                     (int)Math.Round(0.60f * polygon.Strength * 255f)));
-                data.AddVertex(centerX - originX, centerGroundY + 1.055f - originY,
-                    centerZ - originZ, 0f, 0f, color);
+                data.AddVertex(
+                    (float)(centerX - originX),
+                    (float)(centerGroundY + 1.055f - originY),
+                    (float)(centerZ - originZ),
+                    0f, 0f, color);
 
                 for (int i = 0; i < count; i++)
                 {
@@ -1052,7 +1055,9 @@ void main()
 
                     data.AddIndices(outerA, outerB, middleB, outerA, middleB, middleA);
                     data.AddIndices(middleA, middleB, innerB, middleA, innerB, innerA);
-                    data.AddIndices(centerIndex, innerA, innerB);
+                    data.AddIndex(centerIndex);
+                    data.AddIndex(innerA);
+                    data.AddIndex(innerB);
                 }
 
                 vertexBase += count * 3 + 1;

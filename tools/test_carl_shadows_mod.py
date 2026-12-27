@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.5.0 renderer, private updater and safe installation."""
+"""Validate CARL Shadows 0.5.1 renderer, private updater and safe installation."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.5.0"
+    assert info["version"] == "0.5.1"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "voxel" in info["description"].lower()
     assert "animation poses" in info["description"].lower()
@@ -40,6 +40,9 @@ def main() -> None:
         "LoadedShapeForEntity", "GetPosebyName(element.Name)",
         "pose.AnimModelMatrix", "BuildConvexShadowPolygon",
         "CollectShapeElements", "element.ScaleX",
+        "(float)(worldX - originX)", "(float)(worldY - originY)",
+        "(float)(worldZ - originZ)", "data.AddIndex(centerIndex)",
+        "data.AddIndex(innerA)", "data.AddIndex(innerB)",
     ):
         assert token in source, f"missing renderer behavior: {token}"
 
@@ -47,6 +50,8 @@ def main() -> None:
     assert "EvaluateEntityShadow" not in source, "generic elliptical mob shadows must stay removed"
     assert "|| _entityShadowMesh == null" not in source, "an empty entity list must not rebuild every frame"
     assert "if (now - _lastEntityRefreshMs >= (long)EntityRefreshIntervalMs)" in source
+    assert "data.AddIndices(centerIndex, innerA, innerB)" not in source
+    assert "data.AddIndex(centerIndex)" in source and "data.AddIndex(innerA)" in source and "data.AddIndex(innerB)" in source
 
     register_pos = source.index("RegisterMemoryShaderProgram(shaderName, program)")
     compile_pos = source.index("program.Compile()")
@@ -77,7 +82,7 @@ def main() -> None:
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows 0.5.0 voxel DDA, stable terrain grid, animated shape projections and 30 Hz entity updates")
+    print("PASS: CARL Shadows 0.5.1 voxel DDA, stable terrain grid, animated shape projections and 30 Hz entity updates")
 
 
 if __name__ == "__main__":

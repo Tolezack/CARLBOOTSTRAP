@@ -1,6 +1,12 @@
-# CARL Shadows 0.5.0
+# CARL Shadows 0.5.1
 
 Mod independente de sombras simuladas para Vintage Story 1.22.8.
+
+## Correções da versão 0.5.1
+
+- Corrige a compilação no Vintage Story 1.22.8: as coordenadas locais da malha de criaturas são convertidas explicitamente para `float` antes de chamar `MeshData.AddVertex`.
+- Os triângulos de preenchimento usam três chamadas `AddIndex`; `AddIndices` fica reservado aos pares de triângulos de seis índices.
+- Mantém intactos o cálculo das silhuetas, as poses animadas e a oclusão por voxels da versão 0.5.0.
 
 ## Melhorias da versão 0.5.0
 
