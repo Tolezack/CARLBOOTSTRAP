@@ -1,4 +1,13 @@
-# CARL Shadows 0.6.21
+# CARL Shadows 0.6.22
+
+## 0.6.22 — Restaura a captura visível e combina as duas camadas sem sobrepor receptores
+
+- Mantém a projeção estabilizada por texel da 0.6.21.
+- Restaura o comportamento de textura do commit 0.6.10: o passe animado mantém o atlas que o renderer do Vintage Story já vinculou, sem substituir manualmente `entityTex` no meio da captura. O log informa se o atlas foi encontrado e seu ID.
+- A busca de entidades volta a usar `CameraPos`, como no commit que exibia a sombra.
+- Quando Native e Voxel/DDA estão ambos selecionados, o DDA é incorporado à máscara do receptor nativo e ambos são desenhados em uma única malha. Nenhuma opção é alterada ou desligada.
+- Quando apenas Voxel está selecionado, o caminho antigo de malha DDA independente continua disponível.
+- A limpeza do framebuffer volta a limpar color e depth, igual à versão 0.6.10. Não altera o APK.
 
 ## 0.6.21 — Trava a grade da projeção sem alterar as opções salvas
 
@@ -183,7 +192,7 @@ A CI valida estrutura, código e pacote; ela não substitui o teste visual no Ga
 
 ## Configuração
 
-A partir da 0.6.21, as duas opções de camada são independentes. Os valores existentes em `carlshadows.json` são usados sem migração automática e sem desligar uma opção quando ambas estão marcadas.
+A partir da 0.6.22, as duas opções continuam independentes. Quando Native e Voxel/DDA estão marcados, as máscaras são combinadas em um único receptor; nenhuma opção é alterada ou desligada.
 
 Mantenha **Sombras dinâmicas do Vintage Story = Desativadas (0)**. O CARL Shadows usa os shaders nativos de silhueta em um framebuffer próprio; não precisa habilitar o shadow map global.
 
