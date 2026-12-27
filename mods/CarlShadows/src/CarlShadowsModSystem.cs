@@ -776,6 +776,9 @@ void main()
                 _silhouetteReceiverProgram = program;
                 _receiverShaderRebuildPending = false;
                 _loggedReceiverShaderFailure = false;
+                _loggedNativeShadowFailure = false;
+                _loggedNativeReceiverSkip = false;
+                _loggedNativeReceiverDrawn = false;
             }
             catch
             {
@@ -1443,6 +1446,12 @@ void main()
             }
             catch (Exception exception)
             {
+                if (exception.Message != null && exception.Message.IndexOf(
+                    "disposed shader", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    NotifyShaderReload();
+                }
+
                 // The build target is disposable; the active texture still contains
                 // the last successful capture and remains valid for the receiver.
                 if (!_loggedNativeShadowFailure)
@@ -1729,6 +1738,17 @@ void main()
             }
             catch (Exception exception)
             {
+                if (exception.Message != null && exception.Message.IndexOf(
+                    "disposed shader", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    // This catch handles the error locally; without invalidating the
+                    // stale program, OnRenderFrame never sees it and cannot rebuild it.
+                    // Keep the last valid depth map and recreate the receiver next frame.
+                    NotifyShaderReload();
+                    _api.Logger.Warning(
+                        "[CARL Shadows] Receiver shader was disposed; rebuilding it on the next render frame while preserving the last valid depth map.");
+                }
+
                 try
                 {
                     render.GlToggleBlend(false, EnumBlendMode.Standard);

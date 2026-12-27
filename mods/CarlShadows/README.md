@@ -1,6 +1,11 @@
-# CARL Shadows 0.6.22
+# CARL Shadows 0.6.23
 
-## 0.6.22 — Restaura a captura visível e combina as duas camadas sem sobrepor receptores
+## 0.6.23 — Recupera o shader descartado e estabiliza o receptor
+
+- Corrige a falha vista no log da 0.6.22: o receptor capturava `Can't use a disposed shader!` dentro de um `catch` local, sem invalidar o programa antigo; agora agenda a reconstrução no próximo frame e preserva o último mapa válido.
+- Mantém Native e Voxel/DDA combinados em uma única malha receptora quando ambas as opções estão marcadas. A 0.6.12 desenhava dois planos separados no mesmo offset, o que podia causar z-fighting/flicker; a composição evita essa sobreposição.
+- Mantém a projeção camera-relative com grade de luz travada por texel. A mesma matriz e a compensação entre a `CameraPos` da captura e a atual são usadas para que o receptor permaneça no mesmo ponto do mundo enquanto a câmera se move.
+- Não altera as opções salvas, mantém a captura dupla e o offset de 0,075 bloco. Não altera o APK.
 
 - Mantém a projeção estabilizada por texel da 0.6.21.
 - Restaura o comportamento de textura do commit 0.6.10: o passe animado mantém o atlas que o renderer do Vintage Story já vinculou, sem substituir manualmente `entityTex` no meio da captura. O log informa se o atlas foi encontrado e seu ID.
@@ -192,7 +197,7 @@ A CI valida estrutura, código e pacote; ela não substitui o teste visual no Ga
 
 ## Configuração
 
-A partir da 0.6.22, as duas opções continuam independentes. Quando Native e Voxel/DDA estão marcados, as máscaras são combinadas em um único receptor; nenhuma opção é alterada ou desligada.
+A partir da 0.6.23, as duas opções continuam independentes. Quando Native e Voxel/DDA estão marcados, as máscaras são combinadas em um único receptor; nenhuma opção é alterada ou desligada.
 
 Mantenha **Sombras dinâmicas do Vintage Story = Desativadas (0)**. O CARL Shadows usa os shaders nativos de silhueta em um framebuffer próprio; não precisa habilitar o shadow map global.
 
