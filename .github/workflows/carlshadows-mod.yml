@@ -79,7 +79,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Fixes deferred animated entity poses by using the animator's exact RootElements, recalculating matrices when CalculateMatrices is deferred without advancing animation time; preserves first-person player shadows, BodyYaw alignment, 30 Hz updates, height-aware terrain filtering and Android-safe reflection. No APK rebuild.",
+              "notes": "Uses the Vintage Story Shadowmapentityanimated and Chunkshadowmap passes in a private 512x512 depth framebuffer to rasterize animated entity meshes and alpha-tested block silhouettes; composites with 3x3 PCF on height-aware terrain, retains voxel fallback for solid cubes, and logs actual GL/GLSL versions and selected extensions. Does not alter global shadowMapQuality. No APK rebuild.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
