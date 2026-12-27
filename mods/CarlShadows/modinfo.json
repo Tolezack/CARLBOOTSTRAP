@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Independent simulated terrain and creature shadows. Uses block-aligned surface quads, frame-budgeted voxel occlusion, exact animation poses by element identity using reflection-safe API collection access and full hierarchical model transforms. Does not use the Vintage Story native shadow-map pipeline.",
+  "description": "Independent simulated terrain and creature shadows. Uses block-aligned surface quads, frame-budgeted voxel occlusion, single-pass animated pose caching, explicit first-person player inclusion, body-yaw alignment, height-aware terrain filtering and frame-efficient hierarchical model transforms. Does not use the Vintage Story native shadow-map pipeline.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.5.4",
+  "version": "0.5.5",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
