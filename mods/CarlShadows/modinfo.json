@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Hybrid terrain shadows. Uses Vintage Story's animated entity silhouette and alpha-tested block shadow shaders in a private depth framebuffer, with real renderer matrices, animation UBOs, tessellated block meshes, a PCF terrain receiver, OpenGL runtime diagnostics and voxel fallback for full cubes.",
+  "description": "Hybrid terrain shadows using Vintage Story animated entity and alpha-tested block silhouettes in a private depth framebuffer. Includes camera-origin-stable projection, native entity preparation and animated shader passes, stable nearby caster selection, 30 Hz refresh, PCF terrain receiver, GLES depth format fallbacks and OpenGL runtime diagnostics.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.0",
+  "version": "0.6.1",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
