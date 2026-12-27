@@ -22,7 +22,7 @@ def main() -> None:
     assert info["version"] == "0.5.2"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "voxel" in info["description"].lower()
-    assert "animation poses" in info["description"].lower()
+    assert "animation-pose" in info["description"].lower()
 
     for token in (
         "RegisterRenderer", "EnumRenderStage.Opaque", "RegisterMemoryShaderProgram",
@@ -87,7 +87,7 @@ def main() -> None:
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows 0.5.2 voxel DDA, stable terrain grid, animated shape projections and 30 Hz entity updates")
+    print("PASS: CARL Shadows 0.5.2 voxel DDA, stable terrain grid, animated shape projections and 15 Hz entity updates")
 
 
 if __name__ == "__main__":
