@@ -1243,17 +1243,17 @@ void main()
 
             double texelWorldSize = (2.0 * ShadowMapRadius) / ShadowMapResolution;
             double originLightX = rightX * renderOrigin.X + rightY * renderOrigin.Y + rightZ * renderOrigin.Z;
-            double originLightY = lightUpX * camera.X + lightUpY * camera.Y + lightUpZ * camera.Z;
+            double originLightY = lightUpX * renderOrigin.X + lightUpY * renderOrigin.Y + lightUpZ * renderOrigin.Z;
             double snappedLightX = Math.Round(
-                cameraLightX / texelWorldSize, MidpointRounding.AwayFromZero) * texelWorldSize;
+                originLightX / texelWorldSize, MidpointRounding.AwayFromZero) * texelWorldSize;
             double snappedLightY = Math.Round(
-                cameraLightY / texelWorldSize, MidpointRounding.AwayFromZero) * texelWorldSize;
+                originLightY / texelWorldSize, MidpointRounding.AwayFromZero) * texelWorldSize;
 
             // EntityRenderer.ModelMat, Chunkshadowmap origins and CameraMatrixOriginf use the player world origin.
             // A LookAt target offset of (snapped - render origin) makes their projected
             // world-space texel grid remain fixed until the camera crosses a texel.
-            double offsetX = snappedLightX - cameraLightX;
-            double offsetY = snappedLightY - cameraLightY;
+            double offsetX = snappedLightX - originLightX;
+            double offsetY = snappedLightY - originLightY;
             target = new float[]
             {
                 (float)(rightX * offsetX + lightUpX * offsetY),
@@ -1310,7 +1310,7 @@ void main()
                 float[] up;
                 float worldUnitsPerTexel;
                 CreateTexelSnappedLightCamera(
-                    camera, sunX, sunY, sunZ,
+                    renderOrigin, sunX, sunY, sunZ,
                     out eye, out target, out up, out worldUnitsPerTexel);
 
                 // EntityRenderer.ModelMat is player-origin-relative. The snapped light-view
@@ -1435,7 +1435,7 @@ void main()
                 // Entity preparation can change uniforms on the shared Chunkshadowmap
                 // program. Configure it again whether entity rendering ran or was
                 // skipped, then always rasterize cached block silhouettes.
-                ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);
+                ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);
                 DrawBlockShadowCasters(blockProgram, renderOrigin, render);
                 blockProgram.Stop();
 
