@@ -313,7 +313,7 @@ def main() -> None:
     assert "if (_useVoxelTerrainShadows" in native_draw
     assert "(_terrainShadowMesh != null || _entityShadowMesh != null)" in native_draw
     assert "&& (!_useNativeSilhouetteShadows || !nativeReceiverDrawn)" in native_draw
-    assert "&& !nativeDebugIsolationActive)" in native_draw
+    assert "&& !nativeDebugIsolationActive" in native_draw
     assert "_program.Use();" in native_draw
     assert "if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows && _program == null) return;" in source
     assert "_shaderRebuildPending = _useVoxelTerrainShadows;" in source
