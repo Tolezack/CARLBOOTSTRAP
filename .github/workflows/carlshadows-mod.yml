@@ -103,7 +103,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Restores the known-visible 0.6.10 entity-atlas binding behavior while retaining the texel-locked native projection. If Native and Voxel/DDA are both selected, their masks are composited on one receiver mesh to prevent duplicate coplanar overlays; saved options remain unchanged and independent. New installs default to native silhouettes enabled and Voxel/DDA disabled. Keeps 30 Hz entity capture and 0.075-block receiver offset. No APK changes.",
+              "notes": "Recovers a disposed native receiver shader on the next render frame while preserving the last valid depth map. Keeps Native and Voxel/DDA masks composited on one receiver mesh to prevent coplanar flicker; retains the camera-relative texel-locked projection and CameraPos compensation. Saved layer options remain independent and unchanged. Keeps 30 Hz entity capture and 0.075-block receiver offset. No APK changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
