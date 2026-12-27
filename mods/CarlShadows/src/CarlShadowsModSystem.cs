@@ -294,7 +294,10 @@ void main()
         private bool _loggedNativeEntityCount;
         private bool _loggedNativeEntityUnavailable;
         private bool _loggedNativeBlockCasterCount;
-        private bool _loggedShadowTexelSnapping;
+        private bool _loggedNativeProjectionMode;
+        private bool _loggedNativeReceiverMeshReady;
+        private bool _loggedNativeReceiverSkip;
+        private bool _loggedNativeReceiverDrawn;
         private bool _loggedSurfaceHeightProbe;
         private bool _receiverShaderRebuildPending;
         private bool _loggedReceiverShaderFailure;
@@ -1187,88 +1190,6 @@ void main()
             }
         }
 
-        private static void CreateTexelSnappedLightCamera(
-            Vec3d renderOrigin,
-            float sunX,
-            float sunY,
-            float sunZ,
-            out float[] eye,
-            out float[] target,
-            out float[] up,
-            out float worldUnitsPerTexel)
-        {
-            // The map is camera-origin-relative, but its world-space sampling grid must not
-            // slide by fractional texels as the camera moves. Snap the camera origin
-            // in the light's XY plane, then use the residual as the light-view offset.
-            up = Math.Abs(sunY) > 0.95f
-                ? new float[] { 0f, 0f, 1f }
-                : new float[] { 0f, 1f, 0f };
-
-            float forwardX = -sunX;
-            float forwardY = -sunY;
-            float forwardZ = -sunZ;
-            float forwardLength = (float)Math.Sqrt(
-                forwardX * forwardX + forwardY * forwardY + forwardZ * forwardZ);
-            if (forwardLength > 0.000001f)
-            {
-                forwardX /= forwardLength;
-                forwardY /= forwardLength;
-                forwardZ /= forwardLength;
-            }
-
-            // Match the right/up basis used by a standard LookAt matrix.
-            float rightX = forwardY * up[2] - forwardZ * up[1];
-            float rightY = forwardZ * up[0] - forwardX * up[2];
-            float rightZ = forwardX * up[1] - forwardY * up[0];
-            float rightLength = (float)Math.Sqrt(
-                rightX * rightX + rightY * rightY + rightZ * rightZ);
-            if (rightLength > 0.000001f)
-            {
-                rightX /= rightLength;
-                rightY /= rightLength;
-                rightZ /= rightLength;
-            }
-
-            float lightUpX = rightY * forwardZ - rightZ * forwardY;
-            float lightUpY = rightZ * forwardX - rightX * forwardZ;
-            float lightUpZ = rightX * forwardY - rightY * forwardX;
-            float lightUpLength = (float)Math.Sqrt(
-                lightUpX * lightUpX + lightUpY * lightUpY + lightUpZ * lightUpZ);
-            if (lightUpLength > 0.000001f)
-            {
-                lightUpX /= lightUpLength;
-                lightUpY /= lightUpLength;
-                lightUpZ /= lightUpLength;
-            }
-
-            double texelWorldSize = (2.0 * ShadowMapRadius) / ShadowMapResolution;
-            double originLightX = rightX * renderOrigin.X + rightY * renderOrigin.Y + rightZ * renderOrigin.Z;
-            double originLightY = lightUpX * renderOrigin.X + lightUpY * renderOrigin.Y + lightUpZ * renderOrigin.Z;
-            double snappedLightX = Math.Round(
-                originLightX / texelWorldSize, MidpointRounding.AwayFromZero) * texelWorldSize;
-            double snappedLightY = Math.Round(
-                originLightY / texelWorldSize, MidpointRounding.AwayFromZero) * texelWorldSize;
-
-            // EntityRenderer.ModelMat, Chunkshadowmap origins and CameraMatrixOriginf use the camera position as their local origin.
-            // A LookAt target offset of (snapped - camera origin) makes their projected
-            // world-space texel grid remain fixed until the camera crosses a texel.
-            double offsetX = snappedLightX - originLightX;
-            double offsetY = snappedLightY - originLightY;
-            target = new float[]
-            {
-                (float)(rightX * offsetX + lightUpX * offsetY),
-                (float)(rightY * offsetX + lightUpY * offsetY),
-                (float)(rightZ * offsetX + lightUpZ * offsetY)
-            };
-            eye = new float[]
-            {
-                target[0] + sunX * 72f,
-                target[1] + sunY * 72f,
-                target[2] + sunZ * 72f
-            };
-            worldUnitsPerTexel = (float)texelWorldSize;
-        }
-
         private void RebuildNativeShadowMap(
             EntityPlayer player,
             float sunX,
@@ -1305,23 +1226,20 @@ void main()
                 float[] lightView = Mat4f.Create();
                 float[] lightProjection = Mat4f.Create();
                 float[] lightViewProjection = Mat4f.Create();
-                float[] eye;
-                float[] target;
-                float[] up;
-                float worldUnitsPerTexel;
-                CreateTexelSnappedLightCamera(
-                    renderOrigin, sunX, sunY, sunZ,
-                    out eye, out target, out up, out worldUnitsPerTexel);
-
-                // EntityRenderer.ModelMat is camera-origin-relative. The snapped light-view
-                // offset converts it back to a stable world-space texel grid.
+                // Restore the camera-relative light view from the last known visible
+                // projection (0.6.10). The 0.6.11 texel-snapping offset caused the
+                // receiver projection to stop lining up on the Android GLES path.
+                float[] eye = new float[] { sunX * 72f, sunY * 72f, sunZ * 72f };
+                float[] target = new float[] { 0f, 0f, 0f };
+                float[] up = Math.Abs(sunY) > 0.95f
+                    ? new float[] { 0f, 0f, 1f }
+                    : new float[] { 0f, 1f, 0f };
                 Mat4f.LookAt(lightView, eye, target, up);
-                if (!_loggedShadowTexelSnapping)
+                if (!_loggedNativeProjectionMode)
                 {
                     _api.Logger.Notification(
-                        "[CARL Shadows] Native shadow texel snapping active: {0} world units per texel at {1}x{1}.",
-                        worldUnitsPerTexel, ShadowMapResolution);
-                    _loggedShadowTexelSnapping = true;
+                        "[CARL Shadows] Native shadow projection restored to 0.6.10 camera-relative baseline.");
+                    _loggedNativeProjectionMode = true;
                 }
                 Mat4f.Ortho(
                     lightProjection,
@@ -1697,7 +1615,18 @@ void main()
         private void DrawNativeShadowReceiver(EntityPlayer player, IRenderAPI render)
         {
             if (_silhouetteReceiverProgram == null || _silhouetteReceiverMesh == null
-                || _silhouetteFramebuffer == null || !_nativeShadowMapValid) return;
+                || _silhouetteFramebuffer == null || !_nativeShadowMapValid)
+            {
+                if (!_loggedNativeReceiverSkip)
+                {
+                    _api.Logger.Warning(
+                        "[CARL Shadows] Native receiver skipped: shader={0}, mesh={1}, framebuffer={2}, mapValid={3}.",
+                        _silhouetteReceiverProgram != null, _silhouetteReceiverMesh != null,
+                        _silhouetteFramebuffer != null, _nativeShadowMapValid);
+                    _loggedNativeReceiverSkip = true;
+                }
+                return;
+            }
 
             IShaderProgram program = _silhouetteReceiverProgram;
             try
@@ -1731,6 +1660,12 @@ void main()
                 render.GLDepthMask(false);
                 render.GlToggleBlend(true, EnumBlendMode.Standard);
                 render.RenderMesh(_silhouetteReceiverMesh);
+                if (!_loggedNativeReceiverDrawn)
+                {
+                    _api.Logger.Notification(
+                        "[CARL Shadows] Native receiver mesh submitted to the camera-relative world pass.");
+                    _loggedNativeReceiverDrawn = true;
+                }
                 render.GlToggleBlend(false, EnumBlendMode.Standard);
                 render.GLDepthMask(true);
                 program.Stop();
@@ -1858,6 +1793,14 @@ void main()
             MeshRef previousReceiverMesh = _silhouetteReceiverMesh;
             _terrainShadowMesh = newMesh;
             _silhouetteReceiverMesh = newReceiverMesh;
+            if (!_loggedNativeReceiverMeshReady)
+            {
+                _api.Logger.Notification(
+                    "[CARL Shadows] Native receiver mesh uploaded: available={0}, cells={1}, receiver height offset={2:F3}.",
+                    _silhouetteReceiverMesh != null, GridSize * GridSize,
+                    SilhouetteReceiverHeightOffset);
+                _loggedNativeReceiverMeshReady = true;
+            }
             build.BlockCasters.Sort((a, b) =>
             {
                 double ax = a.X + 0.5 - (build.OriginX + GridRadius);
