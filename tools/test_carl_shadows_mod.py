@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.0 native silhouette and GL diagnostics path."""
+"""Validate CARL Shadows 0.6.1 camera-stable native silhouette renderer."""
 from pathlib import Path
 import ast
 import json
@@ -19,10 +19,10 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.0"
+    assert info["version"] == "0.6.1"
     assert info["dependencies"]["game"] == "1.22.8"
-    assert "depth framebuffer" in info["description"].lower()
-    assert "alpha-tested block" in info["description"].lower()
+    assert "camera-origin-stable" in info["description"].lower()
+    assert "30 hz refresh" in info["description"].lower()
 
     for token in (
         "RegisterRenderer", "EnumRenderStage.Opaque", "RegisterMemoryShaderProgram",
@@ -38,11 +38,16 @@ def main() -> None:
         "CreateFrameBuffer", "DepthComponent32", "DepthComponent24",
         "DepthComponent16", "GL_OES_depth32", "DepthTextureId",
         "No supported depth texture format", "Shadowmapentityanimated", "Chunkshadowmap",
-        "DoRender3DOpaque(Math.Min", "DoRender3DOpaqueBatched",
+        "DoRender3DOpaqueBatched", "ConfigureChunkShadowProgram",
+        "preparationProgram.Use()", "renderer.DoRender3DOpaque(renderDelta, true)",
+        "renderer.DoRender3DOpaqueBatched(renderDelta, true)",
+        "RenderEntitySilhouettes(player, entityProgram, blockProgram, renderDeltaTime)",
         'RenderMultiTextureMesh(mesh, "tex2d")',
         "GetDefaultBlockMesh(caster.Block)",
         'BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0)',
         "storedDepth", "shadowTexelSize", "depthBias",
+        "depthBias = 0.00025f", "EntityRefreshIntervalMs = 33f",
+        "previousNativeRefreshMs", "elapsedShadowSeconds",
         "EnumDrawType.Cross", "EnumDrawType.CrossAndSnowlayer",
         "EnumBlockMaterial.Leaves", "EnumBlockMaterial.Plant",
         "IsMeshSilhouetteBlock(block)", "CollectBlockShadowCasters",
@@ -53,23 +58,47 @@ def main() -> None:
         "player.CameraPos", "ShadowMapResolution = 512",
         "MaxBlockShadowCasters = 144",
     ):
-        assert token in source, f"missing native silhouette/diagnostic behavior: {token}"
+        assert token in source, f"missing native silhouette/fix behavior: {token}"
+
+    # Camera-relative model geometry and receiver geometry must use the same
+    # light-space origin even while the player moves between map updates.
+    for token in (
+        "_shadowMapCameraX = camera.X",
+        "_shadowMapCameraY = camera.Y",
+        "_shadowMapCameraZ = camera.Z",
+        "uniform vec3 shadowOriginOffset",
+        "worldPosition.xyz + shadowOriginOffset",
+        "player.CameraPos.X - _shadowMapCameraX",
+        "player.CameraPos.Y - _shadowMapCameraY",
+        "player.CameraPos.Z - _shadowMapCameraZ",
+    ):
+        assert token in source, f"missing camera-origin compensation: {token}"
+
+    # The renderer's preparation pass uses the chunk shader for attachments;
+    # the skinned body pass uses the animated entity shader.
+    assert "preparationProgram.Use()" in source
+    assert "shadowProgram.Use()" in source
+    assert "renderer.DoRender3DOpaque(renderDelta, true)" in source
+    assert "renderer.DoRender3DOpaqueBatched(renderDelta, true)" in source
+    assert "candidates.Sort" in source
+    assert "left.EntityId.CompareTo(right.EntityId)" in source
+    assert "if (!isLocalPlayer && !entity.IsRendered) continue;" not in source
 
     assert "RebuildEntityShadowMesh(player, sunX, sunY, sunZ, now)" not in source
     assert "DrawNativeShadowReceiver(player, render)" in source
     assert "RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)" in source
-    assert "DoRender3DOpaqueBatched" in source
     assert "GetDefaultBlockMeshRef(caster.Block)" not in source
     assert "shadowMapQuality" not in source
     assert "GL_VERSION" not in source or 'ReadGlString("Version")' in source
+    assert "const float depthBias = 0.0014" not in source
 
-    # Uploaded geometry is released, while the native engine shader programs remain owned by the game.
+    # Uploaded geometry and the private framebuffer must be released.
     assert "entry.Value?.Dispose()" in source
     assert "DestroyFrameBuffer(_silhouetteFramebuffer)" in source
     assert "render.CurrentFrameBuffer = previousFramebuffer" in source
     assert "render.PMatrix.Pop()" in source and "render.MvMatrix.Pop()" in source
 
-    # The user's native shader references define true alpha-tested silhouette passes.
+    # The native shader references preserve real joint transforms and alpha cutout.
     entity_vertex = (REPO / "shaders" / "shadowmapentityanimated.vsh").read_text(encoding="utf-8")
     entity_fragment = (REPO / "shaders" / "shadowmapentityanimated.fsh").read_text(encoding="utf-8")
     block_vertex = (REPO / "shaders" / "chunkshadowmap.vsh").read_text(encoding="utf-8")
@@ -101,7 +130,7 @@ def main() -> None:
     assert 'assets / "carlbootstrap-mods" / "CarlShadows"' in patcher
 
     ast.parse((ROOT / "patch_folder_menu.py").read_text(encoding="utf-8"))
-    print("PASS: CARL Shadows 0.6.0 animated entity mesh silhouettes, alpha-tested block geometry, private depth FBO and OpenGL runtime diagnostics")
+    print("PASS: CARL Shadows 0.6.1 camera-stable projection, native entity shader sequence, stable mob casters, 30 Hz updates and alpha-tested block silhouettes")
 
 
 if __name__ == "__main__":
