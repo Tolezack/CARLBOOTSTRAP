@@ -5,11 +5,16 @@ on:
     paths:
       - 'shaders/cloudmap.fsh'
       - 'shaders/cloudvolumetric.fsh'
+      - 'shaders/particlesquad.fsh'
+      - 'shaders/particlesquad2d.fsh'
       - 'tools/CarlShaderPatcher.java'
+      - 'tools/CarlShaderSafe.java'
+      - 'tools/CarlShaderPatcherTest.java'
       - 'tools/CarlShaderPatcherTest.java'
       - '.github/workflows/cloud-shaders.yml'
   push:
     branches:
+      - main
       - fix/volumetric-clouds
     paths:
       - 'shaders/cloudmap.fsh'
