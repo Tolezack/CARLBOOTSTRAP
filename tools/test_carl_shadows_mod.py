@@ -29,9 +29,9 @@ def main() -> None:
     assert "62.5 times per second" in info["description"].lower()
     assert "procedural cloud renderer" in info["description"].lower()
     assert "two-choice cloud selector" in info["description"].lower()
-    assert "custom carl volumetric cloud renderer" in info["description"].lower()
+    assert "custom carl classic procedural cloud renderer" in info["description"].lower()
     assert "original vintage story native clouds" in info["description"].lower()
-    assert "volumetric ray march" in info["description"].lower()
+    assert "classic 2d procedural cloud sheet" in info["description"].lower()
     assert "cloudmap/clouds/cloudvolumetric" in info["description"].lower()
 
     for token in (
@@ -350,7 +350,7 @@ def main() -> None:
     assert "private bool OnCloudModeChanged()" in source
     assert "_config.CloudRenderingMode = (_config.CloudRenderingMode + 1) % 2;" in source
     assert 'return mode == 1' in source
-    assert "CARL — NUVENS VOLUMÉTRICAS (RAY MARCH 3D)" in source
+    assert "CARL — NUVENS CLÁSSICAS PROCEDURAIS 2D" in source
     assert "VINTAGE STORY — NUVENS NATIVAS" in source
     assert "config.CloudRenderingMode = Math.Max(0, Math.Min(1, config.CloudRenderingMode));" in source
     cloud_start = source.index("internal sealed class CarlCloudRenderer : IRenderer")
@@ -358,7 +358,7 @@ def main() -> None:
     cloud_renderer = source[cloud_start:shadow_start]
     for token in (
         "RenderOrder => 0.32", "EnumRenderStage.Opaque",
-        "renderVolumetricClouds", "float noise3(vec3 p)",
+        "renderClassicClouds", "float fbm2(vec2 p)",
         "uniform mat4 inverseProjectionMatrix;", "uniform mat4 inverseViewMatrix;",
         "TryInvertMatrix", "render.GLDisableDepthTest();",
         "render.GLDepthMask(false);", "render.GlToggleBlend(true, EnumBlendMode.Standard);",
@@ -366,16 +366,17 @@ def main() -> None:
         "render.GlEnableCullFace();", "EnumRenderStage.Opaque",
         "new MeshData(4, 6", "UploadMesh(data)", "DeleteMesh(_quadMesh)",
         "new float[16]", "for (int i = 0; i < 8; i++)",
-        "renderVolumetricClouds(ray);",
+        "renderClassicClouds(ray);",
         "[CARL Shadows][CLOUDS]",
     ):
         assert token in cloud_renderer, f"missing procedural cloud behavior: {token}"
-    assert "renderClassicClouds" not in cloud_renderer
+    assert "renderVolumetricClouds" not in cloud_renderer
+    assert "noise3(vec3 p)" not in cloud_renderer
     assert "cloudmap" not in cloud_renderer.lower()
     assert "cloudvolumetric" not in cloud_renderer.lower()
     assert "NativeShadowRefreshMs" in source and "UseNativeSilhouetteShadows" in source
 
-    print("PASS: CARL Shadows 0.6.54 CARL-volumetric/Vintage-native cloud selector, reflection-safe cascade diagnostics, native-sky recovery, Native/DDA shadows, F6 and mobile safety")
+    print("PASS: CARL Shadows 0.6.54 CARL-classic/Vintage-native cloud selector, reflection-safe cascade diagnostics, native-sky recovery, Native/DDA shadows, F6 and mobile safety")
 
 
 if __name__ == "__main__":
