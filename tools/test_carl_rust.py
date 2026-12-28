@@ -47,6 +47,8 @@ def main():
     assert 'MAX_FILES: u64 = 250_000' in rust
     assert 'MAX_ENTRIES: u64 = 500_000' in rust
     assert 'MAX_DEPTH: usize = 40' in rust
+    assert 'state.visited_entries += 1' in rust
+    assert 'visitedEntries' in rust
     assert 'file_type.is_symlink()' in rust
     assert 'extension_category' in rust
     assert '"textures"' in rust and '"models"' in rust and '"shaders"' in rust
