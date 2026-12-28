@@ -939,30 +939,11 @@ uniform float cloudHeight;
 uniform float cloudOpacity;
 out vec4 fragColor;
 
-float hash21(vec2 p)
-{
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-}
-
 float hash31(vec3 p)
 {
     p = fract(p * 0.1031);
     p += dot(p, p.yzx + 33.33);
     return fract((p.x + p.y) * p.z);
-}
-
-float noise2(vec2 p)
-{
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    float a = hash21(i);
-    float b = hash21(i + vec2(1.0, 0.0));
-    float c = hash21(i + vec2(0.0, 1.0));
-    float d = hash21(i + vec2(1.0, 1.0));
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
 float noise3(vec3 p)
@@ -981,19 +962,6 @@ float noise3(vec3 p)
     float low = mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y);
     float high = mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y);
     return mix(low, high, f.z);
-}
-
-float fbm2(vec2 p)
-{
-    float value = 0.0;
-    float amplitude = 0.55;
-    for (int i = 0; i < 4; i++)
-    {
-        value += noise2(p) * amplitude;
-        p = p * 2.03 + vec2(13.1, 7.7);
-        amplitude *= 0.5;
-    }
-    return value / 0.9375;
 }
 
 vec3 getWorldRay()
