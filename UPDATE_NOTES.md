@@ -1,12 +1,7 @@
-Atualização do CARLBOOTSTRAP.
+Atualização CARLBOOTSTRAP — correções de diagnóstico e mods.
 
-- O launcher agora verifica automaticamente se existe uma versão mais recente.
-- Uma janela apresenta a versão e as novidades antes de iniciar o download.
-- O APK é validado por SHA-256, identificador do pacote, versão e certificado de assinatura.
-- A instalação usa o instalador oficial do Android e preserva os dados do aplicativo quando a assinatura é compatível.
-- O menu de gráficos controla a qualidade nativa de sombras dinâmicas do Vintage Story (desligada, baixa, média, alta e muito alta). A opção é independente do SMAA e preserva as demais configurações gráficas.
-- A lista de mods mostra uma engrenagem apenas quando encontra um arquivo JSON/JSON5 de configuração associado ao modid. O editor oferece campos booleanos, texto, números, objetos e listas; faz backup do arquivo antes de salvar.
-- O CARL Shadows 0.3.0 gera carlshadows.json com Enabled e ShadowOpacity. Ele continua sendo um overlay translúcido no topo do terreno; as sombras reais de criaturas e faces verticais são as sombras dinâmicas nativas do jogo.
-- Corrigido o instalador automático: agora o fluxo do APK é sincronizado e fechado antes de confirmar a sessão do PackageInstaller, evitando o erro “File still open”. Sessões que falham na cópia são abandonadas.
-
-Edite este arquivo antes de publicar uma versão para definir as novidades exibidas no launcher.
+- Quarentena automática e reversível do arquivo legado CARLBOOTSTRAP_Shader_Profiler_Update.zip, identificado no log como inválido. O ZIP original é preservado fora das pastas pesquisadas pelo Vintage Story; nenhum outro mod ou save é removido.
+- O instalador agora valida o JSON/JSON5 de modinfo.json e exige um modid antes de aceitar um pacote ZIP.
+- A lista de mods identifica arquivos ZIP cujo modinfo.json está ausente ou inválido.
+- A opção CORREÇÃO GLSL continua manual e preserva a escolha atual. Ela não é ativada automaticamente nesta versão, pois os erros de compilação dos shaders do jogo ainda precisam ser testados com o patch ativado no aparelho.
+- CARL Shadows e os arquivos de mundo não são alterados por esta atualização.
