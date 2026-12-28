@@ -305,6 +305,19 @@ public final class CarlShaderPatcherTest {
                 + "#include fogandlight.fsh\n"
                 + "out vec4 color;\n"
                 + "void main () { color = applyFogTest(); }\n");
+        put(assets, "game/shaders/particlesquad2d.vsh",
+                "#version 330 core\n"
+                + "layout(location = 0) in vec3 vertexPosition;\n"
+                + "void main () { gl_Position = vec4(vertexPosition, 1.0); }\n");
+        put(assets, "game/shaders/particlesquad2d.fsh",
+                "#version 330 core\n"
+                + "in vec4 color;\n"
+                + "uniform sampler2D particleTex;\n"
+                + "#include oit.fsh\n"
+                + "void main () { OIT(color * texture(particleTex, vec2(0.5)), 0.0); }\n");
+        put(assets, "game/shaders/oit.fsh",
+                "layout(location = 0) out vec4 OITreveal;\n"
+                + "void OIT(vec4 colorIn, float glow) { OITreveal = colorIn; }\n");
 
         put(assets, "game/shaders/sky.vsh",
                 "#version 330 core\n"
@@ -555,6 +568,8 @@ public final class CarlShaderPatcherTest {
             String originalNestedFog = get(assets, "game/shaders/shared/nestedFog.ash");
             String originalParticlesVertex = get(assets, "game/shaders/particlesquad.vsh");
             String originalParticlesFragment = get(assets, "game/shaders/particlesquad.fsh");
+            String originalParticles2dVertex = get(assets, "game/shaders/particlesquad2d.vsh");
+            String originalParticles2dFragment = get(assets, "game/shaders/particlesquad2d.fsh");
 
             int patched = CarlShaderPatcher.install(game);
             if (patched < 8) throw new AssertionError("expected core shaders to be patched, got " + patched);
@@ -926,6 +941,62 @@ public final class CarlShaderPatcherTest {
             }
             if (backup.exists()) {
                 throw new AssertionError("sky/cloud shader backup was not removed after restoration");
+            }
+
+            int particleFilesPatched = CarlShaderPatcher.installParticlesOnlyFix(game);
+            if (particleFilesPatched != 6) {
+                throw new AssertionError("expected four particle roots plus two shared fog includes patched, got "
+                        + particleFilesPatched);
+            }
+
+            String focusedParticlesVertex = get(assets, "game/shaders/particlesquad.vsh");
+            String focusedParticlesFragment = get(assets, "game/shaders/particlesquad.fsh");
+            notContains(focusedParticlesVertex, "out vec4 rgbaFog;",
+                    "particlesquad must use the shared fog include as its only vertex output");
+            notContains(focusedParticlesFragment, "in vec4 rgbaFog;",
+                    "particlesquad must use the shared fog include as its only fragment input");
+            contains(focusedParticlesVertex, "rgbaFog = rgbaFogIn;",
+                    "particlesquad must preserve the original fog assignment");
+            contains(focusedParticlesVertex, "precision highp float;",
+                    "particlesquad vertex must receive ESSL precision");
+            contains(focusedParticlesFragment, "precision highp float;",
+                    "particlesquad fragment must receive ESSL precision");
+            contains(focusedParticlesFragment, "precision highp int;",
+                    "particlesquad fragment must receive integer precision");
+
+            String expandedParticleVertex = evaluateShaderGuards(
+                    expandShaderIncludes(assets, "game/shaders/particlesquad.vsh"));
+            String expandedParticleFragment = evaluateShaderGuards(
+                    expandShaderIncludes(assets, "game/shaders/particlesquad.fsh"));
+            assertOneFogDeclaration(expandedParticleVertex, "out", "focused particlesquad vertex");
+            assertOneFogDeclaration(expandedParticleFragment, "in", "focused particlesquad fragment");
+
+            String focusedParticles2dVertex = get(assets, "game/shaders/particlesquad2d.vsh");
+            String focusedParticles2dFragment = get(assets, "game/shaders/particlesquad2d.fsh");
+            contains(focusedParticles2dVertex, "precision highp float;",
+                    "particlesquad2d vertex must receive ESSL precision");
+            contains(focusedParticles2dFragment, "precision highp float;",
+                    "particlesquad2d fragment must receive ESSL precision");
+            contains(focusedParticles2dFragment, "precision highp int;",
+                    "particlesquad2d fragment must receive integer precision");
+            contains(focusedParticles2dFragment, "#include oit.fsh",
+                    "particlesquad2d must retain its OIT implementation");
+            contains(focusedParticles2dFragment, "OIT(color * texture(particleTex, vec2(0.5)), 0.0)",
+                    "particlesquad2d must preserve the textured particle draw");
+
+            if (CarlShaderPatcher.installParticlesOnlyFix(game) != 0) {
+                throw new AssertionError("particle-only shader repair is not idempotent");
+            }
+
+            CarlShaderPatcher.remove(game);
+            if (!originalParticlesVertex.equals(get(assets, "game/shaders/particlesquad.vsh"))
+                    || !originalParticlesFragment.equals(get(assets, "game/shaders/particlesquad.fsh"))
+                    || !originalParticles2dVertex.equals(get(assets, "game/shaders/particlesquad2d.vsh"))
+                    || !originalParticles2dFragment.equals(get(assets, "game/shaders/particlesquad2d.fsh"))) {
+                throw new AssertionError("particle-only fix did not restore every original shader byte-for-byte");
+            }
+            if (backup.exists()) {
+                throw new AssertionError("particle shader backup was not removed after restoration");
             }
 
             System.out.println("CARL Shader Patcher test: PASS");
