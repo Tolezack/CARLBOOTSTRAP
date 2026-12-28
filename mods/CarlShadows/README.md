@@ -1,4 +1,15 @@
-# CARL Shadows 0.6.39 — GUI de ajustes F7 / SOMBRAS
+# CARL Shadows 0.6.40 — projeção estável e sombras presas ao terreno
+
+## 0.6.40 — Estabiliza a projeção e reduz sombras descoladas
+
+- Recupera o **texel snapping no espaço da luz**, removido ao restaurar o passe Native. O centro da projeção é arredondado para a grade de texels de 1024×1024, evitando que o mapa deslize por frações de pixel quando a câmera se move.
+- A grade de sombras usa **player.Pos como âncora estável**, enquanto CameraPos continua sendo a origem dos vértices relativos do renderizador. O balanço da câmera e a interpolação da altura dos olhos deixam de deslocar a sombra de um jogador parado.
+- Reduz o deslocamento do receptor de 0,075 para 0,025 bloco e troca parte do depth bias por um pequeno normal bias. Isso reduz o efeito de sombras que parecem se soltar da base dos objetos (peter-panning), sem remover a proteção contra acne.
+- A sincronização com a câmera só antecipa o reposicionamento após 4 blocos, em vez de 0,5. Alterar a opção não força uma captura extra no mesmo frame; o intervalo configurado continua funcionando.
+- Registra no log o tamanho de texel, a âncora da projeção e os valores de bias para facilitar a comparação dos próximos testes.
+- Mantém os passes Native atuais, os dois framebuffers alternados, as camadas Native e Voxel/DDA independentes, F7 e o botão SOMBRAS. Nenhuma alteração no APK ou nos saves.
+
+## CARL Shadows 0.6.39 — GUI de ajustes F7 / SOMBRAS
 
 ## 0.6.39 — Sincronização de câmera sem captura por quadro
 

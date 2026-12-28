@@ -376,7 +376,7 @@ namespace CarlShadows
                     ElementBounds.Fixed(18, 284, 42, 28),
                     "syncNative")
                 .AddStaticText(
-                    "Sincronizar com a câmera (deslocamento >= 0,5 bloco)",
+                    "Reposicionar o mapa quando a câmera se afastar 4 blocos",
                     CairoFont.WhiteDetailText(),
                     ElementBounds.Fixed(70, 286, 520, 24))
                 .AddDynamicText(
@@ -488,7 +488,7 @@ namespace CarlShadows
             SingleComposer.GetSlider("nativeRefresh").Enabled = true;
             SingleComposer.GetDynamicText("nativeSyncInfo").SetNewText(
                 enabled
-                    ? "ATIVO: mantém o intervalo escolhido; deslocamento de 0,5 bloco força captura imediata."
+                    ? "ATIVO: a projeção fica presa à grade de texels; a captura é antecipada após 4 blocos de deslocamento."
                     : "Normal: atualiza pelo intervalo escolhido. A origem da câmera é compensada no shader receptor.");
             MarkChanged();
         }
@@ -555,14 +555,16 @@ namespace CarlShadows
         private const float MaxPlayerDrift = 7.5f;
         private const int TerrainRowsPerFrame = 1;
         private const float EntityRefreshIntervalMs = 33f;
-        // Camera-relative receiver coordinates already compensate small movement.
-        // Only request an early native capture after a meaningful origin displacement.
-        private const double NativeCameraSyncDistance = 0.5;
+        // The 31-block light-space map covers the 36x36 receiver grid with a small
+        // margin. Recenter after four blocks, not every half-block camera movement.
+        // The projection itself is texel-locked to player.Pos to avoid sub-texel crawl.
+        private const double NativeCameraSyncDistance = 4.0;
         private const int MaxEntityShadows = 8;
         private const int MaxShapePartsPerEntity = 48;
         private const int MaxShadowPolygons = 320;
         private const float EntityShadowStrength = 0.74f;
         private const float TerrainShadowStrength = 0.96f;
+        private const float SilhouetteReceiverHeightOffset = 0.025f;
         private const int ShadowMapResolution = 1024;
         private const float ShadowMapRadius = 31f;
         private const int BlockCasterRadius = 13;
@@ -695,6 +697,8 @@ void main()
         private bool _loggedGraphicsRuntime;
         private bool _loggedNativeShadowFailure;
         private bool _loggedNativeShadowReady;
+        private bool _loggedNativeProjectionMode;
+        private bool _loggedNativeBiasProbe;
         private bool _loggedNativeEntityCount;
         private bool _loggedNativeBlockCasterCount;
         private bool _loggedSurfaceHeightProbe;
@@ -830,8 +834,17 @@ void main()
                 _loggedShaderFailure = false;
             }
 
-            if (previousNativeRefresh != _nativeShadowRefreshMs || previousSync != _syncNativeShadowToCamera)
+            // Changing Sync must not force an extra, potentially expensive capture
+            // in the same frame. The existing refresh timer remains authoritative.
+            if (previousNativeRefresh != _nativeShadowRefreshMs)
                 _lastNativeShadowRefreshMs = 0;
+            if (previousSync != _syncNativeShadowToCamera)
+            {
+                _api.Logger.Notification(
+                    "[CARL Shadows] Camera sync {0}; light-space texel lock enabled; early recenter threshold {1:F1} blocks.",
+                    _syncNativeShadowToCamera ? "enabled" : "disabled",
+                    NativeCameraSyncDistance);
+            }
             if (previousTerrainRefresh != _terrainRefreshMs)
                 _lastRefreshMs = 0;
         }
@@ -1146,6 +1159,7 @@ uniform mat4 viewMatrix;
 uniform mat4 modelMatrix;
 uniform mat4 lightViewProjection;
 uniform vec3 shadowOriginOffset;
+uniform float normalBias;
 
 out vec4 shadowPosition;
 out float receiverAlpha;
@@ -1153,8 +1167,11 @@ out float receiverAlpha;
 void main()
 {
     vec4 worldPosition = modelMatrix * vec4(vertexPosition, 1.0);
+    // The rendered receiver remains close to the terrain. Move only the
+    // depth lookup a tiny amount along the upward normal to reduce self-shadowing.
     shadowPosition = lightViewProjection
-        * vec4(worldPosition.xyz + shadowOriginOffset, worldPosition.w);
+        * vec4(worldPosition.xyz + shadowOriginOffset
+            + vec3(0.0, normalBias, 0.0), worldPosition.w);
     receiverAlpha = vertexColor.a;
     gl_Position = projectionMatrix * viewMatrix * worldPosition;
 }";
@@ -1485,6 +1502,61 @@ void main()
             return result;
         }
 
+
+        private static float SnapLightViewTranslationToTexelGrid(
+            float[] lightView,
+            Vec3d renderOrigin,
+            Vec3d stableAnchor)
+        {
+            if (lightView == null || lightView.Length < 16
+                || renderOrigin == null || stableAnchor == null)
+            {
+                throw new ArgumentException(
+                    "A valid camera origin and stable shadow anchor are required.");
+            }
+
+            // Mat4f.LookAt uses column-major storage. Its light-space X/Y axes
+            // are [0,4,8] and [1,5,9]. Keep the basis from this exact matrix.
+            double worldUnitsPerTexel =
+                (2.0 * ShadowMapRadius) / ShadowMapResolution;
+            double cameraLightX =
+                (double)lightView[0] * renderOrigin.X
+                + (double)lightView[4] * renderOrigin.Y
+                + (double)lightView[8] * renderOrigin.Z;
+            double cameraLightY =
+                (double)lightView[1] * renderOrigin.X
+                + (double)lightView[5] * renderOrigin.Y
+                + (double)lightView[9] * renderOrigin.Z;
+
+            // Anchor the shadow grid to player.Pos, not CameraPos. Camera bob,
+            // view sway and eye-height interpolation must not move a stationary
+            // player's world-space shadow projection.
+            double stableAnchorLightX =
+                (double)lightView[0] * stableAnchor.X
+                + (double)lightView[4] * stableAnchor.Y
+                + (double)lightView[8] * stableAnchor.Z
+                + lightView[12];
+            double stableAnchorLightY =
+                (double)lightView[1] * stableAnchor.X
+                + (double)lightView[5] * stableAnchor.Y
+                + (double)lightView[9] * stableAnchor.Z
+                + lightView[13];
+
+            double snappedAnchorLightX =
+                Math.Round(stableAnchorLightX / worldUnitsPerTexel,
+                    MidpointRounding.AwayFromZero) * worldUnitsPerTexel;
+            double snappedAnchorLightY =
+                Math.Round(stableAnchorLightY / worldUnitsPerTexel,
+                    MidpointRounding.AwayFromZero) * worldUnitsPerTexel;
+
+            // EntityRenderer.ModelMat and block origins are camera-relative.
+            // Adjust only the light-view translation so those vertices land on
+            // the same world-anchored texel grid as the receiver lookup.
+            lightView[12] += (float)(cameraLightX - snappedAnchorLightX);
+            lightView[13] += (float)(cameraLightY - snappedAnchorLightY);
+            return (float)worldUnitsPerTexel;
+        }
+
         private void RebuildNativeShadowMap(
             EntityPlayer player,
             float sunX,
@@ -1528,6 +1600,15 @@ void main()
                 // EntityRenderer.ModelMat is camera-relative. The light camera must
                 // use the same world-axis-relative origin, not an absolute world origin.
                 Mat4f.LookAt(lightView, eye, target, up);
+                float worldUnitsPerTexel = SnapLightViewTranslationToTexelGrid(
+                    lightView, camera, player.Pos);
+                if (!_loggedNativeProjectionMode)
+                {
+                    _api.Logger.Notification(
+                        "[CARL Shadows] Native projection texel-lock active: {0:F6} blocks/texel; stable anchor=player.Pos, render origin=CameraPos.",
+                        worldUnitsPerTexel);
+                    _loggedNativeProjectionMode = true;
+                }
                 Mat4f.Ortho(
                     lightProjection,
                     -ShadowMapRadius, ShadowMapRadius,
@@ -1859,9 +1940,20 @@ void main()
                 // Smaller bias keeps the projected silhouette attached to the
                 // receiving surface instead of appearing detached above the floor.
                 float mapSunY = float.IsNaN(_shadowMapSunY) ? 0.5f : _shadowMapSunY;
-                float depthBias = 0.00025f
-                    + (1f - Math.Max(0f, Math.Min(1f, mapSunY))) * 0.00025f;
+                float clampedSunY = Math.Max(0f, Math.Min(1f, mapSunY));
+                // Small normal offset reduces acne; a low depth bias avoids the
+                // detached "peter-panning" look on the receiving surface.
+                float normalBias = 0.004f + (1f - clampedSunY) * 0.012f;
+                float depthBias = 0.00008f + (1f - clampedSunY) * 0.00006f;
+                program.Uniform("normalBias", normalBias);
                 program.Uniform("depthBias", depthBias);
+                if (!_loggedNativeBiasProbe)
+                {
+                    _api.Logger.Notification(
+                        "[CARL Shadows] Native receiver bias: normal offset={0:F3} blocks, depth bias={1:F6}, receiver offset={2:F3}.",
+                        normalBias, depthBias, SilhouetteReceiverHeightOffset);
+                    _loggedNativeBiasProbe = true;
+                }
                 program.BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0);
 
                 render.GLEnableDepthTest();
@@ -2066,7 +2158,8 @@ void main()
 
                     float x0 = x;
                     float z0 = z;
-                    float y = build.SurfaceHeights[index] + 0.075f - (float)build.OriginY;
+                    float y = build.SurfaceHeights[index]
+                        + SilhouetteReceiverHeightOffset - (float)build.OriginY;
                     data.AddVertex(x0, y, z0, 0f, 0f, color);
                     data.AddVertex(x0, y, z0 + 1f, 0f, 0f, color);
                     data.AddVertex(x0 + 1f, y, z0 + 1f, 0f, 0f, color);

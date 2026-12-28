@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.39"
+    assert info["version"] == "0.6.40"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -95,10 +95,21 @@ def main() -> None:
         "OnSyncNativeChanged", "OnSaveSettings", "OnResetDefaults",
         "ApplyRuntimeSettings(CarlShadowsConfig config)",
         "_nativeShadowRefreshMs", "_terrainRefreshMs", "_syncNativeShadowToCamera",
-        "NativeCameraSyncDistance = 0.5", "cameraMovedBeyondSyncThreshold",
+        "NativeCameraSyncDistance = 4.0",
+        "SilhouetteReceiverHeightOffset = 0.025f",
+        "SnapLightViewTranslationToTexelGrid(",
+        "worldUnitsPerTexel",
+        "stableAnchorLightX",
+        "stableAnchorLightY",
+        "lightView[12] += (float)(cameraLightX - snappedAnchorLightX);",
+        "lightView[13] += (float)(cameraLightY - snappedAnchorLightY);",
+        "uniform float normalBias;",
+        "vec3(0.0, normalBias, 0.0)",
+        "float depthBias = 0.00008f + (1f - clampedSunY) * 0.00006f;",
+        "float normalBias = 0.004f + (1f - clampedSunY) * 0.012f;", "cameraMovedBeyondSyncThreshold",
         "nativeRefreshIntervalElapsed || cameraMovedBeyondSyncThreshold",
         'SingleComposer.GetSlider("nativeRefresh").Enabled = true;',
-        "deslocamento de 0,5 bloco força captura imediata",
+        "a captura é antecipada após 4 blocos de deslocamento",
         "now - _lastRefreshMs >= _terrainRefreshMs",
         "now - _lastNativeShadowRefreshMs >= _nativeShadowRefreshMs",
         "ClearComposers()", "carlshadows.json",
@@ -114,6 +125,7 @@ def main() -> None:
         "_shadowMapCameraX = camera.X",
         "_shadowMapCameraY = camera.Y",
         "_shadowMapCameraZ = camera.Z",
+        "SnapLightViewTranslationToTexelGrid(\n                    lightView, camera, player.Pos)",
         "uniform vec3 shadowOriginOffset",
         "worldPosition.xyz + shadowOriginOffset",
         "player.CameraPos.X - _shadowMapCameraX",
@@ -236,7 +248,10 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.10 player attachment-depth isolation, per-frame pose delta, double-buffered native map and GLES depth preference")
+    assert "if (previousNativeRefresh != _nativeShadowRefreshMs)" in source
+    assert "if (previousNativeRefresh != _nativeShadowRefreshMs || previousSync != _syncNativeShadowToCamera)" not in source
+    assert "build.SurfaceHeights[index]\n                        + SilhouetteReceiverHeightOffset" in source
+    print("PASS: CARL Shadows 0.6.40 texel-locked Native projection, stable player anchor, attached receiver bias, camera-sync recenter and GLES depth preference")
 
 
 if __name__ == "__main__":
