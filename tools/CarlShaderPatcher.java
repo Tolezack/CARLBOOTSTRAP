@@ -312,8 +312,10 @@ public final class CarlShaderPatcher {
 
     /**
      * Repairs the two particle passes that failed on the Android ANGLE/Mali path.
-     * The 3D quad pass imports fogandlight in both stages, so its root rgbaFog
-     * declarations duplicate the declarations supplied by those shared includes.
+     * The 3D quad pass imports fogandlight in both stages. Its root rgbaFog
+     * declarations are retained as fallbacks and guarded with the same stage-wide
+     * macros as the shared includes, preventing duplicates without leaving the
+     * varying undeclared when the Android loader expands the shader source.
      * The 2D pass has no fog include and needs explicit ESSL default precision
      * before its OIT fragment is compiled.
      *
