@@ -115,7 +115,7 @@ jobs:
               "Extraia o ZIP e, no CARLBOOTSTRAP, abra Arquivos > IMPORTAR PASTA MODIFICADA.\n"
               "Selecione a pasta Mods extraída (ela contém CarlShadows) e reinicie o jogo.\n"
               "Abra o configurador com F7 ou pelo botão SOMBRAS no canto superior direito. Os ajustes entram em vigor imediatamente; use SALVAR CONFIGURAÇÕES para persistir.\n"
-              "O modo de captura por quadro é opcional e fica desligado por padrão no Android.\n"
+              "A sincronização com a câmera antecipa a captura após deslocamento de 0,5 bloco; o intervalo configurado continua limitando as atualizações.\n"
               "Não é necessário instalar um APK novo.\n",
               encoding="utf-8",
           )
