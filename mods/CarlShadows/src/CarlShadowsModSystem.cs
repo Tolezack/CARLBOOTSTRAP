@@ -27,6 +27,8 @@ namespace CarlShadows
         public int NativeShadowRefreshMs = 100;
         public bool SyncNativeShadowToCamera = false;
         public int TerrainRefreshMs = 500;
+        // Attempts to restore the game's vanilla sky only while Vintage Story's own shadow maps are enabled.
+        public bool RestoreSkyForEngineShadows = false;
     }
 
     public sealed class CarlShadowsModSystem : ModSystem
@@ -39,6 +41,8 @@ namespace CarlShadows
         private CarlShadowsConfig _config;
         private CarlShadowsSettingsDialog _settingsDialog;
         private CarlShadowsTouchLauncher _touchLauncher;
+        private CarlShadowsNativeSkyRecoveryRenderer _skyRecoveryRenderer;
+        private bool _skyRecoveryRendererRegistered;
         private bool _configWritable;
 
         public override bool ShouldLoad(EnumAppSide forSide)
@@ -105,6 +109,7 @@ namespace CarlShadows
 
                 api.Event.ReloadShader += OnReloadShader;
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
+                ApplySkyRecoverySetting(config.RestoreSkyForEngineShadows);
 
                 if (config.EnableInGameGui)
                 {
@@ -144,6 +149,7 @@ namespace CarlShadows
             catch (Exception exception)
             {
                 api.Event.ReloadShader -= OnReloadShader;
+                UnregisterSkyRecoveryRenderer();
                 api.Logger.Error("[CARL Shadows] Renderer could not be initialized: {0}", exception);
                 _renderer?.Dispose();
                 _renderer = null;
@@ -232,12 +238,53 @@ namespace CarlShadows
             return true;
         }
 
+        private void ApplySkyRecoverySetting(bool enabled)
+        {
+            if (_api == null) return;
+
+            if (enabled)
+            {
+                if (_skyRecoveryRenderer == null)
+                    _skyRecoveryRenderer = new CarlShadowsNativeSkyRecoveryRenderer(_api);
+
+                if (!_skyRecoveryRendererRegistered)
+                {
+                    // The vanilla sky renderer draws at Opaque order 0.1. Run
+                    // after the engine's shadow stages but immediately before it.
+                    _api.Event.RegisterRenderer(
+                        _skyRecoveryRenderer, EnumRenderStage.Opaque, "CARL Shadows - native sky recovery");
+                    _skyRecoveryRendererRegistered = true;
+                    _api.Logger.Notification(
+                        "[CARL Shadows][SKY RECOVERY] Armed; waiting for Vintage Story native shadows (shadowMapQuality > 0).");
+                }
+            }
+            else
+            {
+                UnregisterSkyRecoveryRenderer();
+            }
+        }
+
+        private void UnregisterSkyRecoveryRenderer()
+        {
+            if (_api != null && _skyRecoveryRenderer != null && _skyRecoveryRendererRegistered)
+            {
+                try
+                {
+                    _api.Event.UnregisterRenderer(_skyRecoveryRenderer, EnumRenderStage.Opaque);
+                }
+                catch { }
+            }
+
+            _skyRecoveryRendererRegistered = false;
+        }
+
         private bool OnSettingsChanged(CarlShadowsConfig config, bool saveToDisk)
         {
             if (config == null) return false;
             NormalizeConfig(config);
             _config = config;
             if (_renderer != null) _renderer.ApplyRuntimeSettings(config);
+            ApplySkyRecoverySetting(config.RestoreSkyForEngineShadows);
             if (!saveToDisk) return true;
 
             if (!_configWritable)
@@ -284,6 +331,7 @@ namespace CarlShadows
             if (_api != null)
             {
                 _api.Event.ReloadShader -= OnReloadShader;
+                UnregisterSkyRecoveryRenderer();
                 try { _api.Input.SetHotKeyHandler(SettingsHotkeyCode, null); } catch { }
                 try { _api.Input.SetHotKeyHandler(CameraTestHotkeyCode, null); } catch { }
             }
@@ -368,7 +416,7 @@ namespace CarlShadows
 
         private void SetupDialog()
         {
-            ElementBounds dialogBounds = ElementBounds.Fixed(0, 0, 620, 600)
+            ElementBounds dialogBounds = ElementBounds.Fixed(0, 0, 620, 640)
                 .WithAlignment(EnumDialogArea.CenterMiddle);
             ElementBounds backgroundBounds = ElementBounds.Fill.WithFixedPadding(8);
 
@@ -415,71 +463,80 @@ namespace CarlShadows
                     CairoFont.WhiteDetailText(),
                     ElementBounds.Fixed(70, 144, 520, 24))
 
+                .AddSwitch(
+                    OnSkyRecoveryChanged,
+                    ElementBounds.Fixed(18, 176, 42, 28),
+                    "restoreSky")
+                .AddStaticText(
+                    "Tentar recuperar o céu com as sombras nativas do Vintage Story",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(70, 178, 520, 24))
+
                 .AddStaticText(
                     "OPACIDADE DAS SOMBRAS",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 184, 300, 24))
+                    ElementBounds.Fixed(18, 218, 300, 24))
                 .AddSlider(
                     OnOpacityChanged,
-                    ElementBounds.Fixed(18, 214, 450, 26),
+                    ElementBounds.Fixed(18, 248, 450, 26),
                     "opacity")
                 .AddDynamicText(
                     ((int)Math.Round(_config.ShadowOpacity * 100f)) + "%",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(478, 214, 110, 26),
+                    ElementBounds.Fixed(478, 248, 110, 26),
                     "opacityValue")
 
                 .AddStaticText(
                     "ATUALIZAÇÃO DO MAPA NATIVO",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 254, 350, 24))
+                    ElementBounds.Fixed(18, 288, 350, 24))
                 .AddSlider(
                     OnNativeRefreshChanged,
-                    ElementBounds.Fixed(18, 284, 450, 26),
+                    ElementBounds.Fixed(18, 318, 450, 26),
                     "nativeRefresh")
                 .AddDynamicText(
                     _config.NativeShadowRefreshMs + " ms",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(478, 284, 110, 26),
+                    ElementBounds.Fixed(478, 318, 110, 26),
                     "nativeRefreshValue")
                 .AddSwitch(
                     OnSyncNativeChanged,
-                    ElementBounds.Fixed(18, 320, 42, 28),
+                    ElementBounds.Fixed(18, 354, 42, 28),
                     "syncNative")
                 .AddStaticText(
                     "Atualizar após 4 blocos de deslocamento (mínimo 16 ms)",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(70, 322, 520, 24))
+                    ElementBounds.Fixed(70, 356, 520, 24))
                 .AddDynamicText(
                     "Normal: atualiza pelo intervalo escolhido. A origem da câmera é compensada no shader receptor.",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 354, 570, 38),
+                    ElementBounds.Fixed(18, 388, 570, 38),
                     "nativeSyncInfo")
 
                 .AddStaticText(
                     "ATUALIZAÇÃO DO TERRENO / DDA",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 402, 360, 24))
+                    ElementBounds.Fixed(18, 436, 360, 24))
                 .AddSlider(
                     OnTerrainRefreshChanged,
-                    ElementBounds.Fixed(18, 432, 450, 26),
+                    ElementBounds.Fixed(18, 466, 450, 26),
                     "terrainRefresh")
                 .AddDynamicText(
                     _config.TerrainRefreshMs + " ms",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(478, 432, 110, 26),
+                    ElementBounds.Fixed(478, 466, 110, 26),
                     "terrainRefreshValue")
 
                 .AddButton(
                     "RESTAURAR PADRÕES",
                     OnResetDefaults,
-                    ElementBounds.Fixed(18, 482, 175, 34),
+                    ElementBounds.Fixed(18, 516, 175, 34),
                     EnumButtonStyle.Normal,
                     "resetDefaults")
                 .AddButton(
                     "SALVAR CONFIGURAÇÕES",
                     OnSaveSettings,
-                    ElementBounds.Fixed(204, 482, 195, 34),
+                    ElementBounds.Fixed(204, 516, 195, 34),
                     EnumButtonStyle.Normal,
                     "saveSettings")
                 .AddDynamicText(
@@ -487,13 +544,14 @@ namespace CarlShadows
                         ? "Alterações aplicadas em tempo real. Salve para manter após reiniciar."
                         : "O arquivo anterior não pôde ser lido; as alterações funcionam nesta sessão, mas não serão gravadas.",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 524, 570, 48),
+                    ElementBounds.Fixed(18, 558, 570, 48),
                     "saveStatus")
                 .Compose();
 
             SingleComposer.GetSwitch("nativeEnabled").SetValue(_config.UseNativeSilhouetteShadows);
             SingleComposer.GetSwitch("voxelEnabled").SetValue(_config.UseVoxelTerrainShadows);
             SingleComposer.GetSwitch("localPlayerShadow").SetValue(_config.IncludeLocalPlayerShadow);
+            SingleComposer.GetSwitch("restoreSky").SetValue(_config.RestoreSkyForEngineShadows);
             SingleComposer.GetSlider("opacity").SetValues(
                 Clamp((int)Math.Round(_config.ShadowOpacity * 100f), 5, 80), 5, 80, 1, "%");
             SingleComposer.GetSlider("nativeRefresh").SetValues(
@@ -541,6 +599,12 @@ namespace CarlShadows
         private void OnLocalPlayerShadowChanged(bool enabled)
         {
             _config.IncludeLocalPlayerShadow = enabled;
+            MarkChanged();
+        }
+
+        private void OnSkyRecoveryChanged(bool enabled)
+        {
+            _config.RestoreSkyForEngineShadows = enabled;
             MarkChanged();
         }
 
@@ -619,6 +683,7 @@ namespace CarlShadows
             _config.NativeShadowRefreshMs = 100;
             _config.SyncNativeShadowToCamera = false;
             _config.TerrainRefreshMs = 500;
+            _config.RestoreSkyForEngineShadows = false;
 
             if (_onChanged != null) _onChanged(_config, false);
             ClearComposers();
@@ -626,6 +691,137 @@ namespace CarlShadows
             SingleComposer.GetDynamicText("saveStatus").SetNewText(
                 "Padrões restaurados e aplicados. Salve para manter após reiniciar.");
             return true;
+        }
+    }
+
+    /// <summary>
+    /// Repairs only the render target/state expected by the vanilla sky renderer.
+    /// It is registered ahead of the game's Opaque sky pass and is gated by the
+    /// Vintage Story shadowMapQuality setting, not CARL's own Native option.
+    /// </summary>
+    internal sealed class CarlShadowsNativeSkyRecoveryRenderer : IRenderer
+    {
+        private readonly ICoreClientAPI _api;
+        private bool _loggedRecovery;
+        private bool _loggedFailure;
+        private int _lastShadowQuality = int.MinValue;
+
+        public double RenderOrder => 0.05;
+        public int RenderRange => 9999;
+
+        public CarlShadowsNativeSkyRecoveryRenderer(ICoreClientAPI api)
+        {
+            _api = api ?? throw new ArgumentNullException(nameof(api));
+        }
+
+        public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
+        {
+            if (stage != EnumRenderStage.Opaque || _api == null) return;
+
+            int shadowQuality;
+            try
+            {
+                // This is the game's setting for its own ShadowmapFar/Near stages.
+                // CARL's UseNativeSilhouetteShadows does not participate here.
+                shadowQuality = _api.Settings.Int.Get("shadowMapQuality", 0);
+            }
+            catch (Exception exception)
+            {
+                if (!_loggedFailure)
+                {
+                    _api.Logger.Warning(
+                        "[CARL Shadows][SKY RECOVERY] Could not read Vintage Story shadowMapQuality: {0}",
+                        exception.Message);
+                    _loggedFailure = true;
+                }
+                return;
+            }
+
+            if (shadowQuality <= 0)
+            {
+                _lastShadowQuality = 0;
+                _loggedRecovery = false;
+                _loggedFailure = false;
+                return;
+            }
+
+            try
+            {
+                IRenderAPI render = _api.Render;
+                FrameBufferRef primary = GetPrimaryFramebuffer(render);
+                if (primary == null || primary.Disposed || primary.Width <= 0 || primary.Height <= 0)
+                {
+                    if (!_loggedFailure)
+                    {
+                        _api.Logger.Warning(
+                            "[CARL Shadows][SKY RECOVERY] Vintage Story shadows are enabled, but the primary framebuffer is unavailable.");
+                        _loggedFailure = true;
+                    }
+                    return;
+                }
+
+                bool restoredPrimary = !object.ReferenceEquals(render.CurrentFrameBuffer, primary);
+                if (restoredPrimary)
+                    render.CurrentFrameBuffer = primary;
+
+                // Allow the vanilla skybox to cover the complete game framebuffer.
+                // Keep depth writes off while the sky draws; do not clear or sample
+                // any framebuffer, and leave the vanilla sky shader in control.
+                render.GlViewport(0, 0, primary.Width, primary.Height);
+                render.GlScissorFlag(false);
+                render.GlColorMask(true, true, true, true);
+                render.GLDepthMask(false);
+                render.GlDisableStencilTest();
+
+                if (!_loggedRecovery || _lastShadowQuality != shadowQuality)
+                {
+                    _api.Logger.Notification(
+                        "[CARL Shadows][SKY RECOVERY] Vintage Story native shadows detected (shadowMapQuality={0}); primary framebuffer and pre-sky render state restored. primaryTargetChanged={1}.",
+                        shadowQuality,
+                        restoredPrimary);
+                }
+
+                _loggedRecovery = true;
+                _loggedFailure = false;
+                _lastShadowQuality = shadowQuality;
+            }
+            catch (Exception exception)
+            {
+                if (!_loggedFailure)
+                {
+                    _api.Logger.Warning(
+                        "[CARL Shadows][SKY RECOVERY] Could not restore the vanilla sky render state safely: {0}",
+                        exception.Message);
+                    _loggedFailure = true;
+                }
+            }
+        }
+
+        private static FrameBufferRef GetPrimaryFramebuffer(IRenderAPI render)
+        {
+            if (render == null) return null;
+
+            try
+            {
+                // Resolve FrameBuffers through reflection to avoid the Android
+                // dynamic compiler's System.Collections/List<FrameBufferRef> issue.
+                PropertyInfo buffersProperty = render.GetType().GetProperty(
+                    "FrameBuffers", BindingFlags.Instance | BindingFlags.Public);
+                object collection = buffersProperty == null
+                    ? null : buffersProperty.GetValue(render, null);
+                if (collection == null) return null;
+
+                PropertyInfo itemProperty = collection.GetType().GetProperty(
+                    "Item", new Type[] { typeof(int) });
+                object primary = itemProperty == null
+                    ? null : itemProperty.GetValue(
+                        collection, new object[] { (int)EnumFrameBuffer.Primary });
+                return primary as FrameBufferRef;
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 

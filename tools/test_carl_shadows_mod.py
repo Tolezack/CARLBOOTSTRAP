@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.50 reflection-safe native cascade diagnostics."""
+"""Validate CARL Shadows 0.6.51 optional native-sky recovery and renderer safety."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.50"
+    assert info["version"] == "0.6.51"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "retains the saved capture-camera-origin compensation" in info["description"].lower()
@@ -112,8 +112,9 @@ def main() -> None:
         "AddSlider", "AddSwitch", "OnNativeChanged", "OnVoxelChanged",
         "OnLocalPlayerShadowChanged", "localPlayerShadow",
         "OnOpacityChanged", "OnNativeRefreshChanged", "OnTerrainRefreshChanged",
-        "OnSyncNativeChanged", "OnSaveSettings", "OnResetDefaults",
-        "ApplyRuntimeSettings(CarlShadowsConfig config)",
+        "OnSyncNativeChanged", "OnSkyRecoveryChanged", "OnSaveSettings", "OnResetDefaults",
+        "RestoreSkyForEngineShadows", "restoreSky", "ApplySkyRecoverySetting",
+        "CarlShadowsNativeSkyRecoveryRenderer", "ApplyRuntimeSettings(CarlShadowsConfig config)",
         "_nativeShadowRefreshMs", "_terrainRefreshMs", "_syncNativeShadowToCamera",
         "NativeCameraSyncDistance = 4.0",
         "SilhouetteReceiverHeightOffset = 0.025f",
@@ -216,7 +217,24 @@ def main() -> None:
     assert "MeshData receiverData = _useNativeSilhouetteShadows" in source
     assert "RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)" in source
     assert "GetDefaultBlockMeshRef(caster.Block)" not in source
-    assert "shadowMapQuality" not in source
+    sky_recovery_start = source.index("internal sealed class CarlShadowsNativeSkyRecoveryRenderer : IRenderer")
+    sky_recovery_end = source.index("internal sealed class CarlShadowsRenderer : IRenderer", sky_recovery_start)
+    sky_recovery = source[sky_recovery_start:sky_recovery_end]
+    carl_renderer = source[sky_recovery_end:]
+    assert 'Get("shadowMapQuality", 0)' in sky_recovery
+    assert "shadowQuality <= 0" in sky_recovery
+    assert "RenderOrder => 0.05" in sky_recovery
+    assert "EnumFrameBuffer.Primary" in sky_recovery
+    assert '"FrameBuffers", BindingFlags.Instance | BindingFlags.Public' in sky_recovery
+    assert "render.CurrentFrameBuffer = primary" in sky_recovery
+    assert "render.GlViewport(0, 0, primary.Width, primary.Height)" in sky_recovery
+    assert "render.GlScissorFlag(false)" in sky_recovery
+    assert "render.GlColorMask(true, true, true, true)" in sky_recovery
+    assert "render.GLDepthMask(false)" in sky_recovery
+    assert "render.GlDisableStencilTest()" in sky_recovery
+    assert "shadowMapQuality" not in carl_renderer
+    assert "RegisterRenderer(\n                        _skyRecoveryRenderer, EnumRenderStage.Opaque" in source
+    assert "UnregisterRenderer(_skyRecoveryRenderer, EnumRenderStage.Opaque)" in source
 
     # Native-only mode must not activate the voxel program or change its blend/depth state.
     native_draw_start = source.index("if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;")
@@ -312,7 +330,7 @@ def main() -> None:
     assert "public int NativeShadowRefreshMs = 100;" in source
     assert "if (previousNativeRefresh != _nativeShadowRefreshMs || previousSync != _syncNativeShadowToCamera)" not in source
     assert "build.SurfaceHeights[index]\n                        + SilhouetteReceiverHeightOffset" in source
-    print("PASS: CARL Shadows 0.6.50 reflection-safe native cascade diagnostics, configurable 16 ms Native refresh floor, saved capture-origin alignment, local-player caster isolation, F6 and mobile safety")
+    print("PASS: CARL Shadows 0.6.51 reflection-safe cascade diagnostics, optional Vintage Story native-sky recovery, configurable Native refresh, saved capture-origin alignment, F6 and mobile safety")
 
 
 if __name__ == "__main__":

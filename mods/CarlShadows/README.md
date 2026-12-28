@@ -1,3 +1,18 @@
+# CARL Shadows 0.6.51 — recuperação opcional do céu nativo
+
+## Nova opção no F7 / SOMBRAS
+
+- Adiciona **Tentar recuperar o céu com as sombras nativas do Vintage Story**. A opção começa desativada e pode ser ligada no configurador.
+- Ela só executa quando a configuração original do jogo `shadowMapQuality` está acima de zero. Não depende de **Native Silhouette** do CARL e não liga essa opção automaticamente.
+- O recuperador é executado imediatamente antes do renderizador de céu do jogo. Ele tenta restaurar o framebuffer principal, viewport, máscara de cor, scissor e estado de profundidade/stencil para que o céu original possa ser desenhado.
+- Não substitui o shader de céu, não limpa nem amostra buffers e não altera o framebuffer privado de silhuetas do CARL Shadows. Se as sombras nativas do Vintage Story estiverem desligadas, o recuperador não faz nada.
+- **Como testar:** abra F7 / SOMBRAS, ligue a opção nova, ative as sombras nativas do Vintage Story (qualidade diferente de Desativado) e entre no mundo. Procure `[CARL Shadows][SKY RECOVERY]` no log.
+- A opção continua desligada por padrão. A validação automatizada verifica código e pacote; o resultado visual ainda precisa ser confirmado no Galaxy A16.
+
+Não altera o APK nem os saves do mundo.
+
+---
+
 # CARL Shadows 0.6.50 — correção CS0012 no diagnóstico das cascatas
 
 ## O que foi corrigido
