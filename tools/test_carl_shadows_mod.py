@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.44 independent capture/receiver flicker isolation."""
+"""Validate CARL Shadows 0.6.45 local-player caster isolation and F6 diagnostics."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.44"
+    assert info["version"] == "0.6.45"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "exact camera origin saved with the active depth map" in info["description"].lower()
@@ -41,6 +41,7 @@ def main() -> None:
         "StoreModConfig", "carlshadows.json", "ShadowOpacity", "Enabled",
         "ReloadShader += OnReloadShader", "NotifyShaderReload",
         "UseNativeSilhouetteShadows", "UseVoxelTerrainShadows",
+        "IncludeLocalPlayerShadow", "_includeLocalPlayerShadow",
         "_useNativeSilhouetteShadows", "_useVoxelTerrainShadows",
         "Layer isolation: native silhouettes={0}, voxel terrain fallback={1}.",
         "if (_useNativeSilhouetteShadows)",
@@ -96,6 +97,7 @@ def main() -> None:
         "EnableInGameGui", "SettingsHotkeyCode", "GlKeys.F7",
         '"SOMBRAS"', "CarlShadowsTouchLauncher", "CarlShadowsSettingsDialog",
         "AddSlider", "AddSwitch", "OnNativeChanged", "OnVoxelChanged",
+        "OnLocalPlayerShadowChanged", "localPlayerShadow",
         "OnOpacityChanged", "OnNativeRefreshChanged", "OnTerrainRefreshChanged",
         "OnSyncNativeChanged", "OnSaveSettings", "OnResetDefaults",
         "ApplyRuntimeSettings(CarlShadowsConfig config)",
@@ -115,6 +117,11 @@ def main() -> None:
         "cameraMovedBeyondSyncThreshold && nativeCaptureCooldownElapsed",
         "Native world texel anchor rebased after",
         "candidates.Clear();",
+        "if (_includeLocalPlayerShadow) candidates.Add(localPlayer);",
+        "Local player silhouette caster {0}; the next Native capture will apply this setting.",
+        "bool previousLocalPlayerShadow = _includeLocalPlayerShadow;",
+        "if (previousLocalPlayerShadow != _includeLocalPlayerShadow)",
+        'SingleComposer.GetSwitch("localPlayerShadow").SetValue(_config.IncludeLocalPlayerShadow);',
         'SingleComposer.GetSlider("nativeRefresh").Enabled = true;',
         "captura antecipada após 4 blocos, respeitando 100 ms mínimos",
         "now - _lastRefreshMs >= _terrainRefreshMs",
@@ -283,7 +290,7 @@ def main() -> None:
     assert "nativeRefreshElapsed >= NativeCaptureMinimumIntervalMs" in source
     assert "if (previousNativeRefresh != _nativeShadowRefreshMs || previousSync != _syncNativeShadowToCamera)" not in source
     assert "build.SurfaceHeights[index]\n                        + SilhouetteReceiverHeightOffset" in source
-    print("PASS: CARL Shadows 0.6.44 independent Native capture/receiver freeze modes, input debounce, per-second camera diagnostics and mobile safety")
+    print("PASS: CARL Shadows 0.6.45 local-player caster isolation, runtime GUI/config update, F6 independent capture/receiver freeze modes and mobile safety")
 
 
 if __name__ == "__main__":

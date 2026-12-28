@@ -20,6 +20,9 @@ namespace CarlShadows
         public float ShadowOpacity = 0.40f;
         public bool UseNativeSilhouetteShadows = true;
         public bool UseVoxelTerrainShadows = true;
+        // Keep the local player's Native silhouette enabled by default.
+        // Disable it in the settings GUI to isolate player-pose capture flicker.
+        public bool IncludeLocalPlayerShadow = true;
         public bool EnableInGameGui = true;
         public int NativeShadowRefreshMs = 100;
         public bool SyncNativeShadowToCamera = false;
@@ -97,7 +100,8 @@ namespace CarlShadows
                     config.UseVoxelTerrainShadows,
                     config.NativeShadowRefreshMs,
                     config.SyncNativeShadowToCamera,
-                    config.TerrainRefreshMs);
+                    config.TerrainRefreshMs,
+                    config.IncludeLocalPlayerShadow);
 
                 api.Event.ReloadShader += OnReloadShader;
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
@@ -364,7 +368,7 @@ namespace CarlShadows
 
         private void SetupDialog()
         {
-            ElementBounds dialogBounds = ElementBounds.Fixed(0, 0, 620, 560)
+            ElementBounds dialogBounds = ElementBounds.Fixed(0, 0, 620, 600)
                 .WithAlignment(EnumDialogArea.CenterMiddle);
             ElementBounds backgroundBounds = ElementBounds.Fill.WithFixedPadding(8);
 
@@ -402,72 +406,80 @@ namespace CarlShadows
                     "Fallback DDA / terreno — sombras de blocos sólidos",
                     CairoFont.WhiteDetailText(),
                     ElementBounds.Fixed(70, 108, 520, 24))
+                .AddSwitch(
+                    OnLocalPlayerShadowChanged,
+                    ElementBounds.Fixed(18, 142, 42, 28),
+                    "localPlayerShadow")
+                .AddStaticText(
+                    "Incluir a minha sombra no Native (desative para testar o flicker)",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(70, 144, 520, 24))
 
                 .AddStaticText(
                     "OPACIDADE DAS SOMBRAS",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 148, 300, 24))
+                    ElementBounds.Fixed(18, 184, 300, 24))
                 .AddSlider(
                     OnOpacityChanged,
-                    ElementBounds.Fixed(18, 178, 450, 26),
+                    ElementBounds.Fixed(18, 214, 450, 26),
                     "opacity")
                 .AddDynamicText(
                     ((int)Math.Round(_config.ShadowOpacity * 100f)) + "%",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(478, 178, 110, 26),
+                    ElementBounds.Fixed(478, 214, 110, 26),
                     "opacityValue")
 
                 .AddStaticText(
                     "ATUALIZAÇÃO DO MAPA NATIVO",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 218, 350, 24))
+                    ElementBounds.Fixed(18, 254, 350, 24))
                 .AddSlider(
                     OnNativeRefreshChanged,
-                    ElementBounds.Fixed(18, 248, 450, 26),
+                    ElementBounds.Fixed(18, 284, 450, 26),
                     "nativeRefresh")
                 .AddDynamicText(
                     _config.NativeShadowRefreshMs + " ms",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(478, 248, 110, 26),
+                    ElementBounds.Fixed(478, 284, 110, 26),
                     "nativeRefreshValue")
                 .AddSwitch(
                     OnSyncNativeChanged,
-                    ElementBounds.Fixed(18, 284, 42, 28),
+                    ElementBounds.Fixed(18, 320, 42, 28),
                     "syncNative")
                 .AddStaticText(
                     "Atualizar após 4 blocos de deslocamento (mínimo 100 ms)",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(70, 286, 520, 24))
+                    ElementBounds.Fixed(70, 322, 520, 24))
                 .AddDynamicText(
                     "Normal: atualiza pelo intervalo escolhido. A origem da câmera é compensada no shader receptor.",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 318, 570, 38),
+                    ElementBounds.Fixed(18, 354, 570, 38),
                     "nativeSyncInfo")
 
                 .AddStaticText(
                     "ATUALIZAÇÃO DO TERRENO / DDA",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 366, 360, 24))
+                    ElementBounds.Fixed(18, 402, 360, 24))
                 .AddSlider(
                     OnTerrainRefreshChanged,
-                    ElementBounds.Fixed(18, 396, 450, 26),
+                    ElementBounds.Fixed(18, 432, 450, 26),
                     "terrainRefresh")
                 .AddDynamicText(
                     _config.TerrainRefreshMs + " ms",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(478, 396, 110, 26),
+                    ElementBounds.Fixed(478, 432, 110, 26),
                     "terrainRefreshValue")
 
                 .AddButton(
                     "RESTAURAR PADRÕES",
                     OnResetDefaults,
-                    ElementBounds.Fixed(18, 446, 175, 34),
+                    ElementBounds.Fixed(18, 482, 175, 34),
                     EnumButtonStyle.Normal,
                     "resetDefaults")
                 .AddButton(
                     "SALVAR CONFIGURAÇÕES",
                     OnSaveSettings,
-                    ElementBounds.Fixed(204, 446, 195, 34),
+                    ElementBounds.Fixed(204, 482, 195, 34),
                     EnumButtonStyle.Normal,
                     "saveSettings")
                 .AddDynamicText(
@@ -475,12 +487,13 @@ namespace CarlShadows
                         ? "Alterações aplicadas em tempo real. Salve para manter após reiniciar."
                         : "O arquivo anterior não pôde ser lido; as alterações funcionam nesta sessão, mas não serão gravadas.",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 488, 570, 48),
+                    ElementBounds.Fixed(18, 524, 570, 48),
                     "saveStatus")
                 .Compose();
 
             SingleComposer.GetSwitch("nativeEnabled").SetValue(_config.UseNativeSilhouetteShadows);
             SingleComposer.GetSwitch("voxelEnabled").SetValue(_config.UseVoxelTerrainShadows);
+            SingleComposer.GetSwitch("localPlayerShadow").SetValue(_config.IncludeLocalPlayerShadow);
             SingleComposer.GetSlider("opacity").SetValues(
                 Clamp((int)Math.Round(_config.ShadowOpacity * 100f), 5, 80), 5, 80, 1, "%");
             SingleComposer.GetSlider("nativeRefresh").SetValues(
@@ -520,6 +533,12 @@ namespace CarlShadows
         private void OnVoxelChanged(bool enabled)
         {
             _config.UseVoxelTerrainShadows = enabled;
+            MarkChanged();
+        }
+
+        private void OnLocalPlayerShadowChanged(bool enabled)
+        {
+            _config.IncludeLocalPlayerShadow = enabled;
             MarkChanged();
         }
 
@@ -584,6 +603,7 @@ namespace CarlShadows
             _config.ShadowOpacity = 0.40f;
             _config.UseNativeSilhouetteShadows = true;
             _config.UseVoxelTerrainShadows = true;
+            _config.IncludeLocalPlayerShadow = true;
             _config.EnableInGameGui = true;
             _config.NativeShadowRefreshMs = 100;
             _config.SyncNativeShadowToCamera = false;
@@ -712,6 +732,7 @@ void main()
         private float _shadowOpacity;
         private bool _useNativeSilhouetteShadows;
         private bool _useVoxelTerrainShadows;
+        private bool _includeLocalPlayerShadow;
         private IShaderProgram _program;
         private IShaderProgram _silhouetteReceiverProgram;
         private FrameBufferRef _silhouetteFramebuffer;
@@ -801,7 +822,8 @@ void main()
             bool useVoxelTerrainShadows,
             int nativeShadowRefreshMs,
             bool syncNativeShadowToCamera,
-            int terrainRefreshMs)
+            int terrainRefreshMs,
+            bool includeLocalPlayerShadow)
         {
             _api = api ?? throw new ArgumentNullException(nameof(api));
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
@@ -810,6 +832,10 @@ void main()
             _nativeShadowRefreshMs = Math.Max(100, Math.Min(500, nativeShadowRefreshMs));
             _syncNativeShadowToCamera = syncNativeShadowToCamera;
             _terrainRefreshMs = Math.Max(250, Math.Min(5000, terrainRefreshMs));
+            _includeLocalPlayerShadow = includeLocalPlayerShadow;
+            _api.Logger.Notification(
+                "[CARL Shadows] Local player silhouette caster: {0}.",
+                _includeLocalPlayerShadow ? "enabled" : "disabled");
             if (_useVoxelTerrainShadows) CreateShader();
 
             if (_useNativeSilhouetteShadows)
@@ -933,6 +959,7 @@ void main()
             int previousNativeRefresh = _nativeShadowRefreshMs;
             int previousTerrainRefresh = _terrainRefreshMs;
             bool previousSync = _syncNativeShadowToCamera;
+            bool previousLocalPlayerShadow = _includeLocalPlayerShadow;
 
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
             _useNativeSilhouetteShadows = config.UseNativeSilhouetteShadows;
@@ -940,6 +967,7 @@ void main()
             _nativeShadowRefreshMs = Math.Max(100, Math.Min(500, config.NativeShadowRefreshMs));
             _syncNativeShadowToCamera = config.SyncNativeShadowToCamera;
             _terrainRefreshMs = Math.Max(250, Math.Min(5000, config.TerrainRefreshMs));
+            _includeLocalPlayerShadow = config.IncludeLocalPlayerShadow;
 
             if (_useNativeSilhouetteShadows && !previousNative)
             {
@@ -972,6 +1000,15 @@ void main()
             // in the same frame. The existing refresh timer remains authoritative.
             if (previousNativeRefresh != _nativeShadowRefreshMs)
                 _lastNativeShadowRefreshMs = 0;
+            if (previousLocalPlayerShadow != _includeLocalPlayerShadow)
+            {
+                // The caster list is consumed by the next depth-map build.
+                // Force that build promptly so the setting takes effect immediately.
+                _lastNativeShadowRefreshMs = 0;
+                _api.Logger.Notification(
+                    "[CARL Shadows] Local player silhouette caster {0}; the next Native capture will apply this setting.",
+                    _includeLocalPlayerShadow ? "enabled" : "disabled");
+            }
             if (previousSync != _syncNativeShadowToCamera)
             {
                 _api.Logger.Notification(
@@ -1977,7 +2014,7 @@ void main()
 
             List<Entity> candidates = _nativeEntityCandidates;
             candidates.Clear();
-            candidates.Add(localPlayer);
+            if (_includeLocalPlayerShadow) candidates.Add(localPlayer);
             if (nearby != null)
             {
                 for (int i = 0; i < nearby.Length; i++)

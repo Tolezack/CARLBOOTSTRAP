@@ -1,3 +1,23 @@
+# CARL Shadows 0.6.45 — isolamento da sombra do jogador
+
+## Teste principal: desligar somente a sombra do seu personagem
+
+1. Abra o configurador com **F7** ou pelo botão tátil **SOMBRAS**.
+2. Na seção CAMADAS DE SOMBRA, desligue **Incluir a minha sombra no Native**.
+3. Deixe Native Silhouette ativo. Não desligue as sombras dos mobs nem os casters de blocos.
+4. Fique parado e gire apenas a câmera por alguns segundos.
+5. Compare com a opção ligada novamente.
+
+A opção remove apenas o jogador local da lista de entidades rasterizadas no mapa Native. Outros jogadores, mobs e blocos continuam sendo capturados. A alteração força a próxima captura Native para aplicar a mudança rapidamente. O padrão continua ligado, preservando o comportamento anterior.
+
+**Interpretação:** se o flicker desaparecer com a sombra do jogador desligada, a pose/renderização do personagem local está envolvida. Se continuar, a causa permanece em outra parte do ciclo de captura Native.
+
+A configuração fica em `Mods/CarlShadows/carlshadows.json`, no campo `IncludeLocalPlayerShadow`. Use **SALVAR CONFIGURAÇÕES** para persistir a escolha. Nenhum APK ou save do mundo é alterado.
+
+## Diagnóstico F6 mantido
+
+O F6 continua avançando entre LIVE, CAPTURE FROZEN, RECEIVER FROZEN e BOTH FROZEN. A opção nova é independente do F6 e pode ser combinada com qualquer modo.
+
 # CARL Shadows 0.6.44 — diagnóstico separado de captura e receptor
 
 ## Teste F6 com quatro modos
