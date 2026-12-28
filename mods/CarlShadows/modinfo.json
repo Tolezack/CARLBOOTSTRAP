@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "CARL Shadows 0.6.48 lowers the configurable Native depth-map refresh interval to 16-500 ms (100 ms default) and lowers the hard capture cooldown to 16 ms. This allows testing whether the local-player silhouette looks detached because its pose is sampled only every 100 ms. At 16 ms, capture may run up to about 62.5 times per second and can significantly reduce mobile GPU performance. Retains the saved capture-camera-origin compensation, local-player caster toggle, four F6 diagnostics, persistent world texel grid, animated entity and alpha-tested block silhouettes, lightweight GUI, GLES support and independent Native/Voxel-DDA terrain fallback. No APK or world-save changes.",
+  "description": "CARL Shadows 0.6.48 lowers the configurable Native depth-map refresh interval to 16-500 ms (100 ms default) and lowers the hard capture cooldown to 16 ms. This allows testing whether the local-player silhouette looks detached because its pose is sampled only every 100 ms. At 16 ms, capture may run up to about 62.5 times per second and can significantly reduce mobile GPU performance. Retains the saved capture-camera-origin compensation, keeping receiver lookup coordinates in the same camera-relative frame as the active depth map; local-player caster toggle, four F6 diagnostics, camera-stable persistent world texel grid, Chunkshadowmap uniform compatibility, animated entity and alpha-tested block silhouettes, lightweight GUI, GLES support and independent Native/Voxel-DDA terrain fallback. No APK or world-save changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
