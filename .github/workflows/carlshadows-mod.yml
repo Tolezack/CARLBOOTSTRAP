@@ -105,7 +105,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Restores the known-visible 0.6.10 Native attachment path: original Chunkshadowmap shader and player-position entity selection, with camera-relative light projection, uniform 3x3 PCF, 0.075 receiver offset and original depth bias. Keeps the Android OpenGL ES 3.0 receiver, alpha-tested block casters, partial-capture publishing, double-buffered 1024x1024 maps and shader recovery. First launch migrates once to Native-only magenta diagnostic mode (Voxel off) so the user can verify the raw shadow comparison. F7/SOMBRAS now displays live capture, receiver, caster, texture and error status. No APK changes.",
+              "notes": "Fixes the Android GUI startup crash in GuiElementDialogTitleBar.ComposeTextElements/Cairo GaussianBlur by using a plain static title and regular close button. Restores the known-visible 0.6.10 Native attachment path: original Chunkshadowmap shader and player-position entity selection, with camera-relative light projection, uniform 3x3 PCF, 0.075 receiver offset and original depth bias. Keeps Android GLES 3.0 receiver, double-buffered depth maps and the F7/SOMBRAS live diagnostic panel. First launch migrates once to Native-only magenta mode (Voxel off). No APK changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

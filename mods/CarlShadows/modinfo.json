@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Restores the known-visible 0.6.10 Native silhouette capture path for Vintage Story 1.22.8, including the original Chunkshadowmap attachment pass, camera-relative light projection and player-position entity selection. Keeps an Android OpenGL ES 3.0 receiver shader, 3x3 uniform PCF, 0.075 receiver offset, depth bias, alpha-tested block casters, partial-capture publishing, double-buffered 1024x1024 depth maps and shader recovery. On first 0.6.34 launch, migrates once to Native-only mode with Voxel disabled and magenta Native debug view enabled. The F7/SOMBRAS GUI shows live capture, receiver, caster, texture and failure diagnostics; the magenta view can be turned off to restore normal dark shadows. No APK changes. Retains independently switchable voxel shadow masks; voxel/dda shadows remain visible when re-enabled as a fallback for nearby entities and partial blocks. Maintains Chunkshadowmap uniform compatibility and a 30 Hz Native capture refresh.",
+  "description": "Restores the known-visible 0.6.10 Native silhouette capture path for Vintage Story 1.22.8, including the original Chunkshadowmap attachment pass, camera-relative light projection and player-position entity selection. Keeps an Android OpenGL ES 3.0 receiver shader, 3x3 uniform PCF, 0.075 receiver offset, depth bias, alpha-tested block casters, partial-capture publishing, double-buffered 1024x1024 depth maps and shader recovery. On first 0.6.34 launch, migrates once to Native-only mode with Voxel disabled and magenta Native debug view enabled. The F7/SOMBRAS GUI shows live capture, receiver, caster, texture and failure diagnostics; the magenta view can be turned off to restore normal dark shadows. No APK changes. Retains independently switchable voxel shadow masks; voxel/dda shadows remain visible when re-enabled as a fallback for nearby entities and partial blocks. Maintains Chunkshadowmap uniform compatibility and a 30 Hz Native capture refresh. Fixes the Android startup crash in GuiElementDialogTitleBar/Cairo GaussianBlur by replacing the blurred title-bar component with a plain static title and a normal close button; retains all Native diagnostics and renderer features.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.34",
+  "version": "0.6.35",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"

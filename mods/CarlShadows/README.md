@@ -1,4 +1,12 @@
-# CARL Shadows 0.6.34
+# CARL Shadows 0.6.35
+
+## 0.6.35 — Corrige crash Android ao compor a GUI
+
+- Remove `AddDialogTitleBar` do configurador. No Android, o `GuiElementDialogTitleBar.ComposeTextElements` acionava `Cairo.GaussianBlur` e causava SIGSEGV nativo durante `StartClientSide`, antes do primeiro frame do renderer.
+- Substitui a barra por título estático e botão `FECHAR`, sem o caminho Cairo de blur que aparece no stacktrace. Os sliders, switches, botão SOMBRAS/F7 e o painel Native ao vivo são mantidos.
+- Mantém o perfil de diagnóstico Native puro da 0.6.34 e todas as alterações do passe Native 0.6.10.
+- Não altera APK nem a captura de sombras. A correção se limita à montagem da janela.
+
 
 ## 0.6.34 — Recupera o caminho Native da 0.6.10 e adiciona diagnóstico visual em tempo real
 

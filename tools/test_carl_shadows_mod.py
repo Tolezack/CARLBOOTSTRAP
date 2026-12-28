@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.34"
+    assert info["version"] == "0.6.35"
     assert info["dependencies"]["game"] == "1.22.8"
     # Native flicker diagnostics: counters, timing, texture-pair and projection deltas.
     assert "EnableNativeDiagnostics" in source
@@ -52,6 +52,11 @@ def main() -> None:
     assert "_terrainRefreshMs" in source
     assert "SetValues(" in source and "Salvar configurações" in source
     assert "ElementBounds.Fixed(0, 0, 590, 650)" in source
+    # Android Cairo title-bar blur crashes in GuiElementDialogTitleBar.ComposeTextElements.
+    # The settings dialog must use a plain static title and a regular close button.
+    assert ".AddDialogTitleBar(" not in source
+    assert "private bool OnCloseSettings()" in source
+    assert 'ElementBounds.Fixed(500, 4, 74, 30)' in source
     assert ' "nativeDiagStatus"' in source
     assert "UpdateNativeDiagnostics(string status)" in source
     assert "_nativeDiagnosticsUi?.Invoke(diagnosticStatus)" in source
@@ -412,7 +417,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.34 0.6.10 Native capture, magenta debug GUI, live diagnostics and GLES receiver")
+    print("PASS: CARL Shadows 0.6.35 Android-safe GUI, 0.6.10 Native capture, magenta debug and live diagnostics")
 
 
 if __name__ == "__main__":
