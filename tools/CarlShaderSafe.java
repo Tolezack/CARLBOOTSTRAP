@@ -42,10 +42,10 @@ public final class CarlShaderSafe {
             }
         }
 
-        // This focused patch is deliberately independent of the broad GLSL
-        // compatibility toggle: only sky/day-night/celestial passes are isolated
-        // from terrain shadow varyings. All world, entity, cloud and water passes
-        // keep the game's native shadow quality and original shader logic.
+        // These focused repairs are deliberately independent of the broad GLSL
+        // compatibility toggle. Sky-only isolation changes only passes that do not
+        // use terrain shadows; cloud and particle repairs preserve the game's native
+        // shadow quality and only fix their own shader interfaces/mobile precision.
         try {
             int skyFiles = CarlShaderPatcher.installSkyOnlyFix(gameDir);
             Log.i(TAG, "VANILLA_SKY_FIX ready: isolated " + skyFiles
@@ -61,6 +61,15 @@ public final class CarlShaderSafe {
                     + " plus volumetric ray/depth/bounds safeguards; changed files=" + cloudFiles);
         } catch (Exception e) {
             Log.e(TAG, "VANILLA_CLOUD_FIX could not be installed; original cloud shaders were preserved", e);
+        }
+
+        try {
+            int particleFiles = CarlShaderPatcher.installParticlesOnlyFix(gameDir);
+            Log.i(TAG, "VANILLA_PARTICLES_FIX ready: removed duplicate rgbaFog varyings from particlesquad"
+                    + " and applied ESSL precision to particlesquad/particlesquad2d; changed files="
+                    + particleFiles);
+        } catch (Exception e) {
+            Log.e(TAG, "VANILLA_PARTICLES_FIX could not be installed; original particle shaders were preserved", e);
         }
     }
 
