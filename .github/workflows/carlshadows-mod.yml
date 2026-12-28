@@ -105,13 +105,13 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Restores the original CARL Shadows 0.6.10 source snapshot from commit 10639493d9728177d8ff3219e9433299f960ea34. This rolls back later native receiver, GUI and diagnostic experiments. The original 0.6.10 configuration defaults Native silhouettes and Voxel/DDA shadows to enabled; remove an old carlshadows.json to return to those defaults. It does not include the later SOMBRAS/F7 runtime GUI, NativeDebugView, or SyncNativeShadowToCamera control. No APK changes.",
+              "notes": "CARL Shadows 0.6.37 republishes the original 0.6.10 source snapshot from commit 10639493d9728177d8ff3219e9433299f960ea34 under a higher package version so the launcher updater replaces the broken 0.6.36 build instead of rejecting this rollback as an older version. Native silhouettes and Voxel/DDA shadows default to enabled; remove an old carlshadows.json to restore those defaults. This restored implementation does not include the later SOMBRAS/F7 runtime GUI, NativeDebugView, or SyncNativeShadowToCamera control. No APK changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
           )
           (output / "README.txt").write_text(
-              "CARL Shadows " + version + " (snapshot original 0.6.10)\n\n"
+              "CARL Shadows " + version + " (implementação original 0.6.10, republicada para substituir 0.6.36)\n\n"
               "Extraia o ZIP e, no CARLBOOTSTRAP, abra Arquivos > IMPORTAR PASTA MODIFICADA.\n"
               "Selecione a pasta Mods extraída (ela contém CarlShadows) e reinicie o jogo.\n"
               "Para restaurar os padrões originais (Native=true e Voxel=true), remova Mods/CarlShadows/carlshadows.json antes de iniciar.\n"
