@@ -1,15 +1,15 @@
-# CARL Shadows 0.6.54 — seletor entre nuvens CARL e Vintage Story
+# CARL Shadows 0.6.54 — nuvens clássicas CARL ou nuvens nativas Vintage Story
 
 ## Duas opções de nuvens
 
-- No configurador **F7 / SOMBRAS**, a seção **MODO DE NUVENS** tem somente duas escolhas: **CARL — NUVENS VOLUMÉTRICAS** ou **VINTAGE STORY — NUVENS NATIVAS**.
-- O botão **ALTERNAR NUVENS** alterna diretamente entre as nuvens volumétricas próprias do CARL e o renderizador original do Vintage Story.
-- **CARL** usa ray march 3D com 8 amostras por pixel, camada de nuvens animada e iluminação baseada na direção do sol. É a opção personalizada e fica ativada por padrão.
+- No configurador **F7 / SOMBRAS**, a seção **MODO DE NUVENS** tem somente duas escolhas: **CARL — NUVENS CLÁSSICAS PROCEDURAIS 2D** ou **VINTAGE STORY — NUVENS NATIVAS**.
+- O botão **ALTERNAR NUVENS** alterna diretamente entre a camada procedural 2D do CARL e o renderizador original do Vintage Story.
+- **CARL clássico** usa ruído procedural 2D com quatro oitavas, animação de vento, cobertura variável e iluminação baseada na direção do sol. É mais simples e leve que o ray marching volumétrico.
 - **VINTAGE STORY** desativa o passe de nuvens do CARL e deixa os passes originais do jogo/mods livres para desenhar. Não tenta substituir nem corrigir os shaders nativos.
+- **Volumétricas foram retiradas temporariamente:** o ray marching 3D já havia sido implementado, mas não funcionou no teste do dispositivo. Ele não é apresentado como funcional nesta versão; será recolocado somente depois de corrigido e testado.
 - O renderizador CARL é independente dos passes cloudmap, clouds e cloudvolumetric do Vintage Story. Ele desenha depois do céu/sol/lua e antes do terreno opaco; não usa as texturas de profundidade do motor e não modifica o sistema de sombras Native/DDA.
-- **Correção da nomenclatura:** a antiga opção chamada “clássicas” era uma camada 2D plana; ela não era volumétrica. A opção CARL desta versão usa somente o shader volumétrico 3D.
 
-**Teste no aparelho:** abra F7, alterne entre CARL e Vintage Story e confirme no log as mensagens [CARL Shadows][CLOUDS] Mode changed to carl-volumetric ou vintage-native. O funcionamento visual das nuvens nativas depende de os shaders originais do jogo compilarem no dispositivo.
+**Teste no aparelho:** abra F7, alterne entre CARL clássico e Vintage Story e procure no log as mensagens `[CARL Shadows][CLOUDS] Mode changed to carl-classic` ou `vintage-native`. O resultado visual das nuvens CARL e o funcionamento dos shaders nativos ainda precisam ser confirmados no dispositivo.
 
 Não altera o APK nem os saves do mundo.
 ---
