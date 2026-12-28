@@ -65,8 +65,8 @@ public final class CarlShaderSafe {
 
         try {
             int particleFiles = CarlShaderPatcher.installParticlesOnlyFix(gameDir);
-            Log.i(TAG, "VANILLA_PARTICLES_FIX ready: removed duplicate rgbaFog varyings from particlesquad"
-                    + " and applied ESSL precision to particlesquad/particlesquad2d; changed files="
+            Log.i(TAG, "VANILLA_PARTICLES_FIX ready: preserved root rgbaFog fallbacks and guarded shared declarations"
+                    + "; applied ESSL precision to particlesquad/particlesquad2d; changed files="
                     + particleFiles);
         } catch (Exception e) {
             Log.e(TAG, "VANILLA_PARTICLES_FIX could not be installed; original particle shaders were preserved", e);
