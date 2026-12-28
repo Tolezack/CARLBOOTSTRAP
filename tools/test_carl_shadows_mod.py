@@ -22,7 +22,7 @@ def main() -> None:
     assert info["version"] == "0.6.48"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
-    assert "restores the saved capture-camera-origin compensation" in info["description"].lower()
+    assert "retains the saved capture-camera-origin compensation" in info["description"].lower()
     assert "same camera-relative frame" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
     assert "16-500 ms (100 ms default)" in info["description"].lower()
@@ -125,7 +125,8 @@ def main() -> None:
         "if (previousLocalPlayerShadow != _includeLocalPlayerShadow)",
         'SingleComposer.GetSwitch("localPlayerShadow").SetValue(_config.IncludeLocalPlayerShadow);',
         'SingleComposer.GetSlider("nativeRefresh").Enabled = true;',
-        "captura antecipada após 4 blocos, respeitando 16 ms mínimos",
+        "GetNativeRefreshInfoText",
+        "intervalo mínimo configurado:",
         "now - _lastRefreshMs >= _terrainRefreshMs",
         "nativeRefreshElapsed >= _nativeShadowRefreshMs",
         "ClearComposers()", "carlshadows.json",
