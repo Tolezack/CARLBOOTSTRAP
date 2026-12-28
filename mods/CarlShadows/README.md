@@ -1,6 +1,6 @@
-# CARL Shadows 0.6.10
+# CARL Shadows 0.6.37 — implementação restaurada de 0.6.10
 
-## 0.6.10 — Corrige artefatos do Native Silhouette e evita flicker por falha de captura
+## 0.6.37 — Restaura o Native Silhouette da implementação 0.6.10
 
 - O passe não-batched do jogador local ainda prepara a matriz do renderer, mas não escreve profundidade para itens/anexos ligados à câmera; somente o corpo animado participa da profundidade da sombra.
 - A renderização de entidades recebe o delta do frame atual, em vez do intervalo de 33 ms entre capturas, evitando avançar a interpolação de pose novamente no passe de sombra.
