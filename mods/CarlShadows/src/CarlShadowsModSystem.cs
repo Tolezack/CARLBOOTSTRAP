@@ -794,6 +794,7 @@ void main()
             bool previousNative = _useNativeSilhouetteShadows;
             bool previousVoxel = _useVoxelTerrainShadows;
             int previousNativeRefresh = _nativeShadowRefreshMs;
+            int previousTerrainRefresh = _terrainRefreshMs;
             bool previousSync = _syncNativeShadowToCamera;
 
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
@@ -828,7 +829,7 @@ void main()
 
             if (previousNativeRefresh != _nativeShadowRefreshMs || previousSync != _syncNativeShadowToCamera)
                 _lastNativeShadowRefreshMs = 0;
-            if (_terrainRefreshMs != (int)RefreshIntervalMs)
+            if (previousTerrainRefresh != _terrainRefreshMs)
                 _lastRefreshMs = 0;
         }
 
