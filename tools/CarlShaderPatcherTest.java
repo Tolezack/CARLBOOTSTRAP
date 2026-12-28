@@ -528,8 +528,8 @@ public final class CarlShaderPatcherTest {
             String originalSkyFragment = get(assets, "game/shaders/sky.fsh");
             String originalNightSkyVertex = get(assets, "game/shaders/nightsky.vsh");
             String originalNightSkyFragment = get(assets, "game/shaders/nightsky.fsh");
-            String originalCelestialVertex = get(assets, "game/shaders/celestialobject.vsh");
-            String originalCelestialFragment = get(assets, "game/shaders/celestialobject.fsh");
+            String originalCelestialVertex = get(assets, "survival/shaders/celestialobject.vsh");
+            String originalCelestialFragment = get(assets, "survival/shaders/celestialobject.fsh");
             String originalIndirectFog = get(assets, "game/shaderincludes/indirectfogcolor.ash");
             String originalDomainFog = get(assets, "survival/shaderincludes/domainfogcolor.ash");
             String originalNestedFog = get(assets, "game/shaders/shared/nestedFog.ash");
@@ -801,13 +801,14 @@ public final class CarlShaderPatcherTest {
             if (skyFilesPatched != 6) {
                 throw new AssertionError("expected exactly six sky-family files patched, got " + skyFilesPatched);
             }
-            for (String shader : new String[] {
-                    "sky.vsh", "sky.fsh",
-                    "nightsky.vsh", "nightsky.fsh",
-                    "celestialobject.vsh", "celestialobject.fsh"
+            for (String shaderPath : new String[] {
+                    "game/shaders/sky.vsh", "game/shaders/sky.fsh",
+                    "game/shaders/nightsky.vsh", "game/shaders/nightsky.fsh",
+                    "survival/shaders/celestialobject.vsh",
+                    "survival/shaders/celestialobject.fsh"
             }) {
-                contains(get(assets, "game/shaders/" + shader), "#undef SHADOWQUALITY",
-                        shader + " must opt out of terrain shadow varyings");
+                contains(get(assets, shaderPath), "#undef SHADOWQUALITY",
+                        shaderPath + " must opt out of terrain shadow varyings");
             }
             notContains(get(assets, "game/shaders/cloudmap.vsh"), "#undef SHADOWQUALITY",
                     "focused sky fix must not modify cloud-map shaders");
@@ -822,8 +823,8 @@ public final class CarlShaderPatcherTest {
                     || !originalSkyFragment.equals(get(assets, "game/shaders/sky.fsh"))
                     || !originalNightSkyVertex.equals(get(assets, "game/shaders/nightsky.vsh"))
                     || !originalNightSkyFragment.equals(get(assets, "game/shaders/nightsky.fsh"))
-                    || !originalCelestialVertex.equals(get(assets, "game/shaders/celestialobject.vsh"))
-                    || !originalCelestialFragment.equals(get(assets, "game/shaders/celestialobject.fsh"))) {
+                    || !originalCelestialVertex.equals(get(assets, "survival/shaders/celestialobject.vsh"))
+                    || !originalCelestialFragment.equals(get(assets, "survival/shaders/celestialobject.fsh"))) {
                 throw new AssertionError("sky-only shader repair did not restore every original shader byte-for-byte");
             }
             if (backup.exists()) {
