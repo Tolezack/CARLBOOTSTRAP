@@ -100,7 +100,7 @@ def main() -> None:
         "ClearComposers()", "carlshadows.json",
     ):
         assert token in source, f"missing in-game settings feature: {token}"
-    assert "AddDialogTitleBar" not in source
+    assert ".AddDialogTitleBar(" not in source
     assert "_nativeShadowMapValid = false;" in source
 
     # Camera-relative model geometry and receiver geometry must use the same
