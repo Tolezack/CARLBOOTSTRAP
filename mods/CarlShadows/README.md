@@ -1,13 +1,14 @@
-# CARL Shadows 0.6.33
+# CARL Shadows 0.6.34
 
-## 0.6.33 — Restaura o Native visível da 0.6.10
+## 0.6.34 — Recupera o caminho Native da 0.6.10 e adiciona diagnóstico visual em tempo real
 
-- Restaura a matriz `LookAt` relativa à câmera da 0.6.10. Remove o deslocamento de texel introduzido depois, que já havia sido identificado como causa de desalinhamento da projeção no Android OpenGL ES.
-- Restaura o offset do receptor Native e a comparação PCF 3x3 uniforme usados na versão conhecida como visível; remove o `normalBias` e o filtro ponderado que podiam apagar silhuetas pequenas.
-- Uma falha ao renderizar um mob não invalida mais a captura inteira. O mapa é publicado com os casters disponíveis, inclusive os blocos, e a falha parcial fica registrada no log.
-- Mantém as correções posteriores: atlas de entidades vinculado pelo próprio Vintage Story, variantes de shader para SSBO, limpeza do framebuffer, reflexão para o ScissorStack, shader GLES 3.0, mapas duplos, recuperação de shader descartado, GUI F7 e botão Android `SOMBRAS`.
-- Não altera o APK. A CI verifica compilação/estrutura; a visibilidade final ainda precisa ser confirmada no jogo.
-
+- Restaura o passe de anexos Native para o `Chunkshadowmap` original da 0.6.10, sem selecionar a variante `Chunkshadowmap_NoSSBOs`; a seleção de entidades volta a usar a posição do jogador como referência, como no caminho conhecido.
+- Mantém o receiver em GLSL ES 3.0 (`#version 300 es`) para o OpenGL ES do Android. Não copia o `#version 330 core` desktop da implementação antiga.
+- Na primeira inicialização desta versão, migra a configuração uma única vez para Native ligado, Voxel desligado, diagnóstico ligado, GUI ligada e visualização Native magenta ligada. O perfil é persistido; as opções podem ser alteradas normalmente depois.
+- A tela F7 / botão tátil **SOMBRAS** agora mostra contagens em tempo real de capturas, desenhos do receptor, casters de entidades/blocos, validade da textura, estado de shader/malha e a última falha.
+- O modo magenta mostra apenas pixels que passaram pela comparação de profundidade Native. Uma tela sem magenta, mesmo com capturas e desenhos bem-sucedidos, indica que a comparação não encontrou pixels de sombra.
+- Desative **Visualização isolada Native em magenta** na própria GUI para voltar à composição escura normal. Salve a configuração para manter a escolha.
+- Não altera o APK. A CI valida estrutura e testes estáticos; a confirmação visual continua sendo feita no dispositivo.
 ## 0.6.32 — Corrige a compilação dos callbacks da interface
 
 ## 0.6.32 — Corrige a compilação dos callbacks da interface
