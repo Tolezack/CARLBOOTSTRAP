@@ -869,16 +869,16 @@ public final class CarlShaderPatcherTest {
                 contains(get(assets, shaderPath), "precision highp int;",
                         shaderPath + " must receive ESSL integer precision");
             }
-            String cloudVolumetric = get(assets, "game/shaders/cloudvolumetric.fsh");
-            contains(cloudVolumetric, "if (abs(d) < 0.0001)",
+            String focusedCloudVolumetric = get(assets, "game/shaders/cloudvolumetric.fsh");
+            contains(focusedCloudVolumetric, "if (abs(d) < 0.0001)",
                     "volumetric clouds must guard horizontal ray integration");
-            contains(cloudVolumetric, "textureSize(cloudMap, 0)",
+            contains(focusedCloudVolumetric, "textureSize(cloudMap, 0)",
                     "volumetric clouds must query cloud-map dimensions");
-            contains(cloudVolumetric, "greaterThanEqual(p, cloudMapSize)",
+            contains(focusedCloudVolumetric, "greaterThanEqual(p, cloudMapSize)",
                     "volumetric clouds must stop before out-of-range texelFetch");
-            contains(cloudVolumetric, "vec2(liquidSize) / vec2(depthSize)",
+            contains(focusedCloudVolumetric, "vec2(liquidSize) / vec2(depthSize)",
                     "volumetric clouds must scale depth samples to each texture");
-            notContains(cloudVolumetric, "gl_FragCoord / 4.0",
+            notContains(focusedCloudVolumetric, "gl_FragCoord / 4.0",
                     "volumetric clouds must not hardcode quarter-resolution water depth");
             notContains(get(assets, "game/shaders/clouds.vsh"), "#undef SHADOWQUALITY",
                     "regular cloud geometry must retain the engine shadow interface");
