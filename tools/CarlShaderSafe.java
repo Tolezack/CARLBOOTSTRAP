@@ -54,6 +54,14 @@ public final class CarlShaderSafe {
         } catch (Exception e) {
             Log.e(TAG, "VANILLA_SKY_FIX could not be installed; original sky shaders were preserved", e);
         }
+
+        try {
+            int cloudFiles = CarlShaderPatcher.installCloudsOnlyFix(gameDir);
+            Log.i(TAG, "VANILLA_CLOUD_FIX ready: isolated cloud-map shadow interface and applied mobile precision"
+                    + " plus volumetric ray/depth/bounds safeguards; changed files=" + cloudFiles);
+        } catch (Exception e) {
+            Log.e(TAG, "VANILLA_CLOUD_FIX could not be installed; original cloud shaders were preserved", e);
+        }
     }
 
     /**
