@@ -134,7 +134,6 @@ public final class CarlControllerSettingsActivity extends Activity implements In
                     CarlGamepad.prefs(this,selected).edit().clear().apply(); refresh();
                 }).show());
     }
-    private void addCompatibilityOptions() {
     private boolean hasMicrontekUsb() {
         UsbManager usbManager = (UsbManager)getSystemService(Context.USB_SERVICE);
         if (usbManager == null) return false;
@@ -171,6 +170,7 @@ public final class CarlControllerSettingsActivity extends Activity implements In
         }
     }
 
+    private void addCompatibilityOptions() {
         title("COMPATIBILIDADE COM ADAPTADORES GENÉRICOS",18);
         android.content.SharedPreferences p = getSharedPreferences("carl_gamepad", MODE_PRIVATE);
         String mode = p.getString("right_stick_axes", "AUTO");

@@ -68,6 +68,8 @@ public class MainActivity {
                       "DISPOSITIVOS DE ENTRADA ANDROID", "K203",
                       "MAPEAMENTO USB MICRONTEK", "0079:0006"):
             assert token in controller_ui, f"Missing controller diagnostics: {token}"
+        assert controller_ui.index("private void addMicrontekMappings()") < controller_ui.index(
+            "private void addCompatibilityOptions() {"), "Microntek helper methods must be class-level"
         assert 'case "USB_B2": return "K32"' in gamepad
         assert 'case "USB_B6": return "M0"' in gamepad
         assert "carlInstallOverlayToggle();" in main
