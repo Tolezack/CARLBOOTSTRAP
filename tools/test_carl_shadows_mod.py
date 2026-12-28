@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.37 rollback package and native silhouette compatibility."""
+"""Validate CARL Shadows 0.6.38 settings GUI and native silhouette compatibility."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.37"
+    assert info["version"] == "0.6.38"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
@@ -84,6 +84,24 @@ def main() -> None:
         "MaxBlockShadowCasters = 144",
     ):
         assert token in source, f"missing native silhouette/fix behavior: {token}"
+
+    # The settings GUI is added around the tested Native renderer, not by
+    # replacing its capture or receiver implementation.
+    for token in (
+        "EnableInGameGui", "SettingsHotkeyCode", "GlKeys.F7",
+        '"SOMBRAS"', "CarlShadowsTouchLauncher", "CarlShadowsSettingsDialog",
+        "AddSlider", "AddSwitch", "OnNativeChanged", "OnVoxelChanged",
+        "OnOpacityChanged", "OnNativeRefreshChanged", "OnTerrainRefreshChanged",
+        "OnSyncNativeChanged", "OnSaveSettings", "OnResetDefaults",
+        "ApplyRuntimeSettings(CarlShadowsConfig config)",
+        "_nativeShadowRefreshMs", "_terrainRefreshMs", "_syncNativeShadowToCamera",
+        "now - _lastRefreshMs >= _terrainRefreshMs",
+        "now - _lastNativeShadowRefreshMs >= _nativeShadowRefreshMs",
+        "ClearComposers()", "carlshadows.json",
+    ):
+        assert token in source, f"missing in-game settings feature: {token}"
+    assert "AddDialogTitleBar" not in source
+    assert "_nativeShadowMapValid = false;" in source
 
     # Camera-relative model geometry and receiver geometry must use the same
     # light-space origin even while the player moves between map updates.
