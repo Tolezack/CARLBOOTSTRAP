@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "CARL Shadows 0.6.42 removes live-camera movement from the Native shadow lookup. The terrain receiver is reconstructed in double precision relative to the exact camera origin saved with the active depth map, while the live camera is used only for screen rendering. This prevents the shadow projection from alternating as the camera moves. Keeps the persistent texel grid, 10 Hz mobile capture throttle, reusable entity buffer, lightweight settings dialog, Chunkshadowmap compatibility, animated entity and alpha-tested block silhouettes, terrain receivers, double-buffered 1024x1024 maps, GLES fallback, independent Native/Voxel-DDA layers and F7/SOMBRAS. No APK or world-save changes.",
+  "description": "CARL Shadows 0.6.42 is camera-stable: it removes live-camera movement from the Native shadow lookup. The terrain receiver is reconstructed in double precision relative to the exact camera origin saved with the active depth map, while the live camera is used only for screen rendering. This prevents the shadow projection from alternating as the camera moves. Keeps the persistent texel grid, 10 Hz mobile capture throttle, reusable entity buffer, lightweight settings dialog, Chunkshadowmap uniform compatibility, animated entity and alpha-tested block silhouettes, terrain receivers, double-buffered 1024x1024 maps, GLES fallback, independent Native/Voxel-DDA layers and F7/SOMBRAS. No APK or world-save changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
