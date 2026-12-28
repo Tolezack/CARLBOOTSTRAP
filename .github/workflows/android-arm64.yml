@@ -73,6 +73,18 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
+      - name: Rust stable toolchain for Android ARM64
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Test Rust asset analyzer on the host
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --manifest-path rust/Cargo.toml
+          python3 tools/test_carl_rust.py
+
       - name: Download original dnbootstrap and submodules
         shell: bash
         run: |
@@ -139,6 +151,10 @@ jobs:
       - name: "CARLBOOTSTRAP: fix instance import, unpack errors and .NET10 launch"
         shell: bash
         run: python3 tools/patch_instance_install_fix.py upstream
+
+      - name: "CARLBOOTSTRAP: cross-compile Rust asset analyzer for Android ARM64"
+        shell: bash
+        run: python3 tools/build_rust_native.py upstream
 
       - name: "CARLBOOTSTRAP: fix .NET 10 native hosting crash path"
         shell: bash
@@ -223,7 +239,10 @@ jobs:
 
       - name: "CARLBOOTSTRAP: verify world GC compatibility patch in built APK"
         shell: bash
-        run: python3 tools/verify_gc_world_apk.py upstream/app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          set -euo pipefail
+          python3 tools/verify_gc_world_apk.py upstream/app/build/outputs/apk/debug/app-debug.apk
+          python3 tools/verify_rust_native_apk.py upstream/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Check output (APK plus native host)
         run: |
