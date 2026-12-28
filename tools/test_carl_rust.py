@@ -45,6 +45,7 @@ def main():
     assert 'jni = "0.21.1"' in cargo
     assert 'Java_git_artdeell_dnbootstrap_CarlRustAnalyzer_nativeAnalyze' in rust
     assert 'MAX_FILES: u64 = 250_000' in rust
+    assert 'MAX_ENTRIES: u64 = 500_000' in rust
     assert 'MAX_DEPTH: usize = 40' in rust
     assert 'file_type.is_symlink()' in rust
     assert 'extension_category' in rust
