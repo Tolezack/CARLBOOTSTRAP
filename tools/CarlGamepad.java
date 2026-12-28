@@ -239,7 +239,13 @@ public final class CarlGamepad {
     }
         usbHid = new CarlUsbHidGamepad(context, new CarlUsbHidGamepad.Listener() {
             @Override public void onReport(byte[] report) { receiveMicrontekReport(report); }
-            @Override public void onStatus(String status) { Log.i(TAG, status); }
+            @Override public void onStatus(String status) {
+                Log.i(TAG, status);
+                if (status.contains("desconectado") || status.contains("não listou")
+                        || status.contains("encerrada") || status.contains("Erro ao ler HID")) {
+                    handler.post(() -> releaseMicrontekInputs());
+                }
+            }
         });
     }
     private void schedule() { if (!ticking) { ticking = true; handler.postDelayed(ticker, 16); } }

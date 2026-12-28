@@ -226,13 +226,14 @@ public final class CarlUsbHidGamepad {
             return;
         }
 
+        final UsbEndpoint selectedEndpoint = in;
         currentDevice = device;
         claimedInterface = hid;
-        inputEndpoint = in;
+        inputEndpoint = selectedEndpoint;
         connection = opened;
         reading = true;
         status("Controle Microntek conectado por USB HID direto • VID 0079 / PID 0006.");
-        readerThread = new Thread(() -> readReports(opened, in), "CarlMicrontekHID");
+        readerThread = new Thread(() -> readReports(opened, selectedEndpoint), "CarlMicrontekHID");
         readerThread.setDaemon(true);
         readerThread.start();
     }
