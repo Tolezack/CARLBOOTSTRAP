@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.38 settings GUI and native silhouette compatibility."""
+"""Validate CARL Shadows 0.6.39 camera-sync throttling and native silhouette compatibility."""
 from pathlib import Path
 import ast
 import json
