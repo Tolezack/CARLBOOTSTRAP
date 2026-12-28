@@ -525,6 +525,11 @@ public final class CarlShaderPatcherTest {
             String originalFogVertexInclude = get(assets, "game/shaderincludes/fogandlight.vsh");
             String originalFogFragmentInclude = get(assets, "game/shaderincludes/fogandlight.fsh");
             String originalSkyVertex = get(assets, "game/shaders/sky.vsh");
+            String originalSkyFragment = get(assets, "game/shaders/sky.fsh");
+            String originalNightSkyVertex = get(assets, "game/shaders/nightsky.vsh");
+            String originalNightSkyFragment = get(assets, "game/shaders/nightsky.fsh");
+            String originalCelestialVertex = get(assets, "game/shaders/celestialobject.vsh");
+            String originalCelestialFragment = get(assets, "game/shaders/celestialobject.fsh");
             String originalIndirectFog = get(assets, "game/shaderincludes/indirectfogcolor.ash");
             String originalDomainFog = get(assets, "survival/shaderincludes/domainfogcolor.ash");
             String originalNestedFog = get(assets, "game/shaders/shared/nestedFog.ash");
@@ -792,6 +797,39 @@ public final class CarlShaderPatcherTest {
             if (!originalParticlesFragment.equals(get(assets, "game/shaders/particlesquad.fsh"))) {
                 throw new AssertionError("original particlesquad.fsh was not restored byte-for-byte");
             }
+            int skyFilesPatched = CarlShaderPatcher.installSkyOnlyFix(game);
+            if (skyFilesPatched != 6) {
+                throw new AssertionError("expected exactly six sky-family files patched, got " + skyFilesPatched);
+            }
+            for (String shader : new String[] {
+                    "sky.vsh", "sky.fsh",
+                    "nightsky.vsh", "nightsky.fsh",
+                    "celestialobject.vsh", "celestialobject.fsh"
+            }) {
+                contains(get(assets, "game/shaders/" + shader), "#undef SHADOWQUALITY",
+                        shader + " must opt out of terrain shadow varyings");
+            }
+            notContains(get(assets, "game/shaders/cloudmap.vsh"), "#undef SHADOWQUALITY",
+                    "focused sky fix must not modify cloud-map shaders");
+            notContains(get(assets, "survival/shaders/standard.vsh"), "#undef SHADOWQUALITY",
+                    "focused sky fix must preserve native world shadow shaders");
+            if (CarlShaderPatcher.installSkyOnlyFix(game) != 0) {
+                throw new AssertionError("sky-only shader repair is not idempotent");
+            }
+
+            CarlShaderPatcher.remove(game);
+            if (!originalSkyVertex.equals(get(assets, "game/shaders/sky.vsh"))
+                    || !originalSkyFragment.equals(get(assets, "game/shaders/sky.fsh"))
+                    || !originalNightSkyVertex.equals(get(assets, "game/shaders/nightsky.vsh"))
+                    || !originalNightSkyFragment.equals(get(assets, "game/shaders/nightsky.fsh"))
+                    || !originalCelestialVertex.equals(get(assets, "game/shaders/celestialobject.vsh"))
+                    || !originalCelestialFragment.equals(get(assets, "game/shaders/celestialobject.fsh"))) {
+                throw new AssertionError("sky-only shader repair did not restore every original shader byte-for-byte");
+            }
+            if (backup.exists()) {
+                throw new AssertionError("sky-only shader backup was not removed after restoration");
+            }
+
             System.out.println("CARL Shader Patcher test: PASS");
         } finally {
             File root = temp.toFile();
