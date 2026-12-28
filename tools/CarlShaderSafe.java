@@ -26,21 +26,33 @@ public final class CarlShaderSafe {
         if (!enabled) {
             try {
                 CarlShaderPatcher.remove(gameDir);
-                Log.i(TAG, "GLSL_COMPAT disabled; original shader assets restored from verified backups");
+                Log.i(TAG, "GLSL_COMPAT disabled; original non-sky shader assets restored");
             } catch (Exception e) {
-                Log.w(TAG, "GLSL_COMPAT could not remove generated compatibility mod", e);
+                Log.w(TAG, "GLSL_COMPAT could not restore original assets", e);
             }
-            return;
+        } else {
+            try {
+                int files = CarlShaderPatcher.install(gameDir);
+                Log.i(TAG, "GLSL_COMPAT ready: patched " + files
+                        + " base shader assets before the first OpenGL compile; originals backed up"
+                        + "; ESSL highp defaults applied to effective shader stages"
+                        + "; shadowMapQuality and ssaoQuality were not changed");
+            } catch (Exception e) {
+                Log.e(TAG, "GLSL_COMPAT could not be installed; original game shaders were preserved", e);
+            }
         }
 
+        // This focused patch is deliberately independent of the broad GLSL
+        // compatibility toggle: only sky/day-night/celestial passes are isolated
+        // from terrain shadow varyings. All world, entity, cloud and water passes
+        // keep the game's native shadow quality and original shader logic.
         try {
-            int files = CarlShaderPatcher.install(gameDir);
-            Log.i(TAG, "GLSL_COMPAT ready: patched " + files
-                    + " base shader assets before the first OpenGL compile; originals backed up for exact restoration"
-                    + "; ESSL highp defaults applied to all effective root shader stages"
-                    + "; shadowMapQuality and ssaoQuality were not changed");
+            int skyFiles = CarlShaderPatcher.installSkyOnlyFix(gameDir);
+            Log.i(TAG, "VANILLA_SKY_FIX ready: isolated " + skyFiles
+                    + " sky-family shader files from terrain shadow varyings"
+                    + "; native terrain/entity shadows remain enabled");
         } catch (Exception e) {
-            Log.e(TAG, "GLSL_COMPAT could not be installed; original game shaders were not modified", e);
+            Log.e(TAG, "VANILLA_SKY_FIX could not be installed; original sky shaders were preserved", e);
         }
     }
 
