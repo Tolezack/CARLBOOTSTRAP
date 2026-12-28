@@ -105,7 +105,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Restores the known-visible 0.6.10 camera-relative Native projection for Android OpenGL ES, removing the later light-space texel snap and receiver normal-bias/weighted-PCF changes that could misalign or suppress silhouettes. Publishes partial captures instead of discarding the full map when one entity renderer fails. Keeps the 0.6.32 System.Func compile fix, Android SOMBRAS touch button, F7 settings GUI, Native diagnostics, Vintage Story entity-atlas binding, SSBO-aware chunk shadow variant, GLES 3.0 shaders, block casters and double-buffered 1024x1024 capture. No APK changes.",
+              "notes": "Restores the known-visible 0.6.10 Native attachment path: original Chunkshadowmap shader and player-position entity selection, with camera-relative light projection, uniform 3x3 PCF, 0.075 receiver offset and original depth bias. Keeps the Android OpenGL ES 3.0 receiver, alpha-tested block casters, partial-capture publishing, double-buffered 1024x1024 maps and shader recovery. First launch migrates once to Native-only magenta diagnostic mode (Voxel off) so the user can verify the raw shadow comparison. F7/SOMBRAS now displays live capture, receiver, caster, texture and error status. No APK changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
