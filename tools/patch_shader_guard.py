@@ -19,11 +19,11 @@ def patch(root: Path) -> None:
     menu = package / "CarlMenuActivity.java"
     tools_dir = Path(__file__).resolve().parent
 
-    for name in ("CarlShaderSafe.java", "CarlShaderPatcher.java"):
+    for name in ("CarlModSanitizer.java", "CarlShaderSafe.java", "CarlShaderPatcher.java"):
         shutil.copyfile(tools_dir / name, package / name)
 
     once(main, "            CarlTurbo.onGameThread();",
-         "            CarlShaderSafe.prepare(this);\n            CarlDiagnostics.prepareOpenGlDebugForRun(this);\n            CarlTurbo.onGameThread();")
+         "            CarlModSanitizer.prepare(this);\n            CarlShaderSafe.prepare(this);\n            CarlDiagnostics.prepareOpenGlDebugForRun(this);\n            CarlTurbo.onGameThread();")
     once(main,
          "        if (carlOverlayToggle != null) carlOverlayToggle.setVisibility(View.VISIBLE);",
          "        if (carlOverlayToggle != null) carlRefreshOverlayToggle();")
