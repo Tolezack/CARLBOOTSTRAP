@@ -369,14 +369,18 @@ public final class CarlShaderPatcherTest {
                 + "opaque *= smoothstep(0.95, 0.9, linearfade); }\n");
 
         put(assets, "game/shaders/clouds.vsh",
-                "#version 330 core\n"
-                + "out vec4 rgbaCloud;\n"
-                + "void main() { rgbaCloud = vec4(1.0); gl_Position = vec4(0.0); }\n");
+                "#version 330 core\\n"
+                + "out vec4 rgbaCloud;\\n"
+                + "out vec4 rgbaFog;\\n"
+                + "#include fogandlight.vsh\\n"
+                + "void main() { rgbaCloud = vec4(1.0); rgbaFog = vec4(0.0); gl_Position = vec4(0.0); }\\n");
         put(assets, "game/shaders/clouds.fsh",
-                "#version 330 core\n"
-                + "in vec4 rgbaCloud;\n"
-                + "out vec4 outColor;\n"
-                + "void main() { outColor = rgbaCloud; }\n");
+                "#version 330 core\\n"
+                + "in vec4 rgbaCloud;\\n"
+                + "in vec4 rgbaFog;\\n"
+                + "#include fogandlight.fsh\\n"
+                + "out vec4 outColor;\\n"
+                + "void main() { outColor = rgbaCloud + rgbaFog * 0.0; }\\n");
 
         put(assets, "game/shaders/cloudvolumetric.vsh",
                 "#version 330 core\n"
@@ -848,8 +852,9 @@ public final class CarlShaderPatcherTest {
             }
 
             int cloudFilesPatched = CarlShaderPatcher.installCloudsOnlyFix(game);
-            if (cloudFilesPatched != 6) {
-                throw new AssertionError("expected all six cloud shaders patched, got " + cloudFilesPatched);
+            if (cloudFilesPatched != 8) {
+                throw new AssertionError("expected six cloud shaders plus two shared fog interfaces patched, got "
+                        + cloudFilesPatched);
             }
             String cloudMapVertex = get(assets, "game/shaders/cloudmap.vsh");
             String cloudMapFragment = get(assets, "game/shaders/cloudmap.fsh");
@@ -869,6 +874,19 @@ public final class CarlShaderPatcherTest {
                 contains(get(assets, shaderPath), "precision highp int;",
                         shaderPath + " must receive ESSL integer precision");
             }
+            String expandedCloudVertex = evaluateShaderGuards(
+                    expandShaderIncludes(assets, "game/shaders/clouds.vsh"));
+            String expandedCloudFragment = evaluateShaderGuards(
+                    expandShaderIncludes(assets, "game/shaders/clouds.fsh"));
+            assertOneFogDeclaration(expandedCloudVertex, "out", "vanilla clouds vertex");
+            assertOneFogDeclaration(expandedCloudFragment, "in", "vanilla clouds fragment");
+            contains(get(assets, "game/shaderincludes/fogandlight.vsh"),
+                    "CARLBOOTSTRAP_RGBAFOG_OUT_DEFINED",
+                    "focused cloud fix guards the shared vertex fog declaration");
+            contains(get(assets, "game/shaderincludes/fogandlight.fsh"),
+                    "CARLBOOTSTRAP_RGBAFOG_IN_DEFINED",
+                    "focused cloud fix guards the shared fragment fog declaration");
+
             String focusedCloudVolumetric = get(assets, "game/shaders/cloudvolumetric.fsh");
             contains(focusedCloudVolumetric, "if (abs(d) < 0.0001)",
                     "volumetric clouds must guard horizontal ray integration");
