@@ -29,8 +29,8 @@ namespace CarlShadows
         public int TerrainRefreshMs = 500;
         // Attempts to restore the game's vanilla sky only while Vintage Story's own shadow maps are enabled.
         public bool RestoreSkyForEngineShadows = false;
-        // 0 = original Vintage Story cloud renderer, 1 = CARL volumetric clouds.
-        // CARL volumetric clouds are the custom option and remain enabled by default.
+        // 0 = original Vintage Story native clouds, 1 = CARL classic procedural 2D clouds.
+        // The volumetric renderer is excluded until its rendering issue is fixed.
         public int CloudRenderingMode = 1;
     }
 
@@ -116,8 +116,7 @@ namespace CarlShadows
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
                 ApplySkyRecoverySetting(config.RestoreSkyForEngineShadows);
 
-                // Independent custom clouds. Mode 0 skips this renderer so Vintage Story
-                // can draw its own clouds; mode 1 draws CARL's volumetric clouds.
+                // Independent fallback: native cloud passes stay untouched.
                 // Opaque 0.32 is after sky/sun and before opaque terrain.
                 try
                 {
@@ -628,7 +627,7 @@ namespace CarlShadows
         private static string GetCloudModeText(int mode)
         {
             return mode == 1
-                ? "CARL — NUVENS VOLUMÉTRICAS (RAY MARCH 3D)"
+                ? "CARL — NUVENS CLÁSSICAS PROCEDURAIS 2D"
                 : "VINTAGE STORY — NUVENS NATIVAS";
         }
 
@@ -913,9 +912,9 @@ namespace CarlShadows
     }
 
     /// <summary>
-    /// Optional CARL volumetric cloud renderer, independent from Vintage Story's
-    /// native cloud passes. Mode 0 leaves native clouds alone; mode 1 draws the
-    /// 3D ray-marched CARL cloud layer after sky/sun and before opaque terrain.
+    /// Optional CARL classic procedural cloud renderer, independent from Vintage
+    /// Story's native cloud passes. Mode 0 leaves native clouds alone; mode 1 draws
+    /// the 2D procedural cloud sheet after sky/sun and before opaque terrain.
     /// </summary>
     internal sealed class CarlCloudRenderer : IRenderer
     {
@@ -939,29 +938,36 @@ uniform float cloudHeight;
 uniform float cloudOpacity;
 out vec4 fragColor;
 
-float hash31(vec3 p)
+float hash21(vec2 p)
 {
-    p = fract(p * 0.1031);
-    p += dot(p, p.yzx + 33.33);
-    return fract((p.x + p.y) * p.z);
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
 }
 
-float noise3(vec3 p)
+float noise2(vec2 p)
 {
-    vec3 i = floor(p);
-    vec3 f = fract(p);
+    vec2 i = floor(p);
+    vec2 f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
-    float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
-    float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
-    float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
-    float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
-    float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
-    float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
-    float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
-    float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
-    float low = mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y);
-    float high = mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y);
-    return mix(low, high, f.z);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm2(vec2 p)
+{
+    float value = 0.0;
+    float amplitude = 0.55;
+    for (int i = 0; i < 4; i++)
+    {
+        value += noise2(p) * amplitude;
+        p = p * 2.03 + vec2(13.1, 7.7);
+        amplitude *= 0.5;
+    }
+    return value / 0.9375;
 }
 
 vec3 getWorldRay()
@@ -977,59 +983,30 @@ vec3 cloudColor()
     return mix(vec3(0.16, 0.19, 0.25), vec3(0.94, 0.95, 0.97), daylight);
 }
 
-void renderVolumetricClouds(vec3 ray)
+void renderClassicClouds(vec3 ray)
 {
-    float slabBottom = cloudHeight - 10.0;
-    float slabTop = cloudHeight + 24.0;
-    float tNear;
-    float tFar;
-    if (abs(ray.y) < 0.0001)
-    {
-        if (cameraPosition.y < slabBottom || cameraPosition.y > slabTop) discard;
-        tNear = 0.0;
-        tFar = 1900.0;
-    }
-    else
-    {
-        float a = (slabBottom - cameraPosition.y) / ray.y;
-        float b = (slabTop - cameraPosition.y) / ray.y;
-        tNear = max(0.0, min(a, b));
-        tFar = min(1900.0, max(a, b));
-    }
-    if (tFar <= tNear) discard;
-
-    float stepLength = (tFar - tNear) / 8.0;
-    vec3 accumulated = vec3(0.0);
-    float transmittance = 1.0;
-    vec2 wind = vec2(elapsedTime * 0.008, elapsedTime * 0.004);
-    for (int i = 0; i < 8; i++)
-    {
-        float sampleDistance = tNear + (float(i) + 0.5) * stepLength;
-        vec3 worldPosition = cameraPosition + ray * sampleDistance;
-        float relativeHeight = (worldPosition.y - cloudHeight) / 24.0;
-        float verticalShape = smoothstep(-1.0, -0.48, relativeHeight)
-                            * (1.0 - smoothstep(0.32, 1.0, relativeHeight));
-        vec3 noisePosition = vec3(worldPosition.xz * 0.0026 + wind,
-                                  relativeHeight * 2.8 + elapsedTime * 0.0015);
-        float shape = noise3(noisePosition);
-        float density = smoothstep(0.43, 0.76, shape) * verticalShape;
-        float segmentAlpha = 1.0 - exp(-density * stepLength * 0.00055);
-        accumulated += transmittance * segmentAlpha * cloudColor();
-        transmittance *= 1.0 - segmentAlpha;
-        if (transmittance < 0.035) break;
-    }
-
-    float alpha = (1.0 - transmittance) * cloudOpacity;
-    alpha *= 1.0 - smoothstep(1500.0, 2300.0, tFar);
+    if (abs(ray.y) < 0.0001) discard;
+    float distanceToLayer = (cloudHeight - cameraPosition.y) / ray.y;
+    if (distanceToLayer <= 0.0 || distanceToLayer > 5200.0) discard;
+    vec3 worldPosition = cameraPosition + ray * distanceToLayer;
+    vec2 wind = vec2(elapsedTime * 0.010, elapsedTime * 0.006);
+    vec2 field = worldPosition.xz * 0.0025 + wind;
+    float broad = fbm2(field);
+    float detail = noise2(field * 3.4 + vec2(18.2, 6.7));
+    float cloudShape = broad * 0.82 + detail * 0.18;
+    float coverage = smoothstep(0.48, 0.68, cloudShape);
+    float distanceFade = 1.0 - smoothstep(2500.0, 5200.0, distanceToLayer);
+    float horizonFade = smoothstep(0.0005, 0.012, abs(ray.y));
+    float alpha = coverage * distanceFade * horizonFade * cloudOpacity;
     if (alpha < 0.008) discard;
-    vec3 color = accumulated / max(0.0001, 1.0 - transmittance);
-    fragColor = vec4(color, clamp(alpha, 0.0, 0.92));
+    float lightAmount = clamp(0.78 + max(normalize(sunDirection).y, 0.0) * 0.22, 0.55, 1.0);
+    fragColor = vec4(cloudColor() * lightAmount, clamp(alpha, 0.0, 0.90));
 }
 
 void main()
 {
     vec3 ray = getWorldRay();
-    renderVolumetricClouds(ray);
+    renderClassicClouds(ray);
 }";
 
         private static int _programSequence;
@@ -1057,7 +1034,7 @@ void main()
 
         public static string GetModeName(int mode)
         {
-            return mode == 1 ? "carl-volumetric" : "vintage-native";
+            return mode == 1 ? "carl-classic" : "vintage-native";
         }
 
         public void ApplyMode(int mode)
@@ -1277,7 +1254,7 @@ void main()
                 _program.Uniform("sunDirection", sunX, sunY, sunZ);
                 _program.Uniform("elapsedTime", (_api.ElapsedMilliseconds % 1000000L) * 0.001f);
                 _program.Uniform("cloudHeight", 150f);
-                _program.Uniform("cloudOpacity", 0.78f);
+                _program.Uniform("cloudOpacity", 0.66f);
 
                 render.GLDisableDepthTest();
                 render.GLDepthMask(false);
