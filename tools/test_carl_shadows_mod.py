@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.33 GUI, restored Native and expanded Voxel shadow paths."""
+"""Validate CARL Shadows 0.6.34: 0.6.10 Native path, live diagnostic GUI and GLES receiver."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.33"
+    assert info["version"] == "0.6.34"
     assert info["dependencies"]["game"] == "1.22.8"
     # Native flicker diagnostics: counters, timing, texture-pair and projection deltas.
     assert "EnableNativeDiagnostics" in source
@@ -51,7 +51,11 @@ def main() -> None:
     assert "_voxelEntityRefreshMs" in source
     assert "_terrainRefreshMs" in source
     assert "SetValues(" in source and "Salvar configurações" in source
-    assert "ElementBounds.Fixed(0, 0, 590, 565)" in source
+    assert "ElementBounds.Fixed(0, 0, 590, 650)" in source
+    assert ' "nativeDiagStatus"' in source
+    assert "UpdateNativeDiagnostics(string status)" in source
+    assert "_nativeDiagnosticsUi?.Invoke(diagnosticStatus)" in source
+    assert "CAPTURAS: {0}/{1} OK" in source
     assert "private bool OnSettingsChanged(CarlShadowsConfig config, bool saveToDisk)" in source
     assert "private readonly System.Func<CarlShadowsConfig, bool, bool> _onChanged;" in source
     assert "System.Func<CarlShadowsConfig, bool, bool> onChanged" in source
@@ -127,7 +131,7 @@ def main() -> None:
         "DepthComponent16", "DepthTextureId", "mandatory formats",
         "No supported depth texture format", "Shadowmapentityanimated", "Chunkshadowmap",
         "DoRender3DOpaqueBatched", "ConfigureChunkShadowProgram",
-        "render.UseSSBOs", "EnumShaderProgram.Chunkshadowmap_NoSSBOs",
+        "EnumShaderProgram chunkShadowProgram = EnumShaderProgram.Chunkshadowmap;",
         "TryGetEntityAtlasTextureInfo", "failureReason", "EntityTextureAtlas is null",
         "AtlasTextures collection is null", "entityCaptureEnabled",
         "Entity silhouettes skipped", "continuing native capture with {1} cached block casters.",
@@ -241,8 +245,16 @@ def main() -> None:
     assert 'entityProgram.BindTexture2D("entityTex"' not in source
     assert "CreateTexelSnappedLightCamera(" not in source
     assert "LayerSelectionVersion" not in source
-    assert "config.UseNativeSilhouetteShadows = true;" not in source
-    assert "config.UseVoxelTerrainShadows = false;" not in source
+    assert "public int ConfigVersion = 1;" in source
+    assert "if (config.ConfigVersion < 2)" in source
+    assert "config.UseNativeSilhouetteShadows = true;" in source
+    assert "config.UseVoxelTerrainShadows = false;" in source
+    assert "config.NativeDebugView = true;" in source
+    assert "config.EnableInGameGui = true;" in source
+    assert "status => _settingsDialog?.UpdateNativeDiagnostics(status)" in source
+    assert "EnumShaderProgram.Chunkshadowmap_NoSSBOs" not in source
+    assert "entity.Pos.X - localPlayer.Pos.X" in source
+    assert "entity.Pos.Z - localPlayer.Pos.Z" in source
     assert "useVoxelTerrainShadows = false;" not in source
     assert "using native silhouette-only mode" not in source
     assert "SnapLightViewTranslationToTexelGrid(" not in source
@@ -400,7 +412,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.29 Native/Voxel fallback, entity and partial-block casters, diagnostics and stable projection")
+    print("PASS: CARL Shadows 0.6.34 0.6.10 Native capture, magenta debug GUI, live diagnostics and GLES receiver")
 
 
 if __name__ == "__main__":
