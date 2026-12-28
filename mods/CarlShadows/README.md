@@ -1,3 +1,20 @@
+# CARL Shadows 0.6.44 — diagnóstico separado de captura e receptor
+
+## Teste F6 com quatro modos
+
+O F6 agora avança entre quatro estados e possui debounce de 450 ms para evitar que a repetição automática da tecla pule estados:
+
+1. **LIVE:** captura Native e malha receptora atualizam normalmente.
+2. **CAPTURE FROZEN:** congela somente o mapa de profundidade Native; a malha receptora continua atualizando.
+3. **RECEIVER FROZEN:** captura Native continua atualizando; congela somente a malha receptora.
+4. **BOTH FROZEN:** congela os dois processos.
+
+Pressione F6 novamente para avançar ao próximo estado. Depois de BOTH FROZEN, a próxima pressão retorna a LIVE. As notificações identificam o modo atual.
+
+O log registra mode, captureFrozen, receiverFrozen, ID/idade do mapa e origens da câmera e da malha. Compare o flick nos modos 2 e 3 para identificar se ele nasce nas capturas do depth map ou nas reconstruções do terreno.
+
+O teste não altera o APK nem os saves.
+
 # CARL Shadows 0.6.43 — teste isolado da câmera
 
 ## 0.6.43 — Congela captura e malha para diagnosticar o flick

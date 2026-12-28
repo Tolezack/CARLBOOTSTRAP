@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "CARL Shadows 0.6.43 adds a camera-isolation test around the camera-stable Native lookup. F6 freezes the active depth map and terrain receiver mesh while the live camera continues moving, separating capture/update flicker from camera-space compositing. The receiver uses the exact camera origin saved with the active depth map; once per second the debug log records map sequence, map age, saved/live camera positions, their delta, mesh origins and camera basis. Native capture keeps a 10 Hz default (100 ms minimum); camera sync cannot bypass the cooldown. Keeps the persistent texel grid, reusable entity buffer, lightweight settings dialog, Chunkshadowmap uniform compatibility, animated entity and alpha-tested block silhouettes, terrain receivers, double-buffered 1024x1024 maps, GLES fallback, independent Native/Voxel-DDA layers and F7/SOMBRAS. No APK or world-save changes.",
+  "description": "CARL Shadows 0.6.44 adds a four-mode Native flicker isolation test on F6: LIVE; depth-map capture frozen with terrain receiver mesh live; capture live with receiver mesh frozen; both frozen. A 450 ms input debounce prevents key-repeat from skipping modes. Diagnostics log both independent freeze flags, mode, map sequence/age, saved/live camera positions, mesh origins and camera basis. Keeps capture-origin-locked receiver lookup, 10 Hz default (100 ms minimum), persistent texel grid, reusable entity buffer, lightweight GUI, animated entity and alpha-tested block silhouettes, GLES fallback and independent Native/Voxel-DDA layers. No APK or world-save changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.43",
+  "version": "0.6.44",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"

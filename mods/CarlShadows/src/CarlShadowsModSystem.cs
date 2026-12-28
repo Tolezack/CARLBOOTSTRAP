@@ -198,17 +198,33 @@ namespace CarlShadows
 
         private bool OnCameraTestHotkey(KeyCombination keyCombination)
         {
-            bool frozen;
-            if (_renderer == null || !_renderer.ToggleCameraDiagnosticFreeze(out frozen))
+            int mode;
+            if (_renderer == null || !_renderer.AdvanceCameraDiagnosticMode(out mode))
             {
                 _api?.Logger.Warning(
                     "[CARL Shadows][CAMERA TEST] Native map/receiver is not ready. Wait until the shadow appears, then press F6.");
                 return true;
             }
 
-            _api?.Logger.Notification(frozen
-                ? "[CARL Shadows][CAMERA TEST] FROZEN: depth map and receiver mesh locked; rotate the camera without moving the player."
-                : "[CARL Shadows][CAMERA TEST] LIVE: map and terrain receiver updates resumed.");
+            switch (mode)
+            {
+                case 1:
+                    _api?.Logger.Notification(
+                        "[CARL Shadows][CAMERA TEST] MODE 1/3: Native depth-map capture FROZEN; terrain receiver mesh LIVE.");
+                    break;
+                case 2:
+                    _api?.Logger.Notification(
+                        "[CARL Shadows][CAMERA TEST] MODE 2/3: Native depth-map capture LIVE; terrain receiver mesh FROZEN.");
+                    break;
+                case 3:
+                    _api?.Logger.Notification(
+                        "[CARL Shadows][CAMERA TEST] MODE 3/3: depth map and receiver mesh BOTH FROZEN.");
+                    break;
+                default:
+                    _api?.Logger.Notification(
+                        "[CARL Shadows][CAMERA TEST] MODE 0/3: LIVE; capture and receiver updates resumed.");
+                    break;
+            }
             return true;
         }
 
@@ -719,6 +735,10 @@ void main()
         private long _nativeShadowCaptureSequence;
         private long _lastNativeCameraDiagnosticLogMs;
         private bool _cameraDiagnosticFreeze;
+        private bool _nativeCaptureDiagnosticFreeze;
+        private bool _terrainReceiverDiagnosticFreeze;
+        private int _cameraDiagnosticMode;
+        private long _lastCameraDiagnosticModeChangeMs;
         private Vec3d _nativeShadowGridAnchor;
         private bool _hasNativeShadowGridAnchor;
         private TerrainBuildState _terrainBuild;
@@ -809,27 +829,61 @@ void main()
             }
         }
 
-        public bool ToggleCameraDiagnosticFreeze(out bool frozen)
+        public bool AdvanceCameraDiagnosticMode(out int mode)
         {
-            frozen = _cameraDiagnosticFreeze;
+            mode = _cameraDiagnosticMode;
             if (_disposed || !_useNativeSilhouetteShadows) return false;
+            if (!_nativeShadowMapValid || _silhouetteReceiverMesh == null) return false;
 
-            if (!_cameraDiagnosticFreeze
-                && (!_nativeShadowMapValid || _silhouetteReceiverMesh == null))
+            long now = _api.ElapsedMilliseconds;
+            if (_lastCameraDiagnosticModeChangeMs > 0
+                && now - _lastCameraDiagnosticModeChangeMs < 450)
             {
-                return false;
+                return true;
+            }
+            _lastCameraDiagnosticModeChangeMs = now;
+
+            int previousMode = _cameraDiagnosticMode;
+            _cameraDiagnosticMode = (_cameraDiagnosticMode + 1) % 4;
+
+            bool previousCaptureFreeze = _nativeCaptureDiagnosticFreeze;
+            bool previousReceiverFreeze = _terrainReceiverDiagnosticFreeze;
+
+            _nativeCaptureDiagnosticFreeze =
+                _cameraDiagnosticMode == 1 || _cameraDiagnosticMode == 3;
+            _terrainReceiverDiagnosticFreeze =
+                _cameraDiagnosticMode == 2 || _cameraDiagnosticMode == 3;
+            _cameraDiagnosticFreeze =
+                _nativeCaptureDiagnosticFreeze && _terrainReceiverDiagnosticFreeze;
+
+            if (previousCaptureFreeze && !_nativeCaptureDiagnosticFreeze)
+            {
+                _lastNativeShadowRefreshMs = 0;
             }
 
-            _cameraDiagnosticFreeze = !_cameraDiagnosticFreeze;
-            frozen = _cameraDiagnosticFreeze;
-
-            if (!_cameraDiagnosticFreeze)
+            if (previousReceiverFreeze && !_terrainReceiverDiagnosticFreeze)
             {
-                // Force the first capture and receiver rebuild after leaving test mode.
-                _lastNativeShadowRefreshMs = 0;
+                _terrainBuild = null;
                 _lastRefreshMs = 0;
             }
 
+            mode = _cameraDiagnosticMode;
+            _api.Logger.Notification(
+                "[CARL Shadows][CAMERA TEST] mode={0}, nativeCaptureFrozen={1}, terrainReceiverFrozen={2}, previousMode={3}.",
+                mode, _nativeCaptureDiagnosticFreeze,
+                _terrainReceiverDiagnosticFreeze, previousMode);
+            return true;
+        }
+
+        public bool ToggleCameraDiagnosticFreeze(out bool frozen)
+        {
+            int mode;
+            if (!AdvanceCameraDiagnosticMode(out mode))
+            {
+                frozen = _cameraDiagnosticFreeze;
+                return false;
+            }
+            frozen = _cameraDiagnosticFreeze;
             return true;
         }
 
@@ -1142,7 +1196,7 @@ void main()
 
                 // DDA sampling is deliberately spread over frames. The old 64x64
                 // build queried thousands of voxel cells synchronously in one frame.
-                if (!_cameraDiagnosticFreeze && _terrainBuild == null
+                if (!_terrainReceiverDiagnosticFreeze && _terrainBuild == null
                     && (recenter || sunMoved || now - _lastRefreshMs >= _terrainRefreshMs))
                 {
                     double originX = Math.Floor(player.Pos.X - GridRadius);
@@ -1150,7 +1204,7 @@ void main()
                     StartTerrainShadowBuild(originX, player.Pos.Y, originZ, sunX, sunY, sunZ);
                 }
 
-                if (!_cameraDiagnosticFreeze && _terrainBuild != null)
+                if (!_terrainReceiverDiagnosticFreeze && _terrainBuild != null)
                     ProcessTerrainShadowBuild();
 
                 long nativeRefreshElapsed = now - _lastNativeShadowRefreshMs;
@@ -1174,7 +1228,7 @@ void main()
 
                 bool cameraSyncRefreshReady =
                     cameraMovedBeyondSyncThreshold && nativeCaptureCooldownElapsed;
-                if (!_cameraDiagnosticFreeze && _useNativeSilhouetteShadows
+                if (!_nativeCaptureDiagnosticFreeze && _useNativeSilhouetteShadows
                     && (nativeRefreshIntervalElapsed || cameraSyncRefreshReady))
                 {
                     RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now);
@@ -2049,8 +2103,10 @@ void main()
             }
 
             _api.Logger.Debug(
-                "[CARL Shadows][CAMERA TEST] frozen={0}, map={1}, age={2}ms, savedCamera=({3:F3},{4:F3},{5:F3}), liveCamera=({6:F3},{7:F3},{8:F3}), delta=({9:F3},{10:F3},{11:F3}), meshOrigin=({12:F3},{13:F3},{14:F3}), lookupOrigin=({15:F3},{16:F3},{17:F3}), screenOrigin=({18:F3},{19:F3},{20:F3}), cameraBasis=[{21}]",
-                _cameraDiagnosticFreeze,
+                "[CARL Shadows][CAMERA TEST] mode={0}, captureFrozen={1}, receiverFrozen={2}, map={3}, age={4}ms, savedCamera=({5:F3},{6:F3},{7:F3}), liveCamera=({8:F3},{9:F3},{10:F3}), delta=({11:F3},{12:F3},{13:F3}), meshOrigin=({14:F3},{15:F3},{16:F3}), lookupOrigin=({17:F3},{18:F3},{19:F3}), screenOrigin=({20:F3},{21:F3},{22:F3}), cameraBasis=[{23}]",
+                _cameraDiagnosticMode,
+                _nativeCaptureDiagnosticFreeze,
+                _terrainReceiverDiagnosticFreeze,
                 _nativeShadowCaptureSequence,
                 Math.Max(0L, now - _nativeShadowMapCaptureMs),
                 _shadowMapCameraX, _shadowMapCameraY, _shadowMapCameraZ,

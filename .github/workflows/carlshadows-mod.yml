@@ -105,17 +105,17 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "CARL Shadows 0.6.43 adds F6 camera-isolation diagnostics: it freezes the active Native depth map and terrain receiver mesh while the live camera remains active, separating camera-space compositing from capture/update flicker. The debug log records map sequence/age, saved and live camera positions, their delta, mesh origins and camera basis once per second. Keeps capture-origin-locked receiver lookup, the 24-block persistent texel anchor, 100 ms minimum capture cooldown (10 Hz default), reusable entity buffer, lightweight GUI and independent Native/Voxel-DDA toggles. No APK or world-save changes.",
+              "notes": "CARL Shadows 0.6.44 adds four F6 isolation modes: live; Native depth-map capture frozen while terrain receiver mesh stays live; capture live while receiver mesh is frozen; and both frozen. A 450 ms debounce blocks keyboard repeat from skipping modes. Per-second diagnostics log both freeze flags, mode, map sequence/age, saved/live camera positions, mesh origins and camera basis. Keeps capture-origin-locked receiver lookup, the 24-block persistent texel anchor, 100 ms minimum capture cooldown (10 Hz default), reusable entity buffer, lightweight GUI and independent Native/Voxel-DDA toggles. No APK or world-save changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
           )
           (output / "README.txt").write_text(
-              "CARL Shadows " + version + " (teste de câmera F6 + GUI F7/SOMBRAS)\n\n"
+              "CARL Shadows " + version + " (F6 com quatro modos de isolamento + GUI F7/SOMBRAS)\n\n"
               "Extraia o ZIP e, no CARLBOOTSTRAP, abra Arquivos > IMPORTAR PASTA MODIFICADA.\n"
               "Selecione a pasta Mods extraída (ela contém CarlShadows) e reinicie o jogo.\n"
               "Abra o configurador com F7 ou pelo botão SOMBRAS no canto superior direito. Os ajustes entram em vigor imediatamente; use SALVAR CONFIGURAÇÕES para persistir.\n"
-              "F6 congela o mapa Native e a malha receptora, mas mantém a câmera ativa. Fique parado, pressione F6 e gire a câmera; pressione F6 novamente para retomar. O log contém os dados de câmera para comparar.\n"
+              "F6 avança entre LIVE, CAPTURE FROZEN, RECEIVER FROZEN e BOTH FROZEN; a notificação informa o modo. Cada mudança tem debounce de 450 ms. Fique parado e compare o flick nos dois modos de congelamento isolado. O log registra os estados independentes.\n"
               "Não é necessário instalar um APK novo.\n",
               encoding="utf-8",
           )

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.43 camera-isolation diagnostic and mobile safety."""
+"""Validate CARL Shadows 0.6.44 independent capture/receiver flicker isolation."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.43"
+    assert info["version"] == "0.6.44"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "exact camera origin saved with the active depth map" in info["description"].lower()
@@ -146,15 +146,22 @@ def main() -> None:
         "CameraTestHotkeyCode",
         "GlKeys.F6",
         "ToggleCameraDiagnosticFreeze",
+        "AdvanceCameraDiagnosticMode",
         "_cameraDiagnosticFreeze",
+        "_nativeCaptureDiagnosticFreeze",
+        "_terrainReceiverDiagnosticFreeze",
+        "_cameraDiagnosticMode",
+        "nativeCaptureFrozen={0}, terrainReceiverFrozen={1}, previousMode={2}.",
+        "if (!_terrainReceiverDiagnosticFreeze && _terrainBuild == null",
+        "if (!_terrainReceiverDiagnosticFreeze && _terrainBuild != null)",
+        "if (!_nativeCaptureDiagnosticFreeze && _useNativeSilhouetteShadows",
+        "now - _lastCameraDiagnosticModeChangeMs < 450",
         "_nativeShadowCaptureSequence",
         "_nativeShadowMapCaptureMs",
         "LogNativeCameraDiagnostic",
         "[CARL Shadows][CAMERA TEST]",
         "cameraBasis",
-        "if (!_cameraDiagnosticFreeze && _terrainBuild == null",
-        "if (!_cameraDiagnosticFreeze && _terrainBuild != null)",
-        "if (!_cameraDiagnosticFreeze && _useNativeSilhouetteShadows",
+
     ):
         assert token in source, f"missing camera-origin compensation: {token}"
 
@@ -276,7 +283,7 @@ def main() -> None:
     assert "nativeRefreshElapsed >= NativeCaptureMinimumIntervalMs" in source
     assert "if (previousNativeRefresh != _nativeShadowRefreshMs || previousSync != _syncNativeShadowToCamera)" not in source
     assert "build.SurfaceHeights[index]\n                        + SilhouetteReceiverHeightOffset" in source
-    print("PASS: CARL Shadows 0.6.43 F6 camera-isolation freeze, per-second camera diagnostics, capture-origin-locked receiver projection and mobile safety")
+    print("PASS: CARL Shadows 0.6.44 independent Native capture/receiver freeze modes, input debounce, per-second camera diagnostics and mobile safety")
 
 
 if __name__ == "__main__":
