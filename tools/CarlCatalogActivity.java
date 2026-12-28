@@ -778,7 +778,7 @@ public final class CarlCatalogActivity extends Activity {
                 downloadOfficialZip(rawUrl, temp);
                 postTransferProgress("Download concluído. Verificando modinfo.json...", 1L, 1L);
                 if (!containsModInfo(temp))
-                    throw new IOException("O ZIP não contém modinfo.json; não foi instalado.");
+                    throw new IOException("O ZIP não contém um modinfo.json válido com modid; não foi instalado.");
                 File destination = new File(folder, fileName);
                 if (!destination.getCanonicalFile().getParentFile().getCanonicalPath()
                         .equals(folder.getCanonicalPath()))
@@ -863,14 +863,10 @@ public final class CarlCatalogActivity extends Activity {
     }
 
     private boolean containsModInfo(File zipPath) {
-        try (ZipFile zip = new ZipFile(zipPath)) {
-            Enumeration<? extends ZipEntry> entries = zip.entries();
-            while (entries.hasMoreElements()) {
-                ZipEntry entry = entries.nextElement();
-                if (!entry.isDirectory() && "modinfo.json".equalsIgnoreCase(entry.getName())) return true;
-            }
-        } catch (IOException ignored) {}
-        return false;
+        // A filename alone is not enough: Vintage Story parses ModInfo fields
+        // immediately after discovery. Reject malformed JSON and missing mod IDs
+        // before an archive is copied into the active Mods directory.
+        return !readModId(zipPath).isEmpty();
     }
 
 
@@ -1581,8 +1577,15 @@ public final class CarlCatalogActivity extends Activity {
             labels.setOrientation(LinearLayout.VERTICAL);
             TextView name = text(labels, file.getName(), 11, Color.WHITE);
             name.setMaxLines(2);
-            text(labels, file.isDirectory() ? "MOD EM PASTA" : readableSize(file.length()),
-                    9, 0xffb3bea8);
+            String installedStatus = file.isDirectory() ? "MOD EM PASTA" : readableSize(file.length());
+            int installedStatusColor = 0xffb3bea8;
+            if (file.isFile()
+                    && file.getName().toLowerCase(Locale.ROOT).endsWith(".zip")
+                    && readModId(file).isEmpty()) {
+                installedStatus = "MODINFO INVÁLIDO - REMOVER";
+                installedStatusColor = 0xffff9d83;
+            }
+            text(labels, installedStatus, 9, installedStatusColor);
             row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
             addModConfigButton(row, file, file.getName());
             Button remove = button("REMOVER", false);
