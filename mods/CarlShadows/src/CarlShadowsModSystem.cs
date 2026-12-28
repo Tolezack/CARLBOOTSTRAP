@@ -145,7 +145,7 @@ namespace CarlShadows
                         GlKeys.F7,
                         HotkeyType.GUIOrOtherControls);
                     api.Input.SetHotKeyHandler(SettingsHotkeyCode, OnSettingsHotkey);
-                    api.Logger.Notification("[CARL Shadows] In-game settings GUI enabled; full dialog will be composed on first SOMBRAS/F7 request.");
+                    api.Logger.Notification("[CARL Shadows] In-game settings GUI enabled; tap the SOMBRAS touch button or press F7; full dialog is composed on demand.");
                 }
                 api.Logger.Notification(
                     "[CARL Shadows] Layer selection: native silhouettes={0}, voxel terrain fallback={1}; options are independent.",
