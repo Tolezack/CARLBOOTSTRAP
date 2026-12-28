@@ -2,9 +2,6 @@
 """Structural regression checks for the experimental Rust instance and ARM64 JNI bridge."""
 from pathlib import Path
 import ast
-import zipfile
-import tempfile
-import sys
 
 ROOT = Path(__file__).resolve().parent
 
@@ -35,7 +32,7 @@ def main():
     assert 'CarlInstances.create(getFilesDir(), input.getText().toString(), engine)' in menu
     assert 'ANALISAR ASSETS COM RUST' in menu
     assert 'CarlRustAnalyzer.analyze(game)' in menu
-    assert 'o motor original .NET ainda executa o jogo nesta fase' in menu
+    assert 'O motor original .NET ainda executa o jogo nesta fase' in menu
 
     assert 'System.loadLibrary("carlrust")' in bridge
     assert 'nativeAnalyze(String gameDirectory)' in bridge
