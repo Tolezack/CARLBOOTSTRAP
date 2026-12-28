@@ -105,17 +105,17 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "CARL Shadows 0.6.37 republishes the original 0.6.10 source snapshot from commit 10639493d9728177d8ff3219e9433299f960ea34 under a higher package version so the launcher updater replaces the broken 0.6.36 build instead of rejecting this rollback as an older version. Native silhouettes and Voxel/DDA shadows default to enabled; remove an old carlshadows.json to restore those defaults. This restored implementation does not include the later SOMBRAS/F7 runtime GUI, NativeDebugView, or SyncNativeShadowToCamera control. No APK changes.",
+              "notes": "CARL Shadows 0.6.38 adds the in-game F7/SOMBRAS settings GUI to the tested 0.6.37 Native renderer. Native silhouettes and Voxel/DDA fallback can be toggled independently; opacity, Native capture interval, terrain/DDA refresh interval and optional per-frame camera synchronization apply immediately and can be saved to carlshadows.json. The GUI is composed lazily and avoids the Android Cairo title-bar blur path. Native shadow capture, its shaders, GLSL compatibility files, APK and world saves are not changed.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
           )
           (output / "README.txt").write_text(
-              "CARL Shadows " + version + " (implementação original 0.6.10, republicada para substituir 0.6.36)\n\n"
+              "CARL Shadows " + version + " (Native testado + GUI F7/SOMBRAS)\n\n"
               "Extraia o ZIP e, no CARLBOOTSTRAP, abra Arquivos > IMPORTAR PASTA MODIFICADA.\n"
               "Selecione a pasta Mods extraída (ela contém CarlShadows) e reinicie o jogo.\n"
-              "Para restaurar os padrões originais (Native=true e Voxel=true), remova Mods/CarlShadows/carlshadows.json antes de iniciar.\n"
-              "Esta versão não possui GUI SOMBRAS/F7 nem sincronização Native por quadro.\n"
+              "Abra o configurador com F7 ou pelo botão SOMBRAS no canto superior direito. Os ajustes entram em vigor imediatamente; use SALVAR CONFIGURAÇÕES para persistir.\n"
+              "O modo de captura por quadro é opcional e fica desligado por padrão no Android.\n"
               "Não é necessário instalar um APK novo.\n",
               encoding="utf-8",
           )
