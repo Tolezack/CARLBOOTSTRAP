@@ -26,7 +26,7 @@ def main() -> None:
     assert "same camera-relative frame" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
     assert "16-500 ms (100 ms default)" in info["description"].lower()
-    assert "62.5 times per second" not in info["description"].lower()
+    assert "62.5 times per second" in info["description"].lower()
     assert "procedural cloud renderer" in info["description"].lower()
     assert "classic 2d cloud sheets" in info["description"].lower()
     assert "volumetric ray march" in info["description"].lower()
