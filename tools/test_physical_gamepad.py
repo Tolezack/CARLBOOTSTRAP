@@ -54,6 +54,15 @@ public class MainActivity {
         assert "dispatchKeyEvent" in main and "carlGamepad.key(event)" in main
         assert "dispatchGenericMotionEvent" in main and "carlGamepad.motion(event)" in main
         assert "carlGamepad.resume()" in main and "carlGamepad.pause()" in main
+        assert "android.hardware.usb.host" in xml
+        gamepad = (package / "CarlGamepad.java").read_text(encoding="utf-8")
+        controller_ui = (package / "CarlControllerSettingsActivity.java").read_text(encoding="utf-8")
+        for token in ("looksLikeController", "twin usb", "dragonrise", "AXIS_GAS",
+                      "AXIS_BRAKE", "right_stick_axes", "deadzone"):
+            assert token in gamepad, f"Missing legacy HID support: {token}"
+        for token in ("UsbManager", "getDeviceList()", "BARRAMENTO USB / OTG",
+                      "DISPOSITIVOS DE ENTRADA ANDROID", "K203"):
+            assert token in controller_ui, f"Missing controller diagnostics: {token}"
         assert "carlInstallOverlayToggle();" in main
         assert "CarlTurbo.start(this);" in main
         assert 'android:name=".CarlControllerSettingsActivity"' in xml

@@ -75,6 +75,15 @@ def patch(root: Path) -> None:
          "        if (carlGamepad != null) carlGamepad.pause();\n"
          "        CarlTelemetry.detach(this);")
 
+    # USB host capability is optional for devices without OTG. Standard Android HID
+    # input continues to arrive through InputManager without requesting USB permission.
+    app_anchor = '<application'
+    if manifest_text.count(app_anchor) != 1:
+        raise RuntimeError("Cannot find application manifest anchor")
+    once(manifest, app_anchor,
+         '    <uses-feature android:name="android.hardware.usb.host" android:required="false" />\n\n    <application')
+    manifest_text = manifest.read_text(encoding="utf-8")
+
     anchor = '        <activity android:name=".CarlSettingsActivity"'
     manifest_text = manifest.read_text(encoding="utf-8")
     if manifest_text.count(anchor) != 1:

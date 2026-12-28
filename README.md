@@ -1,16 +1,22 @@
-# CARLBOOTSTRAP — teclado, mouse e botão de ocultar controles
+# CARLBOOTSTRAP — controles USB/OTG, teclado, mouse e toque
 
-Esta atualização retira **completamente do APK** a tentativa de reconhecer/remapear
-controles físicos PS2/Xbox/PlayStation. Mantém **teclado, mouse e os botões virtuais
-originais** do dnbootstrap, além de OpenGL, Desempenho Inteligente e Turbo Agressivo.
+O launcher inclui uma camada de compatibilidade HID para controles físicos USB e
+Bluetooth, incluindo controles genéricos e adaptadores PS2→USB conectados por
+USB-C OTG. Ela reconhece fontes comuns de joystick/gamepad e dispositivos antigos
+publicados pelo Android como HID de teclado/direcional, com mapeamento por controle.
+
+Em **Ajustes → Teclado, mouse e controle**, conecte o adaptador e abra
+**CONFIGURAR CONTROLE FÍSICO**. A tela identifica os dispositivos USB/OTG listados
+pelo Android, mostra VID/PID e interfaces HID, permite mapear botões genéricos
+BUTTON_1–BUTTON_16, gatilhos e direcional, e ajustar os eixos do analógico direito
+e a zona morta. Não instala um driver de kernel nem exige root: o Android ainda
+precisa enumerar o adaptador USB como dispositivo de entrada. Se o adaptador só
+aparecer no barramento USB e não gerar eventos de entrada, o diagnóstico mostrará
+essa diferença.
 
 Durante o jogo, use **OCULTAR** no canto superior direito para esconder os
-botões virtuais; toque em **MOSTRAR** para recuperá-los. O toque normal de
-câmera/cursor permanece funcionando e a escolha fica salva.
-
-O workflow usa `tools/patch_keyboard_mouse_overlay.py` em vez do antigo patch
-de controle físico. Leia `NOTAS_TECLADO_MOUSE_OCULTAR.txt` para instruções e
-limitações.
+botões virtuais; toque em **MOSTRAR** para recuperá-los. Teclado, mouse e camada
+de toque original permanecem disponíveis.
 
 ---
 

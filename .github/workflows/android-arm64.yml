@@ -198,7 +198,7 @@ jobs:
         shell: bash
         run: python3 tools/patch_overlay_options.py upstream
 
-      - name: "CARLBOOTSTRAP: restore original physical gamepad mapping and settings"
+      - name: "CARLBOOTSTRAP: legacy PS2 USB/OTG HID compatibility and controller diagnostics"
         shell: bash
         run: |
           python3 tools/patch_physical_gamepad.py upstream

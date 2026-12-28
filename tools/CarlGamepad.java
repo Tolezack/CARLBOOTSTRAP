@@ -13,7 +13,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import git.artdeell.dnbootstrap.glfw.GLFW;
 
 /** Physical controller -> GLFW keyboard/mouse. Touch overlay is left unchanged. */
@@ -29,21 +28,22 @@ public final class CarlGamepad {
             "NONE", "K32", "K69", "M0", "M1", "K73", "K340", "K341", "K256", "K77", "K67", "K84",
             "K49", "K50", "K51", "K52", "K53", "K54", "K55", "K56", "K57", "K48",
             "K87", "K83", "K65", "K68"};
-    // Android KEYCODE_BUTTON_* defaults. Players can override each button/axis.
+    // Standard Android HID button map. Some PS2-to-USB adapters expose a
+    // generic USB joystick/keyboard source instead of SOURCE_GAMEPAD.
     public static String defaultFor(String input) {
         switch (input) {
-            case "K96": return "K32"; // face A (Xbox) / cross (PS)
-            case "K97": return "K256";
-            case "K99": return "K69";
-            case "K100": return "K73";
-            case "K102": return "K340";
-            case "K103": return "K341";
-            case "K104": case "AX17+": case "AX23+": return "M0"; // left trigger
-            case "K105": case "AX18+": case "AX22+": return "M1"; // right trigger
-            case "K106": return "K340";
-            case "K107": return "K67";
-            case "K108": return "K256";
-            case "K109": return "K77";
+            case "K96": return "K32"; // A / Cross
+            case "K97": return "K256"; // B / Circle
+            case "K99": return "K69"; // X / Square
+            case "K100": return "K73"; // Y / Triangle
+            case "K102": return "K340"; // L1
+            case "K103": return "K341"; // R1
+            case "K104": case "AX17+": case "AX22+": return "M0"; // L2 / Brake
+            case "K105": case "AX18+": case "AX23+": return "M1"; // R2 / Gas
+            case "K106": return "K340"; // L3
+            case "K107": return "K67"; // R3 / Character
+            case "K108": return "K256"; // Start
+            case "K109": return "K77"; // Select / Map
             case "K19": case "AX15-": return "K87";
             case "K20": case "AX15+": return "K83";
             case "K21": case "AX16-": return "K65";
@@ -51,11 +51,70 @@ public final class CarlGamepad {
             default: return "NONE";
         }
     }
-    public static boolean isController(InputDevice d) {
-        if (d == null || d.isVirtual()) return false;
-        int s = d.getSources();
-        return (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
-                || (s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+
+    public static boolean hasAxis(InputDevice device, int axis) {
+        if (device == null) return false;
+        return device.getMotionRange(axis, InputDevice.SOURCE_JOYSTICK) != null
+                || device.getMotionRange(axis) != null;
+    }
+
+    private static boolean hasStickPair(InputDevice device, int x, int y) {
+        return hasAxis(device, x) && hasAxis(device, y);
+    }
+
+    private static boolean hasControllerAxes(InputDevice device) {
+        return hasStickPair(device, MotionEvent.AXIS_X, MotionEvent.AXIS_Y)
+                || hasStickPair(device, MotionEvent.AXIS_RX, MotionEvent.AXIS_RY)
+                || hasStickPair(device, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ)
+                || hasStickPair(device, MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_HAT_Y)
+                || hasAxis(device, MotionEvent.AXIS_LTRIGGER)
+                || hasAxis(device, MotionEvent.AXIS_RTRIGGER)
+                || hasAxis(device, MotionEvent.AXIS_GAS)
+                || hasAxis(device, MotionEvent.AXIS_BRAKE);
+    }
+
+    private static boolean looksLikeController(InputDevice device) {
+        String name = device.getName() == null ? "" : device.getName().toLowerCase(Locale.ROOT);
+        String descriptor = device.getDescriptor() == null ? "" : device.getDescriptor().toLowerCase(Locale.ROOT);
+        String value = name + " " + descriptor;
+        return value.contains("gamepad") || value.contains("game pad")
+                || value.contains("joystick") || value.contains("controller")
+                || value.contains("playstation") || value.contains("ps2")
+                || value.contains("twin usb") || value.contains("dragonrise")
+                || value.contains("usb game") || value.contains("hid-compliant game");
+    }
+
+    public static boolean isController(InputDevice device) {
+        if (device == null || device.isVirtual()) return false;
+        int sources = device.getSources();
+        if ((sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK) {
+            return true;
+        }
+        boolean usbIdentity = device.getVendorId() != 0 || device.getProductId() != 0;
+        boolean keyboard = (sources & InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD;
+        boolean dpad = (sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD;
+        boolean axes = hasControllerAxes(device);
+        boolean named = looksLikeController(device);
+        return (named && (usbIdentity || axes || keyboard || dpad))
+                || (axes && (keyboard || dpad));
+    }
+
+    public static String inputName(String id) {
+        if (id.startsWith("K")) {
+            try {
+                int code = Integer.parseInt(id.substring(1));
+                String name = KeyEvent.keyCodeToString(code).replace("KEYCODE_", "");
+                if (name.startsWith("BUTTON_")) return "Botão " + name.substring(7);
+                if (name.startsWith("DPAD_")) return "Direcional " + name.substring(5);
+                return name;
+            } catch (NumberFormatException ignored) { }
+        }
+        if (id.startsWith("AX")) {
+            String axis = id.substring(2).replace("+", " ↑/+").replace("-", " ↓/-");
+            return "Eixo " + axis;
+        }
+        return id;
     }
     public static String identity(InputDevice device) {
         String raw = device.getDescriptor();
@@ -82,7 +141,14 @@ public final class CarlGamepad {
     private final InputManager inputManager;
     private boolean registered;
     private final InputManager.InputDeviceListener disconnectListener = new InputManager.InputDeviceListener() {
-        @Override public void onInputDeviceAdded(int id) { }
+        @Override public void onInputDeviceAdded(int id) {
+            InputDevice added = InputDevice.getDevice(id);
+            if (isController(added)) {
+                Log.i(TAG, "Physical controller attached: " + added.getName()
+                        + " VID=" + added.getVendorId() + " PID=" + added.getProductId()
+                        + " sources=0x" + Integer.toHexString(added.getSources()));
+            }
+        }
         @Override public void onInputDeviceChanged(int id) { }
         @Override public void onInputDeviceRemoved(int id) {
             if (device != null && device.getId()==id) { releaseEverything(); device=null; }
@@ -101,19 +167,23 @@ public final class CarlGamepad {
             if (InputDevice.getDevice(device.getId()) == null) {
                 releaseEverything();device=null;return;
             }
-            // Discrete WASD for left stick; 20% deadzone, independent diagonals.
-            axisKey("stickW", ly < -.24f, "K87");
-            axisKey("stickS", ly > .24f, "K83");
-            axisKey("stickA", lx < -.24f, "K65");
-            axisKey("stickD", lx > .24f, "K68");
-            if (Math.abs(rx) > .18f || Math.abs(ry) > .18f) {
+            int deadzonePercent = context.getSharedPreferences("carl_gamepad", Context.MODE_PRIVATE)
+                    .getInt("deadzone", 20);
+            float deadzone = Math.max(.08f, Math.min(.40f, deadzonePercent / 100f));
+            axisKey("stickW", ly < -deadzone, "K87");
+            axisKey("stickS", ly > deadzone, "K83");
+            axisKey("stickA", lx < -deadzone, "K65");
+            axisKey("stickD", lx > deadzone, "K68");
+            float cameraDeadzone = Math.max(.08f, deadzone * .75f);
+            if (Math.abs(rx) > cameraDeadzone || Math.abs(ry) > cameraDeadzone) {
                 float sens = context.getSharedPreferences("carl_gamepad", Context.MODE_PRIVATE)
                         .getInt("sensitivity", 100) / 100f;
                 GLFW.cursorX += rx * .014 * sens;
                 GLFW.cursorY += ry * .014 * sens;
                 GLFW.sendMousePos();
             }
-            if (Math.abs(lx) > .2f || Math.abs(ly) > .2f || Math.abs(rx) > .18f || Math.abs(ry) > .18f) schedule();
+            if (Math.abs(lx) > deadzone || Math.abs(ly) > deadzone
+                    || Math.abs(rx) > cameraDeadzone || Math.abs(ry) > cameraDeadzone) schedule();
         }
     };
     public CarlGamepad(Context ctx) {
@@ -175,35 +245,76 @@ public final class CarlGamepad {
         else if (e.getAction() == KeyEvent.ACTION_UP) release(physical);
         return true;
     }
-    private void axis(InputDevice d, MotionEvent e, int code, boolean positive) {
-        if (d.getMotionRange(code, InputDevice.SOURCE_JOYSTICK) == null) return;
-        String id="AX"+code+(positive?"+":"-");
-        float value=e.getAxisValue(code);
-        float cut = .62f;
-        if (positive ? value>cut : value < -cut) press(id,binding(context,d,id)); else release(id);
-    }
-    public boolean motion(MotionEvent e) {
-        InputDevice d=e.getDevice();
-        if (!active || !isController(d) || e.getActionMasked()!=MotionEvent.ACTION_MOVE) return false;
-        setDevice(d);
-        lx=e.getAxisValue(MotionEvent.AXIS_X);
-        ly=e.getAxisValue(MotionEvent.AXIS_Y);
-        // Common Android controller axes: Z/RZ for right stick. Others may use RX/RY.
-        rx=e.getAxisValue(MotionEvent.AXIS_Z);
-        ry=e.getAxisValue(MotionEvent.AXIS_RZ);
-        if (d.getMotionRange(MotionEvent.AXIS_Z,InputDevice.SOURCE_JOYSTICK)==null
-                || d.getMotionRange(MotionEvent.AXIS_RZ,InputDevice.SOURCE_JOYSTICK)==null) {
-            rx=e.getAxisValue(MotionEvent.AXIS_RX); ry=e.getAxisValue(MotionEvent.AXIS_RY);
+    private float axisValue(InputDevice d, MotionEvent e, int code) {
+        float value = e.getAxisValue(code);
+        InputDevice.MotionRange range = d.getMotionRange(code, InputDevice.SOURCE_JOYSTICK);
+        if (range == null) range = d.getMotionRange(code);
+        if (range == null) return value;
+        if (code == MotionEvent.AXIS_LTRIGGER || code == MotionEvent.AXIS_RTRIGGER
+                || code == MotionEvent.AXIS_GAS || code == MotionEvent.AXIS_BRAKE) {
+            float min = range.getMin();
+            float max = range.getMax();
+            if (min < 0f && max > 0f) value = (value - min) / (max - min);
+            return Math.max(0f, Math.min(1f, value));
         }
-        axis(d,e,MotionEvent.AXIS_LTRIGGER,true);
-        axis(d,e,MotionEvent.AXIS_RTRIGGER,true);
-        axis(d,e,MotionEvent.AXIS_HAT_X,false);
-        axis(d,e,MotionEvent.AXIS_HAT_X,true);
-        axis(d,e,MotionEvent.AXIS_HAT_Y,false);
-        axis(d,e,MotionEvent.AXIS_HAT_Y,true);
-        if (Math.abs(lx) > .2f || Math.abs(ly) > .2f || Math.abs(rx) > .18f || Math.abs(ry) > .18f) schedule();
-        else { axisKey("stickW",false,"K87"); axisKey("stickS",false,"K83");
-               axisKey("stickA",false,"K65"); axisKey("stickD",false,"K68"); }
+        return value;
+    }
+
+    private void axis(InputDevice d, MotionEvent e, int code, boolean positive) {
+        if (!hasAxis(d, code)) return;
+        String id = "AX" + code + (positive ? "+" : "-");
+        float value = axisValue(d, e, code);
+        InputDevice.MotionRange range = d.getMotionRange(code, InputDevice.SOURCE_JOYSTICK);
+        if (range == null) range = d.getMotionRange(code);
+        float cut = range == null ? .62f : Math.max(.55f, Math.min(.82f, .62f + range.getFlat()));
+        boolean pressed = positive ? value > cut : value < -cut;
+        if (pressed) press(id, binding(context, d, id)); else release(id);
+    }
+
+    private int[] rightStickAxes(InputDevice d) {
+        String mode = context.getSharedPreferences("carl_gamepad", Context.MODE_PRIVATE)
+                .getString("right_stick_axes", "AUTO");
+        if ("RX_RY".equals(mode) && hasStickPair(d, MotionEvent.AXIS_RX, MotionEvent.AXIS_RY))
+            return new int[]{MotionEvent.AXIS_RX, MotionEvent.AXIS_RY};
+        if ("Z_RZ".equals(mode) && hasStickPair(d, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ))
+            return new int[]{MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ};
+        if (hasStickPair(d, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ))
+            return new int[]{MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ};
+        if (hasStickPair(d, MotionEvent.AXIS_RX, MotionEvent.AXIS_RY))
+            return new int[]{MotionEvent.AXIS_RX, MotionEvent.AXIS_RY};
+        return new int[]{MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ};
+    }
+
+    public boolean motion(MotionEvent e) {
+        InputDevice d = e.getDevice();
+        if (!active || !isController(d) || e.getActionMasked() != MotionEvent.ACTION_MOVE) return false;
+        setDevice(d);
+        lx = axisValue(d, e, MotionEvent.AXIS_X);
+        ly = axisValue(d, e, MotionEvent.AXIS_Y);
+        int[] rightAxes = rightStickAxes(d);
+        rx = axisValue(d, e, rightAxes[0]);
+        ry = axisValue(d, e, rightAxes[1]);
+        axis(d, e, MotionEvent.AXIS_LTRIGGER, true);
+        axis(d, e, MotionEvent.AXIS_RTRIGGER, true);
+        axis(d, e, MotionEvent.AXIS_GAS, true);
+        axis(d, e, MotionEvent.AXIS_BRAKE, true);
+        axis(d, e, MotionEvent.AXIS_HAT_X, false);
+        axis(d, e, MotionEvent.AXIS_HAT_X, true);
+        axis(d, e, MotionEvent.AXIS_HAT_Y, false);
+        axis(d, e, MotionEvent.AXIS_HAT_Y, true);
+        int deadzonePercent = context.getSharedPreferences("carl_gamepad", Context.MODE_PRIVATE)
+                .getInt("deadzone", 20);
+        float deadzone = Math.max(.08f, Math.min(.40f, deadzonePercent / 100f));
+        if (Math.abs(lx) > deadzone || Math.abs(ly) > deadzone
+                || Math.abs(rx) > Math.max(.08f, deadzone * .75f)
+                || Math.abs(ry) > Math.max(.08f, deadzone * .75f)) {
+            schedule();
+        } else {
+            axisKey("stickW", false, "K87");
+            axisKey("stickS", false, "K83");
+            axisKey("stickA", false, "K65");
+            axisKey("stickD", false, "K68");
+        }
         return true;
     }
 }

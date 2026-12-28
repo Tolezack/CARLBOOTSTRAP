@@ -9,6 +9,11 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.InputDevice;
+import android.hardware.usb.UsbConstants;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbInterface;
+import android.hardware.usb.UsbManager;
+import java.util.Map;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.widget.Button;
@@ -63,9 +68,15 @@ public final class CarlControllerSettingsActivity extends Activity implements In
         }
         if(selected==null || !CarlGamepad.isController(InputDevice.getDevice(selected.getId()))) selected=devices.isEmpty()?null:devices.get(0);
         column.removeAllViews();
-        title("CONTROLE FÍSICO",24);
-        title("Conecte um controle Xbox, PlayStation ou genérico por Bluetooth/USB. Para PS2, use adaptador USB OTG compatível.",13);
-        if(devices.isEmpty()) { title("Nenhum controle detectado. Conecte e volte a esta tela.",16); button("Atualizar",this::refresh); return; }
+        title("CONTROLE FÍSICO / PS2 USB",24);
+        title("Compatibilidade HID para controles comuns e adaptadores PS2→USB conectados por USB-C OTG. O Android precisa publicar o adaptador como joystick ou HID de controle.",13);
+        addUsbDiagnostics();
+        if(devices.isEmpty()) {
+            title("Nenhum controle de jogo exposto pelo Android. Veja abaixo se o adaptador apareceu no barramento USB.",16);
+            button("ATUALIZAR DISPOSITIVOS",this::refresh);
+            addCompatibilityOptions();
+            return;
+        }
         String[] names=new String[devices.size()]; int checked=0;
         for(int i=0;i<devices.size();i++) {
             InputDevice d=devices.get(i); names[i]=d.getName()+" • VID "+d.getVendorId()+" PID "+d.getProductId();
@@ -88,7 +99,8 @@ public final class CarlControllerSettingsActivity extends Activity implements In
             button(CarlGamepad.FUNCTIONS[n]+"  •  Mapear",()->learn(CarlGamepad.CODES[n],CarlGamepad.FUNCTIONS[n]));
         }
         title("ANALÓGICOS",18);
-        title("Esquerdo: movimento WASD. Direito: câmera/mouse. Zona morta automática de 20%. Estes dois eixos são reservados para movimento.",13);
+        title("Esquerdo: movimento WASD. Direito: câmera/mouse. Zona morta ajustável; o analógico direito permite selecionar o par de eixos usado pelo adaptador.",13);
+        addCompatibilityOptions();
         final int sens=getSharedPreferences("carl_gamepad",MODE_PRIVATE).getInt("sensitivity",100);
         button("Velocidade da câmera: "+sens+"%",()->{
             String[] values={"50%","75%","100%","125%","150%","200%"}; int[] n={50,75,100,125,150,200};
@@ -97,7 +109,8 @@ public final class CarlControllerSettingsActivity extends Activity implements In
                 .show();
         });
         title("BOTÕES MAPEADOS",18);
-        String[] known={"K96","K97","K99","K100","K102","K103","K104","K105","K106","K107","K108","K109","K19","K20","K21","K22","AX17+","AX18+","AX15-","AX15+","AX16-","AX16+"};
+        String[] known={"K96","K97","K99","K100","K102","K103","K104","K105","K106","K107","K108","K109","K19","K20","K21","K22","AX17+","AX18+","AX22+","AX23+","AX15-","AX15+","AX16-","AX16+",
+                "K188","K189","K190","K191","K192","K193","K194","K195","K196","K197","K198","K199","K200","K201","K202","K203"};
         for(String k:known) {
             String bind=CarlGamepad.binding(this,selected,k);
             String label="Nenhuma";
@@ -116,6 +129,65 @@ public final class CarlControllerSettingsActivity extends Activity implements In
                     CarlGamepad.prefs(this,selected).edit().clear().apply(); refresh();
                 }).show());
     }
+    private void addCompatibilityOptions() {
+        title("COMPATIBILIDADE COM ADAPTADORES GENÉRICOS",18);
+        android.content.SharedPreferences p = getSharedPreferences("carl_gamepad", MODE_PRIVATE);
+        String mode = p.getString("right_stick_axes", "AUTO");
+        String[] labels = {"Automático (Z/RZ, depois RX/RY)", "RX / RY (alguns adaptadores PS2)", "Z / RZ (padrão Android)"};
+        int selectedMode = "RX_RY".equals(mode) ? 1 : "Z_RZ".equals(mode) ? 2 : 0;
+        button("EIXOS DO ANALÓGICO DIREITO: " + labels[selectedMode], () ->
+                new AlertDialog.Builder(this).setTitle("Eixos do analógico direito")
+                        .setSingleChoiceItems(labels, selectedMode, (dialog, which) -> {
+                            String value = which == 1 ? "RX_RY" : which == 2 ? "Z_RZ" : "AUTO";
+                            p.edit().putString("right_stick_axes", value).apply();
+                            dialog.dismiss(); refresh();
+                        }).setNegativeButton("Cancelar", null).show());
+        int deadzone = p.getInt("deadzone", 20);
+        button("ZONA MORTA DOS ANALÓGICOS: " + deadzone + "%", () ->
+                new AlertDialog.Builder(this).setTitle("Zona morta")
+                        .setItems(new String[]{"10%", "15%", "20%", "25%", "30%"},
+                                (dialog, which) -> {
+                                    int[] values = {10,15,20,25,30};
+                                    p.edit().putInt("deadzone", values[which]).apply();
+                                    refresh();
+                                }).show());
+        button("ATUALIZAR DISPOSITIVOS USB / HID", this::refresh);
+    }
+
+    private void addUsbDiagnostics() {
+        title("BARRAMENTO USB / OTG",18);
+        UsbManager usbManager = (UsbManager)getSystemService(Context.USB_SERVICE);
+        Map<String, UsbDevice> usbDevices = usbManager == null ? null : usbManager.getDeviceList();
+        if (usbDevices == null || usbDevices.isEmpty()) {
+            title("Nenhum dispositivo USB conectado foi listado pelo Android. Confira se o adaptador USB-C está em modo OTG/host.",13);
+        } else {
+            for (Map.Entry<String, UsbDevice> entry : usbDevices.entrySet()) {
+                UsbDevice usb = entry.getValue();
+                title("USB: " + usb.getDeviceName() + " • VID " + usb.getVendorId()
+                        + " / PID " + usb.getProductId(),13);
+                for (int i=0; i<usb.getInterfaceCount(); i++) {
+                    UsbInterface face = usb.getInterface(i);
+                    String type = face.getInterfaceClass() == UsbConstants.USB_CLASS_HID
+                            ? "HID" : "classe " + face.getInterfaceClass();
+                    title("Interface " + i + ": " + type + " • endpoints "
+                            + face.getEndpointCount(),11);
+                }
+            }
+        }
+        title("DISPOSITIVOS DE ENTRADA ANDROID",18);
+        int count = 0;
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice input = InputDevice.getDevice(id);
+            if (input == null || input.isVirtual()) continue;
+            count++;
+            title((CarlGamepad.isController(input) ? "CONTROLE" : "HID / OUTRO")
+                    + ": " + input.getName() + " • fontes 0x"
+                    + Integer.toHexString(input.getSources()) + " • VID "
+                    + input.getVendorId() + " PID " + input.getProductId(),12);
+        }
+        if (count == 0) title("Nenhum dispositivo físico de entrada foi publicado pelo Android.",12);
+    }
+
     private void visualRow(String[] labels) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -169,9 +241,10 @@ public final class CarlControllerSettingsActivity extends Activity implements In
         InputDevice d=event.getDevice();
         if(pendingAction!=null && CarlGamepad.isController(d) && event.getActionMasked()==MotionEvent.ACTION_MOVE) {
             int[] axes={MotionEvent.AXIS_LTRIGGER,MotionEvent.AXIS_RTRIGGER,
+                    MotionEvent.AXIS_GAS,MotionEvent.AXIS_BRAKE,
                     MotionEvent.AXIS_HAT_X,MotionEvent.AXIS_HAT_Y};
             for(int axis:axes) {
-                if(d.getMotionRange(axis,InputDevice.SOURCE_JOYSTICK)==null) continue;
+                if(!CarlGamepad.hasAxis(d,axis)) continue;
                 float value=event.getAxisValue(axis);
                 if(Math.abs(value)>.78f) {
                     if(assign("AX"+axis+(value>0?"+":"-"),event.getDeviceId()))return true;
