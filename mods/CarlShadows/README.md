@@ -1,4 +1,12 @@
-# CARL Shadows 0.6.35
+# CARL Shadows 0.6.36
+
+## 0.6.36 — Adia a composição da GUI completa até o usuário abrir
+
+- O log Android mais recente passou a mostrar SIGSEGV em `OggDecoder.OggToWav` / `MemoryStream.Write`, na thread de carregamento de áudio do Vintage Story. Esse stacktrace não identifica qual OGG está sendo decodificado e não aponta para uma função do CARL Shadows.
+- Para reduzir trabalho e alocação simultâneos durante a inicialização, o mod agora registra apenas o botão compacto **SOMBRAS** e o atalho **F7**. A janela completa (590×650, com controles e superfícies Cairo) só é construída na primeira solicitação do usuário.
+- A janela continua usando título estático e botão normal **FECHAR**; não reintroduz `AddDialogTitleBar` nem o caminho Cairo GaussianBlur que causou o crash anterior.
+- Esta alteração reduz a composição da GUI durante a carga de assets/áudio, mas **não confirma nem garante a correção do decoder OGG**. A próxima execução é necessária para verificar se o SIGSEGV persiste.
+- Mantém o renderizador Native 0.6.10, receiver GLES 3.0, visualização magenta, diagnóstico ao vivo e a opção SOMBRAS/F7. Não altera o APK.
 
 ## 0.6.35 — Corrige crash Android ao compor a GUI
 
