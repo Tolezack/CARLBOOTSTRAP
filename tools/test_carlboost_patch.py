@@ -51,6 +51,7 @@ class MainActivity {
     assert 'putFloat("toggle_x_frac"' in main and 'putFloat("toggle_y_frac"' in main
     assert "carlOverlayToggleEnabled()" in main
     assert "carlOverlayToggle.setVisibility(enabled ?" in main
+    assert "CarlModSanitizer.prepare(this);" in main
     assert "CarlShaderSafe.prepare(this);" in main
     assert "CarlDiagnostics.prepareOpenGlDebugForRun(this);" in main
     assert "carlRefreshOverlayToggle();" in main
@@ -61,6 +62,11 @@ class MainActivity {
     assert "Não reduz a qualidade " in menu
     assert "de sombras nem SSAO" in menu
     assert "CarlShaderSafe.prepare(this)" not in menu
+
+    assert (d / "CarlModSanitizer.java").is_file()
+    sanitizer = (d / "CarlModSanitizer.java").read_text(encoding="utf-8")
+    assert "CARLBOOTSTRAP_Shader_Profiler_Update.zip" in sanitizer
+    assert "QuarantinedMods" in sanitizer
 
     assert (d / "CarlShaderSafe.java").is_file()
     assert (d / "CarlShaderPatcher.java").is_file()
