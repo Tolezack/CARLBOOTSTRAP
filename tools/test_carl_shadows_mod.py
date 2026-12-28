@@ -363,7 +363,7 @@ def main() -> None:
         "render.RenderMesh(_quadMesh);", "render.GLEnableDepthTest();",
         "render.GlEnableCullFace();", "EnumRenderStage.Opaque",
         "new MeshData(4, 6", "UploadMesh(data)", "DeleteMesh(_quadMesh)",
-        "new float[]", "for (int i = 0; i < 8; i++)",
+        "new float[16]", "for (int i = 0; i < 8; i++)",
         "if (cloudMode == 1) renderClassicClouds(ray);",
         "else renderVolumetricClouds(ray);",
         "[CARL Shadows][CLOUDS]",
