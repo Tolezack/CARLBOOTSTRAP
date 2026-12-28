@@ -314,11 +314,19 @@ namespace CarlShadows
 
             SingleComposer = capi.Gui.CreateCompo("carlshadows-settings", dialogBounds)
                 .AddShadedDialogBG(backgroundBounds, true)
-                .AddDialogTitleBar(
-                    "CARL Shadows - configurações em tempo real",
-                    () => { TryClose(); },
+                // Avoid GuiElementDialogTitleBar on Android: its Cairo GaussianBlur
+                // path crashes the native runtime while composing the dialog title.
+                // Use plain text plus a regular button instead.
+                .AddStaticText(
+                    "CARL Shadows - configurações",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(0, 0, 590, 30))
+                    ElementBounds.Fixed(18, 4, 440, 30))
+                .AddButton(
+                    "FECHAR",
+                    OnCloseSettings,
+                    ElementBounds.Fixed(500, 4, 74, 30),
+                    EnumButtonStyle.Normal,
+                    "closeSettings")
 
                 .AddStaticText(
                     "CAPTURA NATIVA",
@@ -445,6 +453,12 @@ namespace CarlShadows
             SingleComposer.GetSwitch("syncNative").SetValue(_config.SyncNativeShadowToCamera);
             SingleComposer.GetSwitch("diagnostics").SetValue(_config.EnableNativeDiagnostics);
             SingleComposer.GetSwitch("nativeDebug").SetValue(_config.NativeDebugView);
+        }
+
+        private bool OnCloseSettings()
+        {
+            TryClose();
+            return true;
         }
 
         public void UpdateNativeDiagnostics(string status)
