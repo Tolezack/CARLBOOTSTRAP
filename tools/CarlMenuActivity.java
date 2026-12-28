@@ -1448,6 +1448,7 @@ public final class CarlMenuActivity extends Activity {
                     try {
                         CarlInstances.select(getFilesDir(),ids.get(n));
                         refreshInstanceLabel();
+                        if (currentPage == PAGE_INSTALLS) showPage(PAGE_INSTALLS);
                         updateStatus("Instância selecionada: " + labels[n]);
                     } catch(IOException e) { message(e.getMessage()); }
                 }).setNegativeButton("Cancelar",null).show();
