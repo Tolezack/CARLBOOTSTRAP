@@ -103,12 +103,13 @@ def patch(root: Path) -> None:
     json5_template = templates / "CarlJson5.java"
     native_shadows_template = templates / "CarlNativeShadows.java"
     mod_config_editor_template = templates / "CarlModConfigEditor.java"
+    rust_analyzer_template = templates / "CarlRustAnalyzer.java"
     background_template = templates.parent / "Reference" / "10.jpg"
     shadow_mod_source = templates.parent / "mods" / "CarlShadows"
     for item in (menu_template, catalog_template, transfer_template, profile_template,
                  model_template, diagnostics_template, github_uploader_template,
                  update_manager_template, update_receiver_template, json5_template,
-                 native_shadows_template, mod_config_editor_template,
+                 native_shadows_template, mod_config_editor_template, rust_analyzer_template,
                  background_template, shadow_mod_source / "modinfo.json",
                  shadow_mod_source / "src" / "CarlShadowsModSystem.cs"):
         if not item.is_file():
@@ -127,6 +128,7 @@ def patch(root: Path) -> None:
     shutil.copy2(json5_template, java.parent / "CarlJson5.java")
     shutil.copy2(native_shadows_template, java.parent / "CarlNativeShadows.java")
     shutil.copy2(mod_config_editor_template, java.parent / "CarlModConfigEditor.java")
+    shutil.copy2(rust_analyzer_template, java.parent / "CarlRustAnalyzer.java")
     assets.mkdir(parents=True, exist_ok=True)
     shutil.copy2(background_template, assets / "carlbootstrap-background.jpg")
 
@@ -139,6 +141,7 @@ def patch(root: Path) -> None:
 
     print("CARLBOOTSTRAP: landscape launcher + external versions and official Mod DB screens installed")
     print("CARLBOOTSTRAP: CARL Shadows source packaged for one-tap local folder installation")
+    print("CARLBOOTSTRAP: Rust asset analyzer bridge installed for Rust-profile instances")
     print("CARLBOOTSTRAP: Reference/10.jpg copied as app asset carlbootstrap-background.jpg")
     print("CARLBOOTSTRAP: Mods ZIPs install into the active instance's user Mods folder")
     print("CARLBOOTSTRAP: existing game files and saves are NOT deleted by this patch")
