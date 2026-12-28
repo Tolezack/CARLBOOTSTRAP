@@ -26,13 +26,18 @@ def patch(root: Path):
             raise RuntimeError(f'Missing input: {f}')
 
     # Creating an instance must NOT start the extraction screen or use a previous task.
-    replace_one(menu, '''                        CarlInstances.create(getFilesDir(),input.getText().toString());
+    replace_one(menu, '''                        String engine = engineGroup.getCheckedRadioButtonId() == rustOption.getId()
+                                ? CarlInstances.ENGINE_RUST : CarlInstances.ENGINE_DOTNET;
+                        CarlInstances.create(getFilesDir(), input.getText().toString(), engine);
                         refreshInstanceLabel();
-                        startActivity(new Intent(this,AssetsCheckActivity.class));''',
-        '''                        CarlInstances.create(getFilesDir(),input.getText().toString());
+                        startActivity(new Intent(this, AssetsCheckActivity.class));''',
+        '''                        String engine = engineGroup.getCheckedRadioButtonId() == rustOption.getId()
+                                ? CarlInstances.ENGINE_RUST : CarlInstances.ENGINE_DOTNET;
+                        CarlInstances.create(getFilesDir(), input.getText().toString(), engine);
                         refreshInstanceLabel();
-                        status.setText("Instância criada, vazia. Toque em JOGAR / INSTALAR "
-                                + "para escolher o .tar.gz. A instalação antiga foi preservada.");''')
+                        status.setText(engine.equals("rust")
+                                ? "Instância criada, vazia. Rust experimental selecionado. Importe o jogo e analise os assets."
+                                : "Instância criada, vazia. Motor padrão .NET selecionado. Importe o pacote do jogo.");''')
 
     # Pin an extraction to the instance selected WHEN the user selected the archive.
     replace_one(extractor, '''    private long totalSize;''',
