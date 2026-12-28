@@ -159,7 +159,8 @@ public final class CarlUsbHidGamepad {
         }
 
         if (alreadyPublishedByAndroid(match)) {
-            status("Adaptador 0079:0006 já aparece no InputManager; usando a entrada Android normal.");
+            stopReader();
+            status("Adaptador 0079:0006 já aparece no InputManager; desativando leitura direta e usando a entrada Android normal.");
             return;
         }
         if (connection != null && currentDevice != null

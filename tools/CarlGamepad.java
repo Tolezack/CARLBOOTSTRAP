@@ -206,12 +206,13 @@ public final class CarlGamepad {
     private final Map<String,Integer> actionRefs = new HashMap<>();
     private InputDevice device;
     private boolean active = true, ticking;
+    private boolean microntekActive;
     private float lx, ly, rx, ry;
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
             ticking = false;
-            if (!active || device == null) return;
-            if (InputDevice.getDevice(device.getId()) == null) {
+            if (!active || (device == null && !microntekActive)) return;
+            if (device != null && InputDevice.getDevice(device.getId()) == null) {
                 releaseEverything();device=null;return;
             }
             int deadzonePercent = context.getSharedPreferences("carl_gamepad", Context.MODE_PRIVATE)
@@ -236,13 +237,13 @@ public final class CarlGamepad {
     public CarlGamepad(Context ctx) {
         context = ctx.getApplicationContext();
         inputManager = (InputManager)context.getSystemService(Context.INPUT_SERVICE);
-    }
         usbHid = new CarlUsbHidGamepad(context, new CarlUsbHidGamepad.Listener() {
             @Override public void onReport(byte[] report) { receiveMicrontekReport(report); }
             @Override public void onStatus(String status) {
                 Log.i(TAG, status);
                 if (status.contains("desconectado") || status.contains("não listou")
-                        || status.contains("encerrada") || status.contains("Erro ao ler HID")) {
+                        || status.contains("encerrada") || status.contains("Erro ao ler HID")
+                        || status.contains("desativando leitura direta")) {
                     handler.post(() -> releaseMicrontekInputs());
                 }
             }
@@ -266,6 +267,7 @@ public final class CarlGamepad {
 
     private void applyMicrontekReport(byte[] report) {
         if (!active || report.length < 8) return;
+        microntekActive = true;
 
         // 0079:0006 fixed HID layout: X, RX, Z, Y, RY, 4-bit hat,
         // 12 button bits, then one vendor byte. Interrupt packet is 8 bytes.
@@ -311,6 +313,7 @@ public final class CarlGamepad {
         release("USB_HAT_RIGHT");
         release("USB_HAT_DOWN");
         release("USB_HAT_LEFT");
+        microntekActive = false;
         lx = ly = rx = ry = 0f;
         axisKey("stickW", false, "K87");
         axisKey("stickS", false, "K83");
@@ -345,6 +348,7 @@ public final class CarlGamepad {
         for (String action: new HashSet<>(actionRefs.keySet())) send(action,0);
         actionRefs.clear(); down.clear();
         lx=ly=rx=ry=0;
+        microntekActive=false;
         ticking=false; handler.removeCallbacks(ticker);
     }
     private void setDevice(InputDevice d) {

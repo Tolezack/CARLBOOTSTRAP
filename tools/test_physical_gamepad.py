@@ -61,6 +61,7 @@ public class MainActivity {
         for token in ("looksLikeController", "twin usb", "dragonrise", "AXIS_GAS",
                       "AXIS_BRAKE", "right_stick_axes", "deadzone",
                       "defaultUsbFor", "USB_B11", "applyMicrontekReport",
+                      "microntekActive", "device == null && !microntekActive",
                       "usbHid.resume()", "usbHid.pause()"):
             assert token in gamepad, f"Missing legacy HID support: {token}"
         for token in ("UsbManager", "getDeviceList()", "BARRAMENTO USB / OTG",
