@@ -105,17 +105,17 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "CARL Shadows 0.6.46 adds a diagnostic that removes saved-camera-origin compensation from the Native receiver lookup: the receiver now projects its current camera-relative vertex. The saved capture origin remains for diagnostics and optional camera recapture scheduling. Keeps the local-player caster switch, four F6 capture/receiver isolation modes with a 450 ms debounce, the 24-block persistent texel anchor, 100 ms minimum capture cooldown (10 Hz default), reusable entity buffer, lightweight GUI and independent Native/Voxel-DDA terrain fallback. No APK or world-save changes.",
+              "notes": "CARL Shadows 0.6.47 restores saved capture-camera-origin compensation in the Native receiver shader. The receiver lookup now uses the same camera-relative coordinate frame as the active depth map, keeping a frozen map anchored in world space while the live camera moves. Keeps the local-player caster switch, four F6 capture/receiver isolation modes with a 450 ms debounce, the 24-block persistent texel anchor, 100 ms minimum capture cooldown (10 Hz default), reusable entity buffer, lightweight GUI and independent Native/Voxel-DDA terrain fallback. The remaining flicker investigation is focused on the Native capture pass. No APK or world-save changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
           )
           (output / "README.txt").write_text(
-              "CARL Shadows " + version + " (projeção sem compensação da câmera + diagnóstico F6 + GUI F7/SOMBRAS)\n\n"
+              "CARL Shadows " + version + " (origem da câmera da captura restaurada + diagnóstico F6 + GUI F7/SOMBRAS)\n\n"
               "Extraia o ZIP e, no CARLBOOTSTRAP, abra Arquivos > IMPORTAR PASTA MODIFICADA.\n"
               "Selecione a pasta Mods extraída (ela contém CarlShadows) e reinicie o jogo.\n"
               "Abra o configurador com F7 ou pelo botão SOMBRAS no canto superior direito. Os ajustes entram em vigor imediatamente; use SALVAR CONFIGURAÇÕES para persistir.\n"
-              "Teste 0.6.46: o shader receptor usa a posição relativa à câmera atual e não aplica receiverShadowOrigin da captura anterior. Mantenha o personagem parado, gire apenas a câmera e compare. Para o primeiro teste, deixe \"Sincronizar com a câmera\" desligado e não altere outras opções. F7/SOMBRAS mantém o controle de sombra do jogador; F6 continua alternando entre LIVE, CAPTURE FROZEN, RECEIVER FROZEN e BOTH FROZEN.\n"
+              "Teste 0.6.47: receiverShadowOrigin foi restaurado para manter o receptor no mesmo referencial da última captura Native; mapa congelado não deve acompanhar a câmera. Para isolar o flicker, desligue somente \"Incluir a minha sombra no Native\" e observe por alguns segundos sem alterar outras opções. F6 continua alternando entre LIVE, CAPTURE FROZEN, RECEIVER FROZEN e BOTH FROZEN.\n"
               "Não é necessário instalar um APK novo.\n",
               encoding="utf-8",
           )

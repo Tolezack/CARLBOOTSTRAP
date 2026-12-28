@@ -1,27 +1,30 @@
-# CARL Shadows 0.6.46 — teste sem compensação de origem da câmera
+# CARL Shadows 0.6.47 — restauração da origem da câmera da captura
 
-## O que mudou neste teste
+## O que mudou
 
-Foi removida somente a compensação que reconstruía a posição usada para consultar a textura de sombra a partir da câmera salva na última captura (`receiverShadowOrigin`).
+A compensação `receiverShadowOrigin` foi restaurada no shader receptor. O mapa de profundidade é renderizado relativo à câmera salva no momento da captura; a consulta da sombra agora reconstrói essa mesma origem para cada vértice do receptor.
 
-Agora o shader receptor calcula a posição da sombra usando `viewPosition`, isto é, a posição relativa à câmera atual. A posição da câmera salva junto com o mapa continua sendo registrada no diagnóstico e usada pela opção separada de sincronização/recaptura.
+Isso mantém a sombra presa ao espaço do mundo enquanto a câmera se move ou gira, inclusive quando o mapa Native está congelado pelo F6. A câmera atual continua sendo usada normalmente para posicionar a malha na tela.
 
-**Objetivo:** verificar se o ajuste entre a câmera da captura e a câmera atual estava provocando o deslocamento/flicker observado.
+O teste 0.6.46 mostrou que remover essa compensação fazia a sombra acompanhar a câmera quando a captura estava congelada. Portanto, ela é necessária para manter o mapa e o receptor no mesmo referencial. Essa restauração **não pretende corrigir o flicker da captura**; esse problema continua isolado como uma investigação separada.
 
-O teste mantém:
-- F6 com quatro modos de captura/receptor.
-- Opção para incluir/excluir somente a sombra do jogador local.
-- Sombras Native de mobs, outros jogadores e blocos.
-- F7 / botão SOMBRAS, salvamento de configuração e fallback DDA.
+## Próximo teste do flicker
 
-## Como comparar
+1. Mantenha Native Silhouette ligado.
+2. No F7 / botão SOMBRAS, desligue somente **Incluir a minha sombra no Native**.
+3. Deixe a opção desligada durante o teste; espere algumas atualizações do mapa Native e observe se o flicker continua.
+4. Não altere a opacidade, a frequência de atualização nem a opção de sincronização da câmera durante essa comparação.
 
-1. Mantenha as mesmas opções da versão anterior.
-2. Fique parado e gire apenas a câmera.
-3. Compare se a sombra continua alternando de posição ou se fica no lugar.
-4. Para uma comparação limpa, teste primeiro com **Sincronizar com a câmera** desligado e não altere as outras opções.
+Se o flicker parar, a pose/renderização do personagem local está envolvida. Se continuar, o próximo alvo será o ciclo de captura Native (FBO, textura de profundidade e publicação da matriz), não a malha receptora.
 
-Essa alteração é experimental: se a projeção piorar, significa que a compensação anterior estava corrigindo uma diferença real entre as origens e precisaremos revisar a matriz/posição, não simplesmente manter essa versão.
+## Diagnóstico F6 mantido
+
+- **LIVE:** captura Native e receptor atualizam normalmente.
+- **CAPTURE FROZEN:** mapa Native congelado, receptor continua ativo.
+- **RECEIVER FROZEN:** captura Native continua ativa, receptor congelado.
+- **BOTH FROZEN:** mapa e receptor congelados.
+
+F7 / botão SOMBRAS, configuração persistente, casters de mobs/outros jogadores/blocos, fallback DDA e demais opções permanecem disponíveis.
 
 Não altera o APK nem os saves do mundo.
 
