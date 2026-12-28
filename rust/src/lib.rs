@@ -8,6 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const MAX_FILES: u64 = 250_000;
+const MAX_ENTRIES: u64 = 500_000;
 const MAX_DEPTH: usize = 40;
 
 #[derive(Default, Clone)]
@@ -21,6 +22,7 @@ struct ScanState {
     file_count: u64,
     total_bytes: u64,
     skipped_entries: u64,
+    visited_entries: u64,
     truncated: bool,
     categories: BTreeMap<String, CategoryStats>,
 }
@@ -58,10 +60,11 @@ fn visit(path: &Path, depth: usize, state: &mut ScanState) {
     };
 
     for entry in entries {
-        if state.file_count >= MAX_FILES {
+        if state.file_count >= MAX_FILES || state.visited_entries >= MAX_ENTRIES {
             state.truncated = true;
             break;
         }
+        state.visited_entries += 1;
         let entry = match entry {
             Ok(entry) => entry,
             Err(_) => {
@@ -164,6 +167,7 @@ fn analyze_directory(root: &Path) -> Result<Value, String> {
         "fileCount": state.file_count,
         "totalBytes": state.total_bytes,
         "skippedEntries": state.skipped_entries,
+        "visitedEntries": state.visited_entries,
         "truncated": state.truncated,
         "categories": categories,
         "recommendations": recommendations(&state.categories)
