@@ -105,16 +105,16 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "CARL Shadows 0.6.54 adds a two-choice cloud selector: custom CARL volumetric clouds or original Vintage Story native clouds. The CARL mode uses 8-step 3D ray marching; the Vintage Story mode skips the custom renderer and leaves native cloud passes untouched. CARL clouds render after sky/sun/moon and before opaque terrain, do not depend on the failing native cloud shaders, and do not sample engine depth buffers or modify Native/DDA shadows. Retains the 0.6.52 CS0535 fix, optional native-sky recovery, Android CS0012 reflection fix, Native pass, receiver, DDA fallback, F6 diagnostics and configurable 16-500 ms interval (100 ms default). No APK or world-save changes.",
+              "notes": "CARL Shadows 0.6.54 offers two cloud choices: the custom CARL classic 2D procedural sheet or original Vintage Story native clouds. CARL classic is enabled by default; Vintage Story mode skips the custom renderer and leaves native cloud passes untouched. The volumetric ray-marching option is excluded because it did not work in the device test and will return only after it is fixed. CARL clouds render after sky/sun/moon and before opaque terrain, do not depend on the failing native cloud shaders, and do not sample engine depth buffers or modify Native/DDA shadows. Retains the 0.6.52 CS0535 fix, optional native-sky recovery, Android CS0012 reflection fix, Native pass, receiver, DDA fallback, F6 diagnostics and configurable 16-500 ms interval (100 ms default). No APK or world-save changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
           )
           (output / "README.txt").write_text(
-              "CARL Shadows " + version + " (nuvens CARL volumétricas ou nuvens nativas do Vintage Story + sombras híbridas + GUI F7/SOMBRAS)\n\n"
+              "CARL Shadows " + version + " (nuvens CARL clássicas 2D ou nuvens nativas do Vintage Story + sombras híbridas + GUI F7/SOMBRAS)\n\n"
               "Extraia o ZIP e, no CARLBOOTSTRAP, abra Arquivos > IMPORTAR PASTA MODIFICADA.\n"
               "Selecione a pasta Mods extraída (ela contém CarlShadows) e reinicie o jogo.\n"
-              "Abra o configurador com F7 ou pelo botão SOMBRAS no canto superior direito. Na seção MODO DE NUVENS, ALTERNAR NUVENS escolhe entre CARL volumétricas e Vintage Story nativas. Os ajustes entram em vigor imediatamente; use SALVAR CONFIGURAÇÕES para persistir.\n"
+              "Abra o configurador com F7 ou pelo botão SOMBRAS no canto superior direito. Na seção MODO DE NUVENS, ALTERNAR NUVENS escolhe entre CARL clássicas 2D e Vintage Story nativas. Os ajustes entram em vigor imediatamente; use SALVAR CONFIGURAÇÕES para persistir.\n"
               "Teste 0.6.52: corrige CS0535 implementando IRenderer.Dispose() no renderizador auxiliar. A opção “Tentar recuperar o céu com as sombras nativas do Vintage Story” fica desligada por padrão. Ligue-a em F7, ative as sombras nativas do jogo e confirme [CARL Shadows][SKY RECOVERY] no log. Ela só roda com shadowMapQuality > 0 e não ativa o Native privado do CARL. A correção CS0012 continua usando reflexão para FrameBuffers.\n"
               "Não é necessário instalar um APK novo.\n",
               encoding="utf-8",
