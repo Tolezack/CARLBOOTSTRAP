@@ -29,6 +29,9 @@ namespace CarlShadows
         public int TerrainRefreshMs = 500;
         // Attempts to restore the game's vanilla sky only while Vintage Story's own shadow maps are enabled.
         public bool RestoreSkyForEngineShadows = false;
+        // 0 = disabled, 1 = classic procedural cloud sheet, 2 = volumetric ray march.
+        // Classic mode is the default because it is cheaper on mobile GPUs.
+        public int CloudRenderingMode = 1;
     }
 
     public sealed class CarlShadowsModSystem : ModSystem
@@ -38,6 +41,8 @@ namespace CarlShadows
         private const string CameraTestHotkeyCode = "carlshadows-camera-test";
         private ICoreClientAPI _api;
         private CarlShadowsRenderer _renderer;
+        private CarlCloudRenderer _cloudRenderer;
+        private bool _cloudRendererRegistered;
         private CarlShadowsConfig _config;
         private CarlShadowsSettingsDialog _settingsDialog;
         private CarlShadowsTouchLauncher _touchLauncher;
@@ -111,6 +116,28 @@ namespace CarlShadows
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
                 ApplySkyRecoverySetting(config.RestoreSkyForEngineShadows);
 
+                // Independent fallback: native cloud passes stay untouched.
+                // Opaque 0.32 is after sky/sun and before opaque terrain.
+                try
+                {
+                    _cloudRenderer = new CarlCloudRenderer(api, config.CloudRenderingMode);
+                    api.Event.RegisterRenderer(
+                        _cloudRenderer, EnumRenderStage.Opaque, "CARL Shadows - procedural clouds");
+                    _cloudRendererRegistered = true;
+                    api.Logger.Notification(
+                        "[CARL Shadows][CLOUDS] Procedural fallback registered at Opaque order 0.32; mode={0}.",
+                        CarlCloudRenderer.GetModeName(config.CloudRenderingMode));
+                }
+                catch (Exception cloudError)
+                {
+                    try { _cloudRenderer?.Dispose(); } catch { }
+                    _cloudRenderer = null;
+                    _cloudRendererRegistered = false;
+                    api.Logger.Warning(
+                        "[CARL Shadows][CLOUDS] Procedural fallback could not be registered; native cloud passes remain untouched: {0}",
+                        cloudError.Message);
+                }
+
                 if (config.EnableInGameGui)
                 {
                     // Keep the startup path light. The full Cairo control tree is
@@ -164,6 +191,7 @@ namespace CarlShadows
             config.ShadowOpacity = Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
             config.NativeShadowRefreshMs = Math.Max(16, Math.Min(500, config.NativeShadowRefreshMs));
             config.TerrainRefreshMs = Math.Max(250, Math.Min(5000, config.TerrainRefreshMs));
+            config.CloudRenderingMode = Math.Max(0, Math.Min(2, config.CloudRenderingMode));
         }
 
         private void OpenSettingsDialog()
@@ -284,6 +312,7 @@ namespace CarlShadows
             NormalizeConfig(config);
             _config = config;
             if (_renderer != null) _renderer.ApplyRuntimeSettings(config);
+            if (_cloudRenderer != null) _cloudRenderer.ApplyMode(config.CloudRenderingMode);
             ApplySkyRecoverySetting(config.RestoreSkyForEngineShadows);
             if (!saveToDisk) return true;
 
@@ -309,13 +338,14 @@ namespace CarlShadows
 
         private bool OnReloadShader()
         {
-            if (_api == null || _renderer == null) return true;
+            if (_api == null || (_renderer == null && _cloudRenderer == null)) return true;
 
             try
             {
                 _api.Event.RegisterCallback(_ =>
                 {
                     if (_renderer != null) _renderer.NotifyShaderReload();
+                    if (_cloudRenderer != null) _cloudRenderer.NotifyShaderReload();
                 }, 150, true);
             }
             catch (Exception exception)
@@ -332,6 +362,11 @@ namespace CarlShadows
             {
                 _api.Event.ReloadShader -= OnReloadShader;
                 UnregisterSkyRecoveryRenderer();
+                if (_cloudRenderer != null && _cloudRendererRegistered)
+                {
+                    try { _api.Event.UnregisterRenderer(_cloudRenderer, EnumRenderStage.Opaque); } catch { }
+                }
+                _cloudRendererRegistered = false;
                 try { _api.Input.SetHotKeyHandler(SettingsHotkeyCode, null); } catch { }
                 try { _api.Input.SetHotKeyHandler(CameraTestHotkeyCode, null); } catch { }
             }
@@ -350,6 +385,8 @@ namespace CarlShadows
             }
 
             _renderer = null;
+            try { _cloudRenderer?.Dispose(); } catch { }
+            _cloudRenderer = null;
             _api = null;
             base.Dispose();
         }
@@ -416,7 +453,7 @@ namespace CarlShadows
 
         private void SetupDialog()
         {
-            ElementBounds dialogBounds = ElementBounds.Fixed(0, 0, 620, 640)
+            ElementBounds dialogBounds = ElementBounds.Fixed(0, 0, 620, 700)
                 .WithAlignment(EnumDialogArea.CenterMiddle);
             ElementBounds backgroundBounds = ElementBounds.Fill.WithFixedPadding(8);
 
@@ -473,70 +510,86 @@ namespace CarlShadows
                     ElementBounds.Fixed(70, 178, 520, 24))
 
                 .AddStaticText(
+                    "NUVENS ALTERNATIVAS DO CARL",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(18, 218, 350, 24))
+                .AddButton(
+                    "ALTERAR MODO",
+                    OnCloudModeChanged,
+                    ElementBounds.Fixed(18, 246, 155, 30),
+                    EnumButtonStyle.Normal,
+                    "cloudMode")
+                .AddDynamicText(
+                    GetCloudModeText(_config.CloudRenderingMode),
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(186, 246, 390, 30),
+                    "cloudModeValue")
+
+                .AddStaticText(
                     "OPACIDADE DAS SOMBRAS",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 218, 300, 24))
+                    ElementBounds.Fixed(18, 288, 300, 24))
                 .AddSlider(
                     OnOpacityChanged,
-                    ElementBounds.Fixed(18, 248, 450, 26),
+                    ElementBounds.Fixed(18, 318, 450, 26),
                     "opacity")
                 .AddDynamicText(
                     ((int)Math.Round(_config.ShadowOpacity * 100f)) + "%",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(478, 248, 110, 26),
+                    ElementBounds.Fixed(478, 318, 110, 26),
                     "opacityValue")
 
                 .AddStaticText(
                     "ATUALIZAÇÃO DO MAPA NATIVO",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 288, 350, 24))
+                    ElementBounds.Fixed(18, 358, 350, 24))
                 .AddSlider(
                     OnNativeRefreshChanged,
-                    ElementBounds.Fixed(18, 318, 450, 26),
+                    ElementBounds.Fixed(18, 388, 450, 26),
                     "nativeRefresh")
                 .AddDynamicText(
                     _config.NativeShadowRefreshMs + " ms",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(478, 318, 110, 26),
+                    ElementBounds.Fixed(478, 388, 110, 26),
                     "nativeRefreshValue")
                 .AddSwitch(
                     OnSyncNativeChanged,
-                    ElementBounds.Fixed(18, 354, 42, 28),
+                    ElementBounds.Fixed(18, 424, 42, 28),
                     "syncNative")
                 .AddStaticText(
                     "Atualizar após 4 blocos de deslocamento (mínimo 16 ms)",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(70, 356, 520, 24))
+                    ElementBounds.Fixed(70, 426, 520, 24))
                 .AddDynamicText(
                     "Normal: atualiza pelo intervalo escolhido. A origem da câmera é compensada no shader receptor.",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 388, 570, 38),
+                    ElementBounds.Fixed(18, 458, 570, 38),
                     "nativeSyncInfo")
 
                 .AddStaticText(
                     "ATUALIZAÇÃO DO TERRENO / DDA",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 436, 360, 24))
+                    ElementBounds.Fixed(18, 506, 360, 24))
                 .AddSlider(
                     OnTerrainRefreshChanged,
-                    ElementBounds.Fixed(18, 466, 450, 26),
+                    ElementBounds.Fixed(18, 536, 450, 26),
                     "terrainRefresh")
                 .AddDynamicText(
                     _config.TerrainRefreshMs + " ms",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(478, 466, 110, 26),
+                    ElementBounds.Fixed(478, 536, 110, 26),
                     "terrainRefreshValue")
 
                 .AddButton(
                     "RESTAURAR PADRÕES",
                     OnResetDefaults,
-                    ElementBounds.Fixed(18, 516, 175, 34),
+                    ElementBounds.Fixed(18, 586, 175, 34),
                     EnumButtonStyle.Normal,
                     "resetDefaults")
                 .AddButton(
                     "SALVAR CONFIGURAÇÕES",
                     OnSaveSettings,
-                    ElementBounds.Fixed(204, 516, 195, 34),
+                    ElementBounds.Fixed(204, 586, 195, 34),
                     EnumButtonStyle.Normal,
                     "saveSettings")
                 .AddDynamicText(
@@ -544,7 +597,7 @@ namespace CarlShadows
                         ? "Alterações aplicadas em tempo real. Salve para manter após reiniciar."
                         : "O arquivo anterior não pôde ser lido; as alterações funcionam nesta sessão, mas não serão gravadas.",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 558, 570, 48),
+                    ElementBounds.Fixed(18, 628, 570, 48),
                     "saveStatus")
                 .Compose();
 
@@ -562,6 +615,25 @@ namespace CarlShadows
                 Clamp(_config.TerrainRefreshMs, 250, 5000), 250, 5000, 100, "ms");
             SingleComposer.GetSlider("nativeRefresh").Enabled = true;
             SingleComposer.GetSwitch("syncNative").SetValue(_config.SyncNativeShadowToCamera);
+        }
+
+        private static string GetCloudModeText(int mode)
+        {
+            switch (mode)
+            {
+                case 1: return "CLÁSSICAS — camada procedural 2D, mais leve";
+                case 2: return "VOLUMÉTRICAS — ray march 3D simplificado";
+                default: return "DESATIVADAS — usar somente as nuvens do jogo/mods";
+            }
+        }
+
+        private bool OnCloudModeChanged()
+        {
+            _config.CloudRenderingMode = (_config.CloudRenderingMode + 1) % 3;
+            SingleComposer.GetDynamicText("cloudModeValue").SetNewText(
+                GetCloudModeText(_config.CloudRenderingMode));
+            MarkChanged();
+            return true;
         }
 
         private static int Clamp(int value, int minimum, int maximum)
@@ -684,6 +756,7 @@ namespace CarlShadows
             _config.SyncNativeShadowToCamera = false;
             _config.TerrainRefreshMs = 500;
             _config.RestoreSkyForEngineShadows = false;
+            _config.CloudRenderingMode = 1;
 
             if (_onChanged != null) _onChanged(_config, false);
             ClearComposers();
@@ -831,6 +904,477 @@ namespace CarlShadows
             {
                 return null;
             }
+        }
+    }
+
+    /// <summary>
+    /// Procedural cloud fallback independent from Vintage Story's native cloud
+    /// passes. Draws after sky/sun/moon and before opaque terrain so world geometry
+    /// stays in front. Mode 1 is a classic 2D sheet; mode 2 is a lightweight 3D march.
+    /// </summary>
+    internal sealed class CarlCloudRenderer : IRenderer
+    {
+        private const string VertexShaderSource = @"#version 330 core
+layout(location = 0) in vec3 vertexPosition;
+out vec2 ndc;
+void main()
+{
+    ndc = vertexPosition.xy;
+    gl_Position = vec4(vertexPosition.xy, 0.0, 1.0);
+}";
+
+        private const string FragmentShaderSource = @"#version 330 core
+in vec2 ndc;
+uniform mat4 inverseProjectionMatrix;
+uniform mat4 inverseViewMatrix;
+uniform vec3 cameraPosition;
+uniform vec3 sunDirection;
+uniform float elapsedTime;
+uniform float cloudHeight;
+uniform float cloudOpacity;
+uniform int cloudMode;
+out vec4 fragColor;
+
+float hash21(vec2 p)
+{
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+float hash31(vec3 p)
+{
+    p = fract(p * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+
+float noise2(vec2 p)
+{
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float noise3(vec3 p)
+{
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+    float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+    float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+    float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+    float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+    float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+    float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+    float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+    float low = mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y);
+    float high = mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y);
+    return mix(low, high, f.z);
+}
+
+float fbm2(vec2 p)
+{
+    float value = 0.0;
+    float amplitude = 0.55;
+    for (int i = 0; i < 4; i++)
+    {
+        value += noise2(p) * amplitude;
+        p = p * 2.03 + vec2(13.1, 7.7);
+        amplitude *= 0.5;
+    }
+    return value / 0.9375;
+}
+
+vec3 getWorldRay()
+{
+    vec4 viewPoint = inverseProjectionMatrix * vec4(ndc, 1.0, 1.0);
+    vec3 viewDirection = normalize(viewPoint.xyz / max(abs(viewPoint.w), 0.00001));
+    return normalize((inverseViewMatrix * vec4(viewDirection, 0.0)).xyz);
+}
+
+vec3 cloudColor()
+{
+    float daylight = clamp(0.28 + max(sunDirection.y, 0.0) * 0.78, 0.16, 1.0);
+    return mix(vec3(0.16, 0.19, 0.25), vec3(0.94, 0.95, 0.97), daylight);
+}
+
+void renderClassicClouds(vec3 ray)
+{
+    if (abs(ray.y) < 0.0001) discard;
+    float distanceToLayer = (cloudHeight - cameraPosition.y) / ray.y;
+    if (distanceToLayer <= 0.0 || distanceToLayer > 5200.0) discard;
+    vec3 worldPosition = cameraPosition + ray * distanceToLayer;
+    vec2 wind = vec2(elapsedTime * 0.010, elapsedTime * 0.006);
+    vec2 field = worldPosition.xz * 0.0025 + wind;
+    float broad = fbm2(field);
+    float detail = noise2(field * 3.4 + vec2(18.2, 6.7));
+    float cloudShape = broad * 0.82 + detail * 0.18;
+    float coverage = smoothstep(0.48, 0.68, cloudShape);
+    float distanceFade = 1.0 - smoothstep(2500.0, 5200.0, distanceToLayer);
+    float horizonFade = smoothstep(0.0005, 0.012, abs(ray.y));
+    float alpha = coverage * distanceFade * horizonFade * cloudOpacity;
+    if (alpha < 0.008) discard;
+    float lightAmount = clamp(0.78 + max(normalize(sunDirection).y, 0.0) * 0.22, 0.55, 1.0);
+    fragColor = vec4(cloudColor() * lightAmount, clamp(alpha, 0.0, 0.90));
+}
+
+void renderVolumetricClouds(vec3 ray)
+{
+    float slabBottom = cloudHeight - 10.0;
+    float slabTop = cloudHeight + 24.0;
+    float tNear;
+    float tFar;
+    if (abs(ray.y) < 0.0001)
+    {
+        if (cameraPosition.y < slabBottom || cameraPosition.y > slabTop) discard;
+        tNear = 0.0;
+        tFar = 1900.0;
+    }
+    else
+    {
+        float a = (slabBottom - cameraPosition.y) / ray.y;
+        float b = (slabTop - cameraPosition.y) / ray.y;
+        tNear = max(0.0, min(a, b));
+        tFar = min(1900.0, max(a, b));
+    }
+    if (tFar <= tNear) discard;
+
+    float stepLength = (tFar - tNear) / 8.0;
+    vec3 accumulated = vec3(0.0);
+    float transmittance = 1.0;
+    vec2 wind = vec2(elapsedTime * 0.008, elapsedTime * 0.004);
+    for (int i = 0; i < 8; i++)
+    {
+        float sampleDistance = tNear + (float(i) + 0.5) * stepLength;
+        vec3 worldPosition = cameraPosition + ray * sampleDistance;
+        float relativeHeight = (worldPosition.y - cloudHeight) / 24.0;
+        float verticalShape = smoothstep(-1.0, -0.48, relativeHeight)
+                            * (1.0 - smoothstep(0.32, 1.0, relativeHeight));
+        vec3 noisePosition = vec3(worldPosition.xz * 0.0026 + wind,
+                                  relativeHeight * 2.8 + elapsedTime * 0.0015);
+        float shape = noise3(noisePosition);
+        float density = smoothstep(0.43, 0.76, shape) * verticalShape;
+        float segmentAlpha = 1.0 - exp(-density * stepLength * 0.00055);
+        accumulated += transmittance * segmentAlpha * cloudColor();
+        transmittance *= 1.0 - segmentAlpha;
+        if (transmittance < 0.035) break;
+    }
+
+    float alpha = (1.0 - transmittance) * cloudOpacity;
+    alpha *= 1.0 - smoothstep(1500.0, 2300.0, tFar);
+    if (alpha < 0.008) discard;
+    vec3 color = accumulated / max(0.0001, 1.0 - transmittance);
+    fragColor = vec4(color, clamp(alpha, 0.0, 0.92));
+}
+
+void main()
+{
+    vec3 ray = getWorldRay();
+    if (cloudMode == 1) renderClassicClouds(ray);
+    else renderVolumetricClouds(ray);
+}";
+
+        private static int _programSequence;
+        private readonly ICoreClientAPI _api;
+        private readonly double[,] _projectionScratch = new double[4, 8];
+        private readonly double[,] _viewScratch = new double[4, 8];
+        private readonly float[] _inverseProjection = new float[16];
+        private readonly float[] _inverseView = new float[16];
+        private IShaderProgram _program;
+        private MeshRef _quadMesh;
+        private int _mode;
+        private long _nextRetryMs;
+        private bool _loggedCompileFailure;
+        private bool _loggedRenderFailure;
+        private bool _disposed;
+
+        public double RenderOrder => 0.32;
+        public int RenderRange => 9999;
+
+        public CarlCloudRenderer(ICoreClientAPI api, int mode)
+        {
+            _api = api ?? throw new ArgumentNullException(nameof(api));
+            _mode = Math.Max(0, Math.Min(2, mode));
+        }
+
+        public static string GetModeName(int mode)
+        {
+            switch (mode)
+            {
+                case 1: return "classic";
+                case 2: return "volumetric";
+                default: return "disabled";
+            }
+        }
+
+        public void ApplyMode(int mode)
+        {
+            int normalized = Math.Max(0, Math.Min(2, mode));
+            if (_mode == normalized) return;
+            _mode = normalized;
+            _loggedRenderFailure = false;
+            if (_mode > 0 && _program == null) _nextRetryMs = 0;
+            _api.Logger.Notification("[CARL Shadows][CLOUDS] Mode changed to {0}.", GetModeName(_mode));
+        }
+
+        public void NotifyShaderReload()
+        {
+            _program = null;
+            _nextRetryMs = 0;
+            _loggedCompileFailure = false;
+        }
+
+        private void CreateShader()
+        {
+            IShaderProgram program = null;
+            try
+            {
+                IShader vertex = _api.Shader.NewShader(EnumShaderType.VertexShader);
+                vertex.Code = VertexShaderSource;
+                IShader fragment = _api.Shader.NewShader(EnumShaderType.FragmentShader);
+                fragment.Code = FragmentShaderSource;
+                program = _api.Shader.NewShaderProgram();
+                program.VertexShader = vertex;
+                program.FragmentShader = fragment;
+                string shaderName = "carl-clouds-" +
+                    System.Threading.Interlocked.Increment(ref _programSequence).ToString();
+                _api.Shader.RegisterMemoryShaderProgram(shaderName, program);
+                if (!program.Compile())
+                    throw new InvalidOperationException("The CARL procedural cloud shader did not compile.");
+                _program = program;
+                _loggedCompileFailure = false;
+            }
+            catch
+            {
+                try { program?.Dispose(); } catch { }
+                throw;
+            }
+        }
+
+        private void CreateQuadMesh()
+        {
+            MeshData data = new MeshData(4, 6, false, true, true, false);
+            try
+            {
+                data.mode = EnumDrawMode.Triangles;
+                data.XyzStatic = true;
+                data.UvStatic = true;
+                data.RgbaStatic = true;
+                data.IndicesStatic = true;
+                byte[] white = new byte[] { 255, 255, 255, 255 };
+                data.AddVertex(-1f, -1f, 0f, 0f, 0f, white);
+                data.AddVertex(1f, -1f, 0f, 1f, 0f, white);
+                data.AddVertex(1f, 1f, 0f, 1f, 1f, white);
+                data.AddVertex(-1f, 1f, 0f, 0f, 1f, white);
+                data.AddIndices(0, 1, 2, 0, 2, 3);
+                _quadMesh = _api.Render.UploadMesh(data);
+                if (_quadMesh == null)
+                    throw new InvalidOperationException("Vintage Story did not upload the procedural cloud quad.");
+            }
+            finally
+            {
+                data.Dispose();
+            }
+        }
+
+        private static bool TryInvertMatrix(float[] source, float[] destination, double[,] scratch)
+        {
+            if (source == null || source.Length < 16 || destination == null
+                || destination.Length < 16 || scratch == null) return false;
+
+            for (int row = 0; row < 4; row++)
+            {
+                for (int column = 0; column < 4; column++)
+                {
+                    scratch[row, column] = source[column * 4 + row];
+                    scratch[row, column + 4] = row == column ? 1.0 : 0.0;
+                }
+            }
+
+            for (int column = 0; column < 4; column++)
+            {
+                int pivotRow = column;
+                double pivotMagnitude = Math.Abs(scratch[pivotRow, column]);
+                for (int row = column + 1; row < 4; row++)
+                {
+                    double candidate = Math.Abs(scratch[row, column]);
+                    if (candidate > pivotMagnitude)
+                    {
+                        pivotMagnitude = candidate;
+                        pivotRow = row;
+                    }
+                }
+                if (pivotMagnitude < 1.0e-12) return false;
+
+                if (pivotRow != column)
+                {
+                    for (int k = 0; k < 8; k++)
+                    {
+                        double swap = scratch[column, k];
+                        scratch[column, k] = scratch[pivotRow, k];
+                        scratch[pivotRow, k] = swap;
+                    }
+                }
+
+                double pivot = scratch[column, column];
+                for (int k = 0; k < 8; k++) scratch[column, k] /= pivot;
+                for (int row = 0; row < 4; row++)
+                {
+                    if (row == column) continue;
+                    double factor = scratch[row, column];
+                    for (int k = 0; k < 8; k++)
+                        scratch[row, k] -= factor * scratch[column, k];
+                }
+            }
+
+            for (int row = 0; row < 4; row++)
+            {
+                for (int column = 0; column < 4; column++)
+                {
+                    float value = (float)scratch[row, column + 4];
+                    if (float.IsNaN(value) || float.IsInfinity(value)) return false;
+                    destination[column * 4 + row] = value;
+                }
+            }
+            return true;
+        }
+
+        public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
+        {
+            if (_disposed || _mode <= 0 || stage != EnumRenderStage.Opaque) return;
+            long now = _api.ElapsedMilliseconds;
+
+            if (_program == null)
+            {
+                if (now < _nextRetryMs) return;
+                try
+                {
+                    CreateShader();
+                    _nextRetryMs = 0;
+                }
+                catch (Exception exception)
+                {
+                    _nextRetryMs = now + 2500;
+                    if (!_loggedCompileFailure)
+                    {
+                        _api.Logger.Warning(
+                            "[CARL Shadows][CLOUDS] Shader compilation failed; retrying without interrupting the game: {0}",
+                            exception.Message);
+                        _loggedCompileFailure = true;
+                    }
+                    return;
+                }
+            }
+
+            if (_quadMesh == null)
+            {
+                try { CreateQuadMesh(); }
+                catch (Exception exception)
+                {
+                    _nextRetryMs = now + 2500;
+                    if (!_loggedRenderFailure)
+                    {
+                        _api.Logger.Warning(
+                            "[CARL Shadows][CLOUDS] Fullscreen cloud mesh creation failed: {0}",
+                            exception.Message);
+                        _loggedRenderFailure = true;
+                    }
+                    return;
+                }
+            }
+
+            EntityPlayer player = _api.World?.Player?.Entity;
+            if (player == null || player.Pos == null) return;
+
+            if (!TryInvertMatrix(_api.Render.CurrentProjectionMatrix, _inverseProjection, _projectionScratch)
+                || !TryInvertMatrix(_api.Render.CameraMatrixOriginf, _inverseView, _viewScratch))
+            {
+                if (!_loggedRenderFailure)
+                {
+                    _api.Logger.Warning(
+                        "[CARL Shadows][CLOUDS] Could not invert active camera matrices; cloud draw skipped.");
+                    _loggedRenderFailure = true;
+                }
+                return;
+            }
+
+            IClientGameCalendar calendar = _api.World.Calendar as IClientGameCalendar;
+            Vec3f sun = calendar == null ? null : calendar.SunPositionNormalized;
+            float sunX = sun == null ? 0.25f : sun.X;
+            float sunY = sun == null ? 0.65f : sun.Y;
+            float sunZ = sun == null ? 0.25f : sun.Z;
+            float sunLength = (float)Math.Sqrt(sunX * sunX + sunY * sunY + sunZ * sunZ);
+            if (sunLength > 0.0001f)
+            {
+                sunX /= sunLength;
+                sunY /= sunLength;
+                sunZ /= sunLength;
+            }
+
+            IRenderAPI render = _api.Render;
+            bool shaderStarted = false;
+            try
+            {
+                _program.Use();
+                shaderStarted = true;
+                _program.UniformMatrix("inverseProjectionMatrix", _inverseProjection);
+                _program.UniformMatrix("inverseViewMatrix", _inverseView);
+                Vec3d camera = player.CameraPos;
+                _program.Uniform("cameraPosition", (float)camera.X, (float)camera.Y, (float)camera.Z);
+                _program.Uniform("sunDirection", sunX, sunY, sunZ);
+                _program.Uniform("elapsedTime", (_api.ElapsedMilliseconds % 1000000L) * 0.001f);
+                _program.Uniform("cloudHeight", 150f);
+                _program.Uniform("cloudOpacity", _mode == 2 ? 0.78f : 0.66f);
+                _program.Uniform("cloudMode", _mode);
+
+                render.GLDisableDepthTest();
+                render.GLDepthMask(false);
+                render.GlDisableCullFace();
+                render.GlToggleBlend(true, EnumBlendMode.Standard);
+                render.RenderMesh(_quadMesh);
+                render.GlToggleBlend(false, EnumBlendMode.Standard);
+                render.GLDepthMask(true);
+                render.GLEnableDepthTest();
+                render.GlEnableCullFace();
+                _program.Stop();
+                shaderStarted = false;
+                _loggedRenderFailure = false;
+            }
+            catch (Exception exception)
+            {
+                try { render.GlToggleBlend(false, EnumBlendMode.Standard); } catch { }
+                try { render.GLDepthMask(true); } catch { }
+                try { render.GLEnableDepthTest(); } catch { }
+                try { render.GlEnableCullFace(); } catch { }
+                if (shaderStarted)
+                {
+                    try { _program.Stop(); } catch { }
+                }
+                if (!_loggedRenderFailure)
+                {
+                    _api.Logger.Warning(
+                        "[CARL Shadows][CLOUDS] Procedural cloud draw failed; the shadow renderer continues: {0}",
+                        exception.Message);
+                    _loggedRenderFailure = true;
+                }
+            }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            try { if (_quadMesh != null) _api.Render.DeleteMesh(_quadMesh); } catch { }
+            _quadMesh = null;
+            try { _program?.Dispose(); } catch { }
+            _program = null;
         }
     }
 
