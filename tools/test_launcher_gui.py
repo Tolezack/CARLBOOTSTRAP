@@ -15,6 +15,8 @@ def main():
     instance_patch = read("patch_instance_install_fix.py")
     shader_safe = read("CarlShaderSafe.java")
     diagnostics = read("CarlDiagnostics.java")
+    instances = read("CarlInstances.java")
+    rust_analyzer = read("CarlRustAnalyzer.java")
 
     assert "CARLBOOTSTRAP landscape launcher UI v3" in ui
     # javac rejects duplicate helper signatures; keep exactly one styled implementation.
@@ -129,7 +131,12 @@ def main():
     assert 'getBoolean("use_cutout", true)' in settings_patch
     assert 'Reference" / "10.jpg' in folder_patch
     # Instance-install patch still depends on the create-then-open anchor in the template.
-    assert 'CarlInstances.create(getFilesDir(),input.getText().toString());' in ui
+    assert 'Rust experimental — analisar assets com Rust' in ui
+    assert 'ANALISAR ASSETS COM RUST' in ui
+    assert 'CarlInstances.create(getFilesDir(), input.getText().toString(), engine)' in ui
+    assert 'ENGINE_RUST = "rust"' in instances
+    assert 'System.loadLibrary("carlrust")' in rust_analyzer
+    assert 'O motor original .NET ainda executa o jogo nesta fase.' in ui
     assert 'startActivity(new Intent(this,AssetsCheckActivity.class));' in ui
 
     for name in ("patch_settings.py", "patch_folder_menu.py",
