@@ -270,10 +270,40 @@ public final class CarlShaderPatcher {
             patchedSources[i] = patched;
         }
 
+        // The vanilla clouds vertex/fragment roots and fogandlight includes
+        // both declare rgbaFog. The broad GLSL compatibility pass normally
+        // protects these declarations globally, but this focused cloud repair
+        // must also work with that optional mode disabled.
+        File[] fogInterfaceTargets = new File[] {
+                new File(assetsRoot, "game/shaderincludes/fogandlight.vsh"),
+                new File(assetsRoot, "game/shaderincludes/fogandlight.fsh")
+        };
+        String[] patchedFogInterfaces = new String[fogInterfaceTargets.length];
+        for (int i = 0; i < fogInterfaceTargets.length; i++) {
+            if (!fogInterfaceTargets[i].isFile()) {
+                throw new IOException("Include de interface de nuvens não encontrado: "
+                        + fogInterfaceTargets[i].getName());
+            }
+            patchedFogInterfaces[i] = guardFogColorDeclarations(readRequired(fogInterfaceTargets[i]));
+        }
+
+        // Guard the declarations in the cloud roots as well, using the same
+        // stage-wide macro as the shared include so only one rgbaFog varying
+        // survives after the game's include expansion.
+        for (int i = 0; i < cloudShaders.length; i++) {
+            patchedSources[i] = guardFogColorDeclarations(patchedSources[i]);
+        }
+
         int changed = 0;
         for (int i = 0; i < cloudShaders.length; i++) {
             if (!patchedSources[i].equals(readRequired(targets[i]))) {
                 writePatchedAsset(assetsRoot, backupRoot, targets[i], patchedSources[i]);
+                changed++;
+            }
+        }
+        for (int i = 0; i < fogInterfaceTargets.length; i++) {
+            if (!patchedFogInterfaces[i].equals(readRequired(fogInterfaceTargets[i]))) {
+                writePatchedAsset(assetsRoot, backupRoot, fogInterfaceTargets[i], patchedFogInterfaces[i]);
                 changed++;
             }
         }
