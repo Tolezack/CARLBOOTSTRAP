@@ -52,6 +52,8 @@ def main() -> None:
     assert "promptInstallMod" in catalog
     assert "downloadOfficialZip" in catalog
     assert "containsModInfo" in catalog
+    assert "return !readModId(zipPath).isEmpty();" in catalog
+    assert "MODINFO INVÁLIDO - REMOVER" in catalog
     assert "modinfo.json" in catalog
     assert "showInstalledMods" in catalog
     assert "addModConfigButton" in catalog
@@ -78,7 +80,6 @@ def main() -> None:
     assert "isVersionsDownloadHost(host)" in catalog
     assert "cdn.vintagestory.at" in catalog
     assert "account.vintagestory.at" in catalog
-    assert 'entry.getName())) return true' in catalog
 
     assert 'android:screenOrientation="landscape"' in folder_patch
     assert 'Reference" / "10.jpg' in folder_patch
