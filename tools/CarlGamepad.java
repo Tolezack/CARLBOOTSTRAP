@@ -130,13 +130,6 @@ public final class CarlGamepad {
     public static void bind(Context c, InputDevice d, String physical, String action) {
         prefs(c,d).edit().putString("bind_" + physical, action).apply();
     }
-    public static String inputName(String id) {
-        if (id.startsWith("K")) {
-            try { return KeyEvent.keyCodeToString(Integer.parseInt(id.substring(1))).replace("KEYCODE_", ""); }
-            catch (NumberFormatException ignored) { }
-        }
-        return id;
-    }
     private final Context context;
     private final InputManager inputManager;
     private boolean registered;
