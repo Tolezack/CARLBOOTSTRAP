@@ -340,7 +340,7 @@ def main() -> None:
     # replace or modify the Native/Voxel-DDA shadow renderer.
     assert "public int CloudRenderingMode = 1;" in source
     assert "_cloudRenderer = new CarlCloudRenderer(api, config.CloudRenderingMode);" in source
-    assert '_api.Event.RegisterRenderer(\n                        _cloudRenderer, EnumRenderStage.Opaque, "CARL Shadows - procedural clouds");' in source
+    assert 'api.Event.RegisterRenderer(\n                        _cloudRenderer, EnumRenderStage.Opaque, "CARL Shadows - procedural clouds");' in source
     assert "if (_cloudRenderer != null) _cloudRenderer.ApplyMode(config.CloudRenderingMode);" in source
     assert "if (_cloudRenderer != null) _cloudRenderer.NotifyShaderReload();" in source
     assert "UnregisterRenderer(_cloudRenderer, EnumRenderStage.Opaque)" in source
