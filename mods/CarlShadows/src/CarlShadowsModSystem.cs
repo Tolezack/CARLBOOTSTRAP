@@ -1599,9 +1599,12 @@ void main()
 
                 // EntityRenderer.ModelMat is camera-relative. The light camera must
                 // use the same world-axis-relative origin, not an absolute world origin.
+                // EntityPos is copied to Vec3d explicitly for the stable world anchor.
+                Vec3d stableShadowAnchor = new Vec3d(
+                    player.Pos.X, player.Pos.Y, player.Pos.Z);
                 Mat4f.LookAt(lightView, eye, target, up);
                 float worldUnitsPerTexel = SnapLightViewTranslationToTexelGrid(
-                    lightView, camera, player.Pos);
+                    lightView, camera, stableShadowAnchor);
                 if (!_loggedNativeProjectionMode)
                 {
                     _api.Logger.Notification(
