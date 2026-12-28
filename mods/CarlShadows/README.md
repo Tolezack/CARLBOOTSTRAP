@@ -1,4 +1,13 @@
-# CARL Shadows 0.6.41 — grade mundial fixa e captura mobile segura
+# CARL Shadows 0.6.42 — projeção independente da câmera atual
+
+## 0.6.42 — Usa a origem exata da captura no shader receptor
+
+- O receptor do terreno não calcula mais a projeção usando player.CameraPos atual nem um deslocamento por quadro. Agora reconstrói cada ponto relativo à posição exata da câmera salva junto com o mapa de profundidade ativo.
+- A subtração entre a origem mundial da malha e a origem da captura é feita em double no CPU e só depois convertida para float. Isso mantém precisão local e impede que movimentos/interpolação da câmera alterem a posição consultada na textura.
+- A matriz e o framebuffer continuam sendo publicados juntos somente após uma captura concluída. A câmera atual continua sendo usada normalmente para desenhar o terreno na tela.
+- Mantém a âncora texel persistente, o limite mínimo de 100 ms, o buffer de entidades reutilizável, o menu simplificado e as duas camadas de sombras. Nenhuma alteração no APK ou nos saves.
+
+## CARL Shadows 0.6.41 — grade mundial fixa e captura mobile segura
 
 ## 0.6.41 — Corrige a âncora móvel, reduz pressão de memória e simplifica o menu
 

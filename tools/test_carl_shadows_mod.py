@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.41 persistent texel anchor, throttled captures and GUI safety."""
+"""Validate CARL Shadows 0.6.42 capture-origin-locked receiver projection and mobile safety."""
 from pathlib import Path
 import ast
 import json
@@ -19,9 +19,10 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.41"
+    assert info["version"] == "0.6.42"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
+    assert "exact camera origin saved with the active depth map" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
     assert "10 hz default" in info["description"].lower()
 
@@ -135,11 +136,13 @@ def main() -> None:
         "_shadowMapCameraZ = camera.Z",
         "private Vec3d _nativeShadowGridAnchor;",
         "SnapLightViewTranslationToTexelGrid(\n                    lightView, camera, _nativeShadowGridAnchor)",
-        "uniform vec3 shadowOriginOffset",
-        "worldPosition.xyz + shadowOriginOffset",
-        "player.CameraPos.X - _shadowMapCameraX",
-        "player.CameraPos.Y - _shadowMapCameraY",
-        "player.CameraPos.Z - _shadowMapCameraZ",
+        "uniform vec3 receiverShadowOrigin",
+        "receiverShadowOrigin + vertexPosition",
+        "_meshOriginX - _shadowMapCameraX",
+        "_meshOriginY - _shadowMapCameraY",
+        "_meshOriginZ - _shadowMapCameraZ",
+        "captureRelativePosition",
+        "the live camera no longer moves the lookup",
     ):
         assert token in source, f"missing camera-origin compensation: {token}"
 
@@ -261,7 +264,7 @@ def main() -> None:
     assert "nativeRefreshElapsed >= NativeCaptureMinimumIntervalMs" in source
     assert "if (previousNativeRefresh != _nativeShadowRefreshMs || previousSync != _syncNativeShadowToCamera)" not in source
     assert "build.SurfaceHeights[index]\n                        + SilhouetteReceiverHeightOffset" in source
-    print("PASS: CARL Shadows 0.6.41 persistent world texel anchor, 10 Hz capture throttle, reusable entity buffer, plain GUI background and GLES depth preference")
+    print("PASS: CARL Shadows 0.6.42 capture-origin-locked receiver projection, 10 Hz throttle, persistent texel anchor, reusable entity buffer and GLES depth preference")
 
 
 if __name__ == "__main__":

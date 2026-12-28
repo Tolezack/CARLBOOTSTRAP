@@ -1189,7 +1189,8 @@ uniform mat4 projectionMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 modelMatrix;
 uniform mat4 lightViewProjection;
-uniform vec3 shadowOriginOffset;
+// Reconstruct capture-relative coordinates; do not use the live camera for the lookup.
+uniform vec3 receiverShadowOrigin;
 uniform float normalBias;
 
 out vec4 shadowPosition;
@@ -1197,14 +1198,15 @@ out float receiverAlpha;
 
 void main()
 {
-    vec4 worldPosition = modelMatrix * vec4(vertexPosition, 1.0);
-    // The rendered receiver remains close to the terrain. Move only the
-    // depth lookup a tiny amount along the upward normal to reduce self-shadowing.
+    vec4 viewPosition = modelMatrix * vec4(vertexPosition, 1.0);
+    // Rebuild the receiver point in the exact camera-relative coordinate frame
+    // used by the active shadow capture. Live camera interpolation/offsets must
+    // not change which point is sampled in the depth texture.
+    vec3 captureRelativePosition = receiverShadowOrigin + vertexPosition;
     shadowPosition = lightViewProjection
-        * vec4(worldPosition.xyz + shadowOriginOffset
-            + vec3(0.0, normalBias, 0.0), worldPosition.w);
+        * vec4(captureRelativePosition + vec3(0.0, normalBias, 0.0), 1.0);
     receiverAlpha = vertexColor.a;
-    gl_Position = projectionMatrix * viewMatrix * worldPosition;
+    gl_Position = projectionMatrix * viewMatrix * viewPosition;
 }";
 
         private const string SilhouetteReceiverFragmentShader = @"#version 330 core
@@ -1728,8 +1730,8 @@ void main()
                 DrawBlockShadowCasters(blockProgram, camera, render);
                 blockProgram.Stop();
 
-                // Save the exact camera origin paired with this map. The player/camera
-                // can move before the next 66 ms update; the receiver shader compensates.
+                // Save the exact camera origin paired with this map. The receiver
+                // reconstructs capture-relative coordinates from its absolute mesh origin.
                 _shadowMapCameraX = camera.X;
                 _shadowMapCameraY = camera.Y;
                 _shadowMapCameraZ = camera.Z;
@@ -1985,10 +1987,13 @@ void main()
                 model[14] = (float)(_meshOriginZ - player.CameraPos.Z);
                 program.UniformMatrix("modelMatrix", model);
                 program.UniformMatrix("lightViewProjection", _lastLightViewProjection);
-                program.Uniform("shadowOriginOffset",
-                    (float)(player.CameraPos.X - _shadowMapCameraX),
-                    (float)(player.CameraPos.Y - _shadowMapCameraY),
-                    (float)(player.CameraPos.Z - _shadowMapCameraZ));
+                // The map was rasterized relative to _shadowMapCamera. Reconstruct
+                // each receiver point relative to that same saved origin in double
+                // precision on the CPU; the live camera no longer moves the lookup.
+                program.Uniform("receiverShadowOrigin",
+                    (float)(_meshOriginX - _shadowMapCameraX),
+                    (float)(_meshOriginY - _shadowMapCameraY),
+                    (float)(_meshOriginZ - _shadowMapCameraZ));
                 program.Uniform("shadowOpacity", Math.Min(0.80f, _shadowOpacity * 1.35f));
                 program.Uniform("shadowTexelSize",
                     1f / ShadowMapResolution, 1f / ShadowMapResolution);
