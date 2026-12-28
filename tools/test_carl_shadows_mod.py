@@ -151,7 +151,7 @@ def main() -> None:
         "_nativeCaptureDiagnosticFreeze",
         "_terrainReceiverDiagnosticFreeze",
         "_cameraDiagnosticMode",
-        "nativeCaptureFrozen={0}, terrainReceiverFrozen={1}, previousMode={2}.",
+        "mode={0}, nativeCaptureFrozen={1}, terrainReceiverFrozen={2}, previousMode={3}.",
         "if (!_terrainReceiverDiagnosticFreeze && _terrainBuild == null",
         "if (!_terrainReceiverDiagnosticFreeze && _terrainBuild != null)",
         "if (!_nativeCaptureDiagnosticFreeze && _useNativeSilhouetteShadows",
