@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Restores the known-visible 0.6.10 Native silhouette capture path for Vintage Story 1.22.8, including the original Chunkshadowmap attachment pass, camera-relative light projection and player-position entity selection. Keeps an Android OpenGL ES 3.0 receiver shader, 3x3 uniform PCF, 0.075 receiver offset, depth bias, alpha-tested block casters, partial-capture publishing, double-buffered 1024x1024 depth maps and shader recovery. On first 0.6.34 launch, migrates once to Native-only mode with Voxel disabled and magenta Native debug view enabled. The F7/SOMBRAS GUI shows live capture, receiver, caster, texture and failure diagnostics; the magenta view can be turned off to restore normal dark shadows. No APK changes. Retains independently switchable voxel shadow masks; voxel/dda shadows remain visible when re-enabled as a fallback for nearby entities and partial blocks. Maintains Chunkshadowmap uniform compatibility and a 30 Hz Native capture refresh. Fixes the Android startup crash in GuiElementDialogTitleBar/Cairo GaussianBlur by replacing the blurred title-bar component with a plain static title and a normal close button; retains all Native diagnostics and renderer features. Native animated entity capture uses a 30 Hz refresh. Keeps terrain. Version 0.6.36 constructs the full settings dialog only on the first SOMBRAS/F7 request instead of during client startup, reducing overlapping Cairo UI composition and asset/audio initialization. The latest OGG decoder crash is not yet confirmed fixed because its stacktrace does not identify the source audio asset.",
+  "description": "Hybrid terrain shadows for Vintage Story 1.22.8 using native animated entity and alpha-tested block silhouettes in a private 1024x1024 depth framebuffer. Fixes Chunkshadowmap uniform compatibility and GLES engine shader transitions, with camera-stable projection, smoothed solar direction, stable caster selection, 30 Hz refresh, collision-based solid receiver heights, independently switchable native-silhouette and voxel-terrain layers, native-only GL-state isolation, synchronized depth bias and GLES-first depth framebuffer format, local-player attachment depth isolation, current-frame entity interpolation delta and double-buffered native depth maps that preserve the last successful capture.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.36",
+  "version": "0.6.10",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"

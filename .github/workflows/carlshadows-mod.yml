@@ -105,16 +105,18 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "Defers construction of the full 590x650 settings GUI until the first SOMBRAS/F7 request, avoiding unnecessary Cairo control allocation during client startup and parallel asset/audio loading. The latest Android SIGSEGV stack points to Vintage Story OggDecoder.OggToWav/MemoryStream.Write and does not identify the source OGG; this is a startup-allocation mitigation, not a confirmed OGG decoder fix. Keeps the plain static title and regular close button, avoiding GuiElementDialogTitleBar/Cairo GaussianBlur. Restores the known-visible 0.6.10 Native attachment path: original Chunkshadowmap shader and player-position entity selection, with camera-relative light projection, uniform 3x3 PCF, 0.075 receiver offset and original depth bias. Keeps Android GLES 3.0 receiver, double-buffered depth maps and the F7/SOMBRAS live diagnostic panel. First launch migrates once to Native-only magenta mode (Voxel off). No APK changes.",
+              "notes": "Restores the original CARL Shadows 0.6.10 source snapshot from commit 10639493d9728177d8ff3219e9433299f960ea34. This rolls back later native receiver, GUI and diagnostic experiments. The original 0.6.10 configuration defaults Native silhouettes and Voxel/DDA shadows to enabled; remove an old carlshadows.json to return to those defaults. It does not include the later SOMBRAS/F7 runtime GUI, NativeDebugView, or SyncNativeShadowToCamera control. No APK changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
           )
           (output / "README.txt").write_text(
-              "CARL Shadows " + version + "\n\n"
+              "CARL Shadows " + version + " (snapshot original 0.6.10)\n\n"
               "Extraia o ZIP e, no CARLBOOTSTRAP, abra Arquivos > IMPORTAR PASTA MODIFICADA.\n"
               "Selecione a pasta Mods extraída (ela contém CarlShadows) e reinicie o jogo.\n"
-              "Não é necessário instalar um APK novo. Use Sombras dinâmicas nativas = 0.\n",
+              "Para restaurar os padrões originais (Native=true e Voxel=true), remova Mods/CarlShadows/carlshadows.json antes de iniciar.\n"
+              "Esta versão não possui GUI SOMBRAS/F7 nem sincronização Native por quadro.\n"
+              "Não é necessário instalar um APK novo.\n",
               encoding="utf-8",
           )
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:

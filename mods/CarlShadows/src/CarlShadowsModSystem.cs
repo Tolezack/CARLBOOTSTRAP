@@ -17,29 +17,16 @@ namespace CarlShadows
     public sealed class CarlShadowsConfig
     {
         public bool Enabled = true;
-        public int ConfigVersion = 1;
         public float ShadowOpacity = 0.40f;
         public bool UseNativeSilhouetteShadows = true;
-        public bool UseVoxelTerrainShadows = false;
-        public bool EnableNativeDiagnostics = true;
-        public bool NativeDebugView = false;
-        public bool EnableInGameGui = true;
-        public int NativeShadowRefreshMs = 33;
-        public bool SyncNativeShadowToCamera = false;
-        public int VoxelEntityRefreshMs = 150;
-        public int TerrainRefreshMs = 2500;
+        public bool UseVoxelTerrainShadows = true;
     }
 
     public sealed class CarlShadowsModSystem : ModSystem
     {
         private const string ConfigFileName = "carlshadows.json";
-        private const string SettingsHotkeyCode = "carlshadows-settings";
         private ICoreClientAPI _api;
         private CarlShadowsRenderer _renderer;
-        private CarlShadowsConfig _config;
-        private CarlShadowsSettingsDialog _settingsDialog;
-        private CarlShadowsTouchLauncher _touchLauncher;
-        private bool _configWritable;
 
         public override bool ShouldLoad(EnumAppSide forSide)
         {
@@ -69,27 +56,6 @@ namespace CarlShadows
                     config = new CarlShadowsConfig();
                 }
 
-                _config = config;
-                _configWritable = configLoadedSafely;
-
-                if (config.ConfigVersion < 2)
-                {
-                    // 0.6.34 intentionally starts from the known-visible 0.6.10
-                    // Native capture path and exposes its raw result in magenta.
-                    // This is a one-time migration; F7/SOMBRAS can turn it off
-                    // and the user's later choice is persisted normally.
-                    config.ConfigVersion = 2;
-                    config.UseNativeSilhouetteShadows = true;
-                    config.UseVoxelTerrainShadows = false;
-                    config.EnableNativeDiagnostics = true;
-                    config.NativeDebugView = true;
-                    config.EnableInGameGui = true;
-                    config.NativeShadowRefreshMs = 33;
-                    config.SyncNativeShadowToCamera = false;
-                    api.Logger.Notification(
-                        "[CARL Shadows] 0.6.34 diagnostic profile applied: Native 0.6.10 path, Voxel disabled, magenta Native view enabled. Use SOMBRAS/F7 to inspect or disable the debug view.");
-                }
-
                 if (configLoadedSafely)
                 {
                     try
@@ -112,52 +78,18 @@ namespace CarlShadows
                     return;
                 }
 
-                bool useNativeSilhouetteShadows = config.UseNativeSilhouetteShadows;
-                bool useVoxelTerrainShadows = config.UseVoxelTerrainShadows;
-
                 float opacity = float.IsNaN(config.ShadowOpacity)
                     ? 0.40f : Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
                 _renderer = new CarlShadowsRenderer(
                     api, opacity,
-                    useNativeSilhouetteShadows,
-                    useVoxelTerrainShadows,
-                    config.EnableNativeDiagnostics,
-                    config.NativeDebugView,
-                    config.NativeShadowRefreshMs,
-                    config.SyncNativeShadowToCamera,
-                    config.VoxelEntityRefreshMs,
-                    config.TerrainRefreshMs,
-                    status => _settingsDialog?.UpdateNativeDiagnostics(status));
+                    config.UseNativeSilhouetteShadows,
+                    config.UseVoxelTerrainShadows);
                 api.Event.ReloadShader += OnReloadShader;
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
-                if (config.EnableInGameGui)
-                {
-                    // Compose the large settings dialog only when requested. During
-                    // client startup, Vintage Story is decoding OGG assets on a worker
-                    // thread; building every Cairo control here adds avoidable memory
-                    // pressure and overlaps two expensive initialization tasks.
-                    _touchLauncher = new CarlShadowsTouchLauncher(api, OpenSettingsDialog);
-                    api.Gui.RegisterDialog(_touchLauncher);
-                    _touchLauncher.TryOpen();
-                    api.Input.RegisterHotKey(
-                        SettingsHotkeyCode,
-                        "CARL Shadows - abrir configurador",
-                        GlKeys.F7,
-                        HotkeyType.GUIOrOtherControls);
-                    api.Input.SetHotKeyHandler(SettingsHotkeyCode, OnSettingsHotkey);
-                    api.Logger.Notification("[CARL Shadows] In-game settings GUI enabled; tap the SOMBRAS touch button or press F7; full dialog is composed on demand.");
-                }
                 api.Logger.Notification(
-                    "[CARL Shadows] Layer selection: native silhouettes={0}, voxel terrain fallback={1}; options are independent.",
-                    useNativeSilhouetteShadows, useVoxelTerrainShadows);
-                if (useNativeSilhouetteShadows && useVoxelTerrainShadows)
-                {
-                    api.Logger.Notification(
-                        "[CARL Shadows] Both masks will be composited on one native receiver mesh; no duplicate terrain overlay.");
-                }
-                api.Logger.Notification(
-                    "[CARL Shadows] Shadow renderer active; opacity {0:F2}; Native diagnostics={1}; Native mask debug view={2}.",
-                    opacity, config.EnableNativeDiagnostics, config.NativeDebugView);
+                    "[CARL Shadows] Layer isolation: native silhouettes={0}, voxel terrain fallback={1}.",
+                    config.UseNativeSilhouetteShadows, config.UseVoxelTerrainShadows);
+                api.Logger.Notification("[CARL Shadows] Hybrid shadows active; opacity {0:F2}.", opacity);
             }
             catch (Exception exception)
             {
@@ -168,55 +100,6 @@ namespace CarlShadows
             }
         }
 
-
-        private void OpenSettingsDialog()
-        {
-            if (_api == null || _config == null) return;
-
-            if (_settingsDialog == null)
-            {
-                _settingsDialog = new CarlShadowsSettingsDialog(
-                    _api, _config, OnSettingsChanged, _configWritable);
-                _api.Gui.RegisterDialog(_settingsDialog);
-                _api.Logger.Notification("[CARL Shadows] Settings dialog composed on demand.");
-            }
-
-            _settingsDialog.TryOpen();
-        }
-
-        private bool OnSettingsHotkey(KeyCombination keyCombination)
-        {
-            if (_settingsDialog != null && _settingsDialog.IsOpened())
-                _settingsDialog.TryClose();
-            else
-                OpenSettingsDialog();
-
-            return true;
-        }
-
-        private bool OnSettingsChanged(CarlShadowsConfig config, bool saveToDisk)
-        {
-            if (config == null) return false;
-            _config = config;
-            if (_renderer != null) _renderer.ApplyRuntimeSettings(config);
-            if (!saveToDisk) return true;
-            if (!_configWritable)
-            {
-                _api?.Logger.Warning("[CARL Shadows] Settings changed for this session, but the original config could not be parsed; refusing to overwrite it.");
-                return false;
-            }
-            try
-            {
-                _api?.StoreModConfig(config, ConfigFileName);
-                _api?.Logger.Notification("[CARL Shadows] In-game settings saved to {0}.", ConfigFileName);
-                return true;
-            }
-            catch (Exception exception)
-            {
-                _api?.Logger.Warning("[CARL Shadows] Could not save in-game settings: {0}", exception.Message);
-                return false;
-            }
-        }
 
         private bool OnReloadShader()
         {
@@ -241,17 +124,7 @@ namespace CarlShadows
 
         public override void Dispose()
         {
-            if (_api != null)
-            {
-                _api.Event.ReloadShader -= OnReloadShader;
-                try { _api.Input.SetHotKeyHandler(SettingsHotkeyCode, null); } catch { }
-            }
-            try { _settingsDialog?.TryClose(); } catch { }
-            try { _settingsDialog?.Dispose(); } catch { }
-            _settingsDialog = null;
-            try { _touchLauncher?.TryClose(); } catch { }
-            try { _touchLauncher?.Dispose(); } catch { }
-            _touchLauncher = null;
+            if (_api != null) _api.Event.ReloadShader -= OnReloadShader;
             if (_api != null && _renderer != null)
             {
                 _api.Event.UnregisterRenderer(_renderer, EnumRenderStage.Opaque);
@@ -264,335 +137,6 @@ namespace CarlShadows
         }
     }
 
-    internal sealed class CarlShadowsTouchLauncher : GuiDialogGeneric
-    {
-        private readonly Action _openSettings;
-
-        public override string ToggleKeyCombinationCode => null;
-        public override bool Focusable => false;
-        public override bool CaptureAllInputs() => false;
-        public override bool CaptureRawMouse() => false;
-        public override bool PrefersUngrabbedMouse => false;
-        public override double DrawOrder => 0.075;
-        public override double InputOrder => 9999;
-
-        public CarlShadowsTouchLauncher(ICoreClientAPI capi, Action openSettings)
-            : base("CARL Shadows touch button", capi)
-        {
-            _openSettings = openSettings;
-            ElementBounds dialogBounds = ElementBounds.Fixed(-12, 138, 104, 44)
-                .WithAlignment(EnumDialogArea.RightTop);
-
-            SingleComposer = capi.Gui.CreateCompo("carlshadows-touch-launcher", dialogBounds)
-                .AddDialogBG(ElementBounds.Fill, false, 0.78f)
-                .AddButton(
-                    "SOMBRAS",
-                    OnOpenSettings,
-                    ElementBounds.Fixed(4, 4, 96, 36),
-                    EnumButtonStyle.Normal,
-                    "openSettings")
-                .Compose();
-        }
-
-        private bool OnOpenSettings()
-        {
-            _openSettings?.Invoke();
-            return true;
-        }
-    }
-
-    internal sealed class CarlShadowsSettingsDialog : GuiDialogGeneric
-    {
-        private readonly CarlShadowsConfig _config;
-        private readonly System.Func<CarlShadowsConfig, bool, bool> _onChanged;
-        private readonly bool _canPersist;
-
-        public override string ToggleKeyCombinationCode => null;
-        public override bool DisableMouseGrab => true;
-
-        public CarlShadowsSettingsDialog(
-            ICoreClientAPI capi,
-            CarlShadowsConfig config,
-            System.Func<CarlShadowsConfig, bool, bool> onChanged,
-            bool canPersist)
-            : base("CARL Shadows - configurações", capi)
-        {
-            _config = config ?? new CarlShadowsConfig();
-            _onChanged = onChanged;
-            _canPersist = canPersist;
-            SetupDialog();
-        }
-
-        private void SetupDialog()
-        {
-            ElementBounds dialogBounds = ElementBounds.Fixed(0, 0, 590, 650)
-                .WithAlignment(EnumDialogArea.CenterMiddle);
-            ElementBounds backgroundBounds = ElementBounds.Fill.WithFixedPadding(8);
-
-            SingleComposer = capi.Gui.CreateCompo("carlshadows-settings", dialogBounds)
-                .AddShadedDialogBG(backgroundBounds, true)
-                // Avoid GuiElementDialogTitleBar on Android: its Cairo GaussianBlur
-                // path crashes the native runtime while composing the dialog title.
-                // Use plain text plus a regular button instead.
-                .AddStaticText(
-                    "CARL Shadows - configurações",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 4, 440, 30))
-                .AddButton(
-                    "FECHAR",
-                    OnCloseSettings,
-                    ElementBounds.Fixed(500, 4, 74, 30),
-                    EnumButtonStyle.Normal,
-                    "closeSettings")
-
-                .AddStaticText(
-                    "CAPTURA NATIVA",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 44, 260, 24))
-                .AddStaticText(
-                    "Intervalo entre mapas Native",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 72, 340, 22))
-                .AddSlider(
-                    OnNativeRefreshChanged,
-                    ElementBounds.Fixed(18, 96, 420, 26),
-                    "nativeRefresh")
-                .AddDynamicText(
-                    _config.NativeShadowRefreshMs + " ms",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(448, 96, 112, 26),
-                    "nativeRefreshValue")
-                .AddSwitch(
-                    OnSyncNativeChanged,
-                    ElementBounds.Fixed(18, 132, 42, 28),
-                    "syncNative")
-                .AddStaticText(
-                    "Sincronizar com a câmera (capturar em todo quadro)",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(70, 134, 470, 24))
-                .AddDynamicText(
-                    "Quando ativado, o intervalo Native é ignorado e a captura roda a cada quadro Opaque. É mais pesado, principalmente no celular.",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 166, 540, 42),
-                    "nativeSyncInfo")
-
-                .AddStaticText(
-                    "ATUALIZAÇÃO DAS ENTIDADES VOXEL",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 218, 420, 24))
-                .AddStaticText(
-                    "Intervalo de reconstrução das sombras de entidades",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 245, 430, 22))
-                .AddSlider(
-                    OnVoxelRefreshChanged,
-                    ElementBounds.Fixed(18, 269, 420, 26),
-                    "voxelRefresh")
-                .AddDynamicText(
-                    _config.VoxelEntityRefreshMs + " ms",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(448, 269, 112, 26),
-                    "voxelRefreshValue")
-
-                .AddStaticText(
-                    "ATUALIZAÇÃO DO TERRENO",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 311, 320, 24))
-                .AddStaticText(
-                    "Intervalo para reconstruir a máscara DDA/terreno",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 338, 430, 22))
-                .AddSlider(
-                    OnTerrainRefreshChanged,
-                    ElementBounds.Fixed(18, 362, 420, 26),
-                    "terrainRefresh")
-                .AddDynamicText(
-                    _config.TerrainRefreshMs + " ms",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(448, 362, 112, 26),
-                    "terrainRefreshValue")
-
-                .AddSwitch(
-                    OnDiagnosticsChanged,
-                    ElementBounds.Fixed(18, 405, 42, 28),
-                    "diagnostics")
-                .AddStaticText(
-                    "Diagnóstico Native (logs periódicos)",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(70, 407, 430, 24))
-                .AddSwitch(
-                    OnNativeDebugChanged,
-                    ElementBounds.Fixed(18, 438, 42, 28),
-                    "nativeDebug")
-                .AddStaticText(
-                    "Visualização isolada Native em magenta (somente sombras Native)",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(70, 440, 500, 24))
-                .AddStaticText(
-                    "DIAGNÓSTICO NATIVO AO VIVO",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 470, 360, 22))
-                .AddDynamicText(
-                    "Aguardando a primeira captura Native. Magenta indica pixels de sombra encontrados no mapa.",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 493, 545, 64),
-                    "nativeDiagStatus")
-
-                .AddButton(
-                    "Restaurar padrões",
-                    OnResetDefaults,
-                    ElementBounds.Fixed(18, 568, 165, 34),
-                    EnumButtonStyle.Normal,
-                    "resetDefaults")
-                .AddButton(
-                    "Salvar configurações",
-                    OnSaveSettings,
-                    ElementBounds.Fixed(194, 568, 190, 34),
-                    EnumButtonStyle.Normal,
-                    "saveSettings")
-                .AddDynamicText(
-                    _canPersist ? "As alterações entram em vigor imediatamente. Salve para manter após reiniciar."
-                        : "Configuração original inválida: alterações funcionam nesta sessão, mas não podem ser salvas sem sobrescrever o arquivo.",
-                    CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 606, 545, 34),
-                    "saveStatus")
-                .Compose();
-
-            SingleComposer.GetSlider("nativeRefresh").SetValues(
-                Clamp(_config.NativeShadowRefreshMs, 16, 250), 16, 250, 1, "ms");
-            SingleComposer.GetSlider("nativeRefresh").Enabled = !_config.SyncNativeShadowToCamera;
-
-            SingleComposer.GetSlider("voxelRefresh").SetValues(
-                Clamp(_config.VoxelEntityRefreshMs, 33, 1000), 33, 1000, 1, "ms");
-            SingleComposer.GetSlider("terrainRefresh").SetValues(
-                Clamp(_config.TerrainRefreshMs, 500, 10000), 500, 10000, 100, "ms");
-
-            SingleComposer.GetSwitch("syncNative").SetValue(_config.SyncNativeShadowToCamera);
-            SingleComposer.GetSwitch("diagnostics").SetValue(_config.EnableNativeDiagnostics);
-            SingleComposer.GetSwitch("nativeDebug").SetValue(_config.NativeDebugView);
-        }
-
-        private bool OnCloseSettings()
-        {
-            TryClose();
-            return true;
-        }
-
-        public void UpdateNativeDiagnostics(string status)
-        {
-            if (SingleComposer == null) return;
-            try
-            {
-                SingleComposer.GetDynamicText("nativeDiagStatus").SetNewText(
-                    string.IsNullOrEmpty(status) ? "Aguardando dados Native..." : status);
-            }
-            catch
-            {
-                // The settings dialog may be rebuilding its composer after Reset.
-            }
-        }
-
-        private static int Clamp(int value, int minimum, int maximum)
-        {
-            return Math.Max(minimum, Math.Min(maximum, value));
-        }
-
-        private void MarkChanged()
-        {
-            if (_onChanged != null) _onChanged(_config, false);
-            SingleComposer.GetDynamicText("saveStatus").SetNewText(
-                _canPersist
-                    ? "Alterações aplicadas em tempo real. Clique em Salvar configurações para persistir."
-                    : "Alterações aplicadas somente nesta sessão: o arquivo original não pôde ser lido.");
-        }
-
-        private bool OnNativeRefreshChanged(int value)
-        {
-            _config.NativeShadowRefreshMs = Clamp(value, 16, 250);
-            SingleComposer.GetDynamicText("nativeRefreshValue").SetNewText(
-                _config.NativeShadowRefreshMs + " ms");
-            MarkChanged();
-            return true;
-        }
-
-        private bool OnVoxelRefreshChanged(int value)
-        {
-            _config.VoxelEntityRefreshMs = Clamp(value, 33, 1000);
-            SingleComposer.GetDynamicText("voxelRefreshValue").SetNewText(
-                _config.VoxelEntityRefreshMs + " ms");
-            MarkChanged();
-            return true;
-        }
-
-        private bool OnTerrainRefreshChanged(int value)
-        {
-            _config.TerrainRefreshMs = Clamp(value, 500, 10000);
-            SingleComposer.GetDynamicText("terrainRefreshValue").SetNewText(
-                _config.TerrainRefreshMs + " ms");
-            MarkChanged();
-            return true;
-        }
-
-        private void OnSyncNativeChanged(bool enabled)
-        {
-            _config.SyncNativeShadowToCamera = enabled;
-            SingleComposer.GetSlider("nativeRefresh").Enabled = !enabled;
-            SingleComposer.GetDynamicText("nativeSyncInfo").SetNewText(
-                enabled
-                    ? "Ativo: o mapa Native será reconstruído em cada quadro Opaque da câmera. Pode reduzir bastante o FPS."
-                    : "Desativado: a captura Native usa o intervalo em milissegundos definido acima.");
-            MarkChanged();
-        }
-
-        private void OnDiagnosticsChanged(bool enabled)
-        {
-            _config.EnableNativeDiagnostics = enabled;
-            MarkChanged();
-        }
-
-        private void OnNativeDebugChanged(bool enabled)
-        {
-            _config.NativeDebugView = enabled;
-            MarkChanged();
-        }
-
-        private bool OnSaveSettings()
-        {
-            if (!_canPersist)
-            {
-                SingleComposer.GetDynamicText("saveStatus").SetNewText(
-                    "Não foi salvo: o arquivo anterior estava inválido e foi preservado para evitar perda de dados.");
-                return true;
-            }
-
-            bool saved = _onChanged != null && _onChanged(_config, true);
-            SingleComposer.GetDynamicText("saveStatus").SetNewText(
-                saved
-                    ? "Salvo em Mods/CarlShadows/carlshadows.json."
-                    : "Falha ao salvar. Veja o log; os ajustes continuam ativos nesta sessão.");
-            return true;
-        }
-
-        private bool OnResetDefaults()
-        {
-            _config.NativeShadowRefreshMs = 33;
-            _config.SyncNativeShadowToCamera = false;
-            _config.VoxelEntityRefreshMs = 150;
-            _config.TerrainRefreshMs = 2500;
-            _config.UseNativeSilhouetteShadows = true;
-            _config.UseVoxelTerrainShadows = false;
-            _config.EnableNativeDiagnostics = true;
-            _config.NativeDebugView = true;
-            if (_onChanged != null) _onChanged(_config, false);
-
-            ClearComposers();
-            SetupDialog();
-            SingleComposer.GetDynamicText("saveStatus").SetNewText(
-                "Padrões restaurados nesta sessão. Salve para manter após reiniciar.");
-            return true;
-        }
-    }
-
     internal sealed class CarlShadowsRenderer : IRenderer
     {
         // One cell per world block. Each cell owns a flat quad at its own height,
@@ -601,26 +145,21 @@ namespace CarlShadows
         private const float GridRadius = 18f;
         private const float RayLength = 36f;
         private const int MaxShadowSurfaceScanDepth = 96;
-        private const float RefreshIntervalMs = 2500f;
+        private const float RefreshIntervalMs = 500f;
         // Smooth tiny calendar-vector changes so the shadow projection does not crawl.
         private const float SunDirectionSmoothingRate = 5f;
         // Squared unit-vector delta ~= 0.26 degrees; the old 0.0008 threshold snapped ~1.62 degrees.
-        private const float TerrainSunDirectionThresholdSquared = 0.00008f;
+        private const float TerrainSunDirectionThresholdSquared = 0.00002f;
         private const float MaxPlayerDrift = 7.5f;
         private const int TerrainRowsPerFrame = 1;
         private const float EntityRefreshIntervalMs = 33f;
-        // The polygon-based Voxel entity path is CPU-side; update it less often
-        // than the GPU Native capture to keep mobile frame time predictable.
-        private const float VoxelEntityRefreshIntervalMs = 150f;
         private const int MaxEntityShadows = 8;
         private const int MaxShapePartsPerEntity = 48;
         private const int MaxShadowPolygons = 320;
         private const float EntityShadowStrength = 0.74f;
         private const float TerrainShadowStrength = 0.96f;
-        private const float VoxelReceiverHeightOffset = 0.075f;
         private const int ShadowMapResolution = 1024;
         private const float ShadowMapRadius = 31f;
-        private const float SilhouetteReceiverHeightOffset = 0.075f;
         private const int BlockCasterRadius = 13;
         private const int MaxBlockShadowCasters = 144;
         private static int _programSequence;
@@ -672,9 +211,7 @@ namespace CarlShadows
             }
         }
 
-        private const string VertexShaderSource = @"#version 300 es
-precision highp float;
-precision highp int;
+        private const string VertexShaderSource = @"#version 330 core
 layout(location = 0) in vec3 vertexPosition;
 layout(location = 2) in vec4 vertexColor;
 
@@ -690,9 +227,7 @@ void main()
     gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(vertexPosition, 1.0);
 }";
 
-        private const string FragmentShaderSource = @"#version 300 es
-precision highp float;
-precision highp int;
+        private const string FragmentShaderSource = @"#version 330 core
 in float shadowVertexAlpha;
 
 uniform float shadowOpacity;
@@ -724,9 +259,9 @@ void main()
         // The shadow map is rendered in a camera-relative coordinate frame.
         // Keep that origin so the receiver can compensate for camera movement
         // between shadow-map refreshes.
-        private double _shadowMapOriginX;
-        private double _shadowMapOriginY;
-        private double _shadowMapOriginZ;
+        private double _shadowMapCameraX;
+        private double _shadowMapCameraY;
+        private double _shadowMapCameraZ;
         private TerrainBuildState _terrainBuild;
         private readonly Dictionary<long, int> _entityGroundHeightCache =
             new Dictionary<long, int>(2048);
@@ -756,19 +291,7 @@ void main()
         private bool _loggedNativeShadowFailure;
         private bool _loggedNativeShadowReady;
         private bool _loggedNativeEntityCount;
-        private bool _loggedNativePartialCapture;
-        private bool _loggedNativeEntityUnavailable;
         private bool _loggedNativeBlockCasterCount;
-        private bool _loggedNativeBlockRasterProbe;
-        private bool _loggedVoxelMaskProbe;
-        private bool _loggedVoxelFallbackDrawn;
-        private bool _loggedVoxelEntityShadowReady;
-        private bool _nativeReceiverDrawFailed;
-        private bool _loggedNativeBiasProbe;
-        private bool _loggedNativeProjectionMode;
-        private bool _loggedNativeReceiverMeshReady;
-        private bool _loggedNativeReceiverSkip;
-        private bool _loggedNativeReceiverDrawn;
         private bool _loggedSurfaceHeightProbe;
         private bool _receiverShaderRebuildPending;
         private bool _loggedReceiverShaderFailure;
@@ -784,49 +307,6 @@ void main()
         private float _smoothedSunZ;
         private bool _hasSmoothedSunDirection;
 
-        private bool _enableNativeDiagnostics;
-        private bool _nativeDebugView;
-        private int _nativeShadowRefreshMs = (int)EntityRefreshIntervalMs;
-        private bool _syncNativeShadowToCamera;
-        private int _voxelEntityRefreshMs = (int)VoxelEntityRefreshIntervalMs;
-        private int _terrainRefreshMs = (int)RefreshIntervalMs;
-        private long _nativeDiagLastReportMs;
-        private long _nativeDiagCaptureAttempts;
-        private long _nativeDiagCaptureSuccesses;
-        private long _nativeDiagCaptureFailures;
-        private long _nativeDiagReceiverDraws;
-        private long _nativeDiagReceiverSkips;
-        private long _nativeDiagReceiverFailures;
-        private long _nativeDiagTotalCaptureTicks;
-        private long _nativeDiagLastCaptureTicks;
-        private long _nativeDiagMaxCaptureTicks;
-        private long _nativeDiagLastSuccessMs;
-        private long _nativeDiagLastCaptureIntervalMs;
-        private int _nativeDiagEntityCasters;
-        private int _nativeDiagBlockDraws;
-        private int _nativeDiagBlockSkips;
-        private int _nativeDiagActiveDepthTextureId;
-        private int _nativeDiagBuildDepthTextureId;
-        private int _nativeDiagLastSampledTextureId;
-        private double _nativeDiagMatrixDelta;
-        private double _nativeDiagAnchorDelta;
-        private double _nativeDiagCameraDelta;
-        private double _nativeDiagSunDelta;
-        private double _nativeDiagReceiverCameraOffset;
-        private double _nativeDiagPreviousAnchorX;
-        private double _nativeDiagPreviousAnchorY;
-        private double _nativeDiagPreviousAnchorZ;
-        private double _nativeDiagPreviousCameraX;
-        private double _nativeDiagPreviousCameraY;
-        private double _nativeDiagPreviousCameraZ;
-        private float _nativeDiagPreviousSunX;
-        private float _nativeDiagPreviousSunY;
-        private float _nativeDiagPreviousSunZ;
-        private bool _nativeDiagHasPreviousCapture;
-        private string _nativeDiagLastFailure = "none";
-        private string _nativeDiagLastReceiverSkip = "none";
-        private readonly Action<string> _nativeDiagnosticsUi;
-
         public double RenderOrder => 0.48;
         public int RenderRange => 48;
 
@@ -834,58 +314,28 @@ void main()
             ICoreClientAPI api,
             float shadowOpacity,
             bool useNativeSilhouetteShadows,
-            bool useVoxelTerrainShadows,
-            bool enableNativeDiagnostics,
-            bool nativeDebugView,
-            int nativeShadowRefreshMs,
-            bool syncNativeShadowToCamera,
-            int voxelEntityRefreshMs,
-            int terrainRefreshMs,
-            Action<string> nativeDiagnosticsUi)
+            bool useVoxelTerrainShadows)
         {
             _api = api ?? throw new ArgumentNullException(nameof(api));
-            _nativeDiagnosticsUi = nativeDiagnosticsUi;
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
             _useNativeSilhouetteShadows = useNativeSilhouetteShadows;
             _useVoxelTerrainShadows = useVoxelTerrainShadows;
-            _enableNativeDiagnostics = enableNativeDiagnostics;
-            _nativeDebugView = nativeDebugView;
-            _nativeShadowRefreshMs = Math.Max(16, Math.Min(250, nativeShadowRefreshMs));
-            _syncNativeShadowToCamera = syncNativeShadowToCamera;
-            _voxelEntityRefreshMs = Math.Max(33, Math.Min(1000, voxelEntityRefreshMs));
-            _terrainRefreshMs = Math.Max(500, Math.Min(10000, terrainRefreshMs));
-            // Do not compile or touch OpenGL during StartClientSide. The renderer
-            // first creates its programs from the active render callback, where the
-            // GLES context is guaranteed to be current.
-            if (_useVoxelTerrainShadows)
-            {
-                _shaderRebuildPending = true;
-                _nextShaderRetryMs = 0;
-            }
+            if (_useVoxelTerrainShadows) CreateShader();
 
             if (_useNativeSilhouetteShadows)
             {
-                _receiverShaderRebuildPending = true;
-                _nextReceiverShaderRetryMs = 0;
-            }
-        }
-
-        public void ApplyRuntimeSettings(CarlShadowsConfig config)
-        {
-            if (config == null) return;
-            int previousNativeInterval = _nativeShadowRefreshMs;
-            bool previousCameraSync = _syncNativeShadowToCamera;
-            _nativeShadowRefreshMs = Math.Max(16, Math.Min(250, config.NativeShadowRefreshMs));
-            _syncNativeShadowToCamera = config.SyncNativeShadowToCamera;
-            _voxelEntityRefreshMs = Math.Max(33, Math.Min(1000, config.VoxelEntityRefreshMs));
-            _terrainRefreshMs = Math.Max(500, Math.Min(10000, config.TerrainRefreshMs));
-            _enableNativeDiagnostics = config.EnableNativeDiagnostics;
-            _nativeDebugView = config.NativeDebugView;
-            if (previousNativeInterval != _nativeShadowRefreshMs
-                || previousCameraSync != _syncNativeShadowToCamera)
-            {
-                // Force the next Opaque callback to publish a map using the new mode.
-                _lastNativeShadowRefreshMs = 0;
+                try
+                {
+                    CreateSilhouetteReceiverShader();
+                }
+                catch (Exception exception)
+                {
+                    _receiverShaderRebuildPending = true;
+                    _nextReceiverShaderRetryMs = _api.ElapsedMilliseconds + 2500;
+                    _api.Logger.Warning(
+                        "[CARL Shadows] Silhouette receiver shader unavailable; native mesh shadows are temporarily disabled: {0}",
+                        exception.Message);
+                }
             }
         }
 
@@ -983,8 +433,7 @@ void main()
             if (_disposed || stage != EnumRenderStage.Opaque) return;
 
             long frameNow = _api.ElapsedMilliseconds;
-            if (_useVoxelTerrainShadows
-                && (_program == null || _shaderRebuildPending))
+            if (_useVoxelTerrainShadows && (_program == null || _shaderRebuildPending))
             {
                 if (frameNow < _nextShaderRetryMs) return;
                 _shaderRebuildPending = false;
@@ -1007,7 +456,7 @@ void main()
                 }
             }
 
-            if (_useVoxelTerrainShadows && !_useNativeSilhouetteShadows && _program == null) return;
+            if (_useVoxelTerrainShadows && _program == null) return;
 
             try
             {
@@ -1139,7 +588,7 @@ void main()
                 // DDA sampling is deliberately spread over frames. The old 64x64
                 // build queried thousands of voxel cells synchronously in one frame.
                 if (_terrainBuild == null
-                    && (recenter || sunMoved || now - _lastRefreshMs >= (long)_terrainRefreshMs))
+                    && (recenter || sunMoved || now - _lastRefreshMs >= (long)RefreshIntervalMs))
                 {
                     double originX = Math.Floor(player.Pos.X - GridRadius);
                     double originZ = Math.Floor(player.Pos.Z - GridRadius);
@@ -1148,46 +597,19 @@ void main()
 
                 if (_terrainBuild != null) ProcessTerrainShadowBuild();
 
-                bool voxelEntityFallbackNeeded = !_useNativeSilhouetteShadows
-                    || _nativeReceiverDrawFailed
-                    || _silhouetteReceiverProgram == null
-                    || _silhouetteReceiverMesh == null
-                    || _silhouetteFramebuffer == null
-                    || !_nativeShadowMapValid;
-                if (_useVoxelTerrainShadows && voxelEntityFallbackNeeded
-                    && now - _lastEntityRefreshMs >= (long)_voxelEntityRefreshMs)
-                {
-                    RebuildEntityShadowMesh(player, sunX, sunY, sunZ, now);
-                }
-
                 if (_useNativeSilhouetteShadows
-                    && (_syncNativeShadowToCamera
-                        || now - _lastNativeShadowRefreshMs >= (long)_nativeShadowRefreshMs))
+                    && now - _lastNativeShadowRefreshMs >= (long)EntityRefreshIntervalMs)
                 {
                     RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now);
                 }
 
-                if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null
-                    && _entityShadowMesh == null) return;
+                if (_terrainShadowMesh == null && _silhouetteReceiverMesh == null) return;
 
                 IRenderAPI render = _api.Render;
-                bool nativeReceiverDrawn = false;
-                if (_useNativeSilhouetteShadows)
-                    nativeReceiverDrawn = DrawNativeShadowReceiver(player, render);
-
-                // Keep the voxel mask as a real fallback if the private Native map,
-                // receiver shader, receiver mesh or receiver draw is unavailable.
-                // When Native succeeds, both masks are already composed on its mesh.
-                // NativeDebugView deliberately suppresses this fallback to isolate
-                // the magenta Native-only comparison.
-                bool nativeDebugIsolationActive =
-                    _useNativeSilhouetteShadows && _nativeDebugView;
-                if (_useVoxelTerrainShadows
-                    && (!_useNativeSilhouetteShadows || !nativeReceiverDrawn)
-                    && !nativeDebugIsolationActive
-                    && (_terrainShadowMesh != null || _entityShadowMesh != null)
-                    && _program != null)
+                if (_useVoxelTerrainShadows && _terrainShadowMesh != null)
                 {
+                    if (_program == null) return;
+
                     _program.Use();
                     _program.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
                     _program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
@@ -1197,42 +619,20 @@ void main()
                     render.GLDepthMask(false);
                     render.GlToggleBlend(true, EnumBlendMode.Standard);
 
-                    if (_terrainShadowMesh != null)
-                    {
-                        float[] terrainModel = IdentityMatrix();
-                        terrainModel[12] = (float)(_meshOriginX - player.CameraPos.X);
-                        terrainModel[13] = (float)(_meshOriginY - player.CameraPos.Y);
-                        terrainModel[14] = (float)(_meshOriginZ - player.CameraPos.Z);
-                        _program.UniformMatrix("modelMatrix", terrainModel);
-                        render.RenderMesh(_terrainShadowMesh);
-                    }
-
-                    // Entity polygons are stored relative to the player's position
-                    // at the last CPU projection update; rebase them to CameraPos.
-                    if (_entityShadowMesh != null)
-                    {
-                        float[] entityModel = IdentityMatrix();
-                        entityModel[12] = (float)(_entityMeshOriginX - player.CameraPos.X);
-                        entityModel[13] = (float)(_entityMeshOriginY - player.CameraPos.Y);
-                        entityModel[14] = (float)(_entityMeshOriginZ - player.CameraPos.Z);
-                        _program.UniformMatrix("modelMatrix", entityModel);
-                        render.RenderMesh(_entityShadowMesh);
-                    }
+                    float[] terrainModel = IdentityMatrix();
+                    terrainModel[12] = (float)(_meshOriginX - player.CameraPos.X);
+                    terrainModel[13] = (float)(_meshOriginY - player.CameraPos.Y);
+                    terrainModel[14] = (float)(_meshOriginZ - player.CameraPos.Z);
+                    _program.UniformMatrix("modelMatrix", terrainModel);
+                    render.RenderMesh(_terrainShadowMesh);
 
                     render.GlToggleBlend(false, EnumBlendMode.Standard);
                     render.GLDepthMask(true);
                     _program.Stop();
-
-                    if (!_loggedVoxelFallbackDrawn)
-                    {
-                        _api.Logger.Notification(
-                            "[CARL Shadows] Voxel terrain/entity fallback is rendering independently because the Native receiver did not draw successfully.");
-                        _loggedVoxelFallbackDrawn = true;
-                    }
                 }
 
                 if (_useNativeSilhouetteShadows)
-                    LogNativeDiagnostics(player, _api.ElapsedMilliseconds, sunX, sunY, sunZ);
+                    DrawNativeShadowReceiver(player, render);
             }
             catch (Exception exception)
             {
@@ -1261,9 +661,7 @@ void main()
             }
         }
 
-        private const string SilhouetteReceiverVertexShader = @"#version 300 es
-precision highp float;
-precision highp int;
+        private const string SilhouetteReceiverVertexShader = @"#version 330 core
 layout(location = 0) in vec3 vertexPosition;
 layout(location = 2) in vec4 vertexColor;
 
@@ -1275,7 +673,6 @@ uniform vec3 shadowOriginOffset;
 
 out vec4 shadowPosition;
 out float receiverAlpha;
-out float voxelShadowAmount;
 
 void main()
 {
@@ -1283,81 +680,46 @@ void main()
     shadowPosition = lightViewProjection
         * vec4(worldPosition.xyz + shadowOriginOffset, worldPosition.w);
     receiverAlpha = vertexColor.a;
-    voxelShadowAmount = vertexColor.r;
     gl_Position = projectionMatrix * viewMatrix * worldPosition;
 }";
 
-        private const string SilhouetteReceiverFragmentShader = @"#version 300 es
-precision highp float;
-precision highp int;
+        private const string SilhouetteReceiverFragmentShader = @"#version 330 core
 in vec4 shadowPosition;
 in float receiverAlpha;
-in float voxelShadowAmount;
 
 uniform sampler2D shadowMap;
 uniform vec2 shadowTexelSize;
 uniform float shadowOpacity;
-uniform float voxelShadowOpacity;
 uniform float depthBias;
-uniform int nativeDebugView;
 
 out vec4 fragColor;
 
 void main()
 {
-    if (receiverAlpha <= 0.002) discard;
+    if (shadowPosition.w <= 0.0 || receiverAlpha <= 0.002) discard;
 
-    // The voxel/DDA mask is already projected into the receiver mesh. It must
-    // remain visible even if the native light-space coordinate is outside the
-    // shadow map or invalid; native projection failure must not discard both.
-    float nativeAlpha = 0.0;
-    if (shadowPosition.w > 0.0)
+    vec3 projected = shadowPosition.xyz / shadowPosition.w;
+    vec2 uv = projected.xy * 0.5 + 0.5;
+    float receiverDepth = projected.z * 0.5 + 0.5;
+
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0
+        || receiverDepth < 0.0 || receiverDepth > 1.0) discard;
+
+    float shadowAmount = 0.0;
+    for (int y = -1; y <= 1; y++)
     {
-        vec3 projected = shadowPosition.xyz / shadowPosition.w;
-        if (!any(isnan(projected)) && !any(isinf(projected)))
+        for (int x = -1; x <= 1; x++)
         {
-            vec2 uv = projected.xy * 0.5 + 0.5;
-            float receiverDepth = projected.z * 0.5 + 0.5;
-            bool insideNativeMap =
-                uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0
-                && receiverDepth >= 0.0 && receiverDepth <= 1.0;
-
-            if (insideNativeMap)
-            {
-                float shadowAmount = 0.0;
-                for (int y = -1; y <= 1; y++)
-                {
-                    for (int x = -1; x <= 1; x++)
-                    {
-                        vec2 sampleUv = clamp(
-                            uv + vec2(float(x), float(y)) * shadowTexelSize,
-                            shadowTexelSize * 0.5,
-                            vec2(1.0) - shadowTexelSize * 0.5
-                        );
-                        float storedDepth = texture(shadowMap, sampleUv).r;
-                        shadowAmount += receiverDepth - depthBias > storedDepth ? 1.0 : 0.0;
-                    }
-                }
-
-                shadowAmount /= 9.0;
-                nativeAlpha = shadowAmount * receiverAlpha * shadowOpacity;
-            }
+            float storedDepth = texture(
+                shadowMap,
+                uv + vec2(float(x), float(y)) * shadowTexelSize
+            ).r;
+            shadowAmount += receiverDepth - depthBias > storedDepth ? 1.0 : 0.0;
         }
     }
 
-    // Diagnostic mode isolates the Native depth-map comparison from the voxel
-    // layer and normal dark overlay. A solid magenta silhouette makes flicker
-    // in the native mask immediately visible without changing the capture pass.
-    if (nativeDebugView != 0)
-    {
-        if (nativeAlpha < 0.004) discard;
-        fragColor = vec4(1.0, 0.0, 0.72, 0.88);
-        return;
-    }
-
-    float voxelAlpha = clamp(voxelShadowAmount, 0.0, 1.0)
-        * receiverAlpha * voxelShadowOpacity;
-    float alpha = clamp(max(nativeAlpha, voxelAlpha), 0.0, 0.85);
+    shadowAmount /= 9.0;
+    float alpha = clamp(shadowAmount * receiverAlpha * shadowOpacity, 0.0, 0.85);
     if (alpha < 0.004) discard;
     fragColor = vec4(0.012, 0.016, 0.012, alpha);
 }";
@@ -1385,9 +747,6 @@ void main()
                 _silhouetteReceiverProgram = program;
                 _receiverShaderRebuildPending = false;
                 _loggedReceiverShaderFailure = false;
-                _loggedNativeShadowFailure = false;
-                _loggedNativeReceiverSkip = false;
-                _loggedNativeReceiverDrawn = false;
             }
             catch
             {
@@ -1457,9 +816,7 @@ void main()
                         PixelInternalFormat = EnumTextureInternalFormat.Rgba8,
                         PixelFormat = EnumTexturePixelFormat.Rgba,
                         MinFilter = EnumTextureFilter.Nearest,
-                        MagFilter = EnumTextureFilter.Nearest,
-                        WrapS = EnumTextureWrap.ClampToEdge,
-                        WrapT = EnumTextureWrap.ClampToEdge
+                        MagFilter = EnumTextureFilter.Nearest
                     };
                     RawTexture depthTexture = new RawTexture
                     {
@@ -1468,9 +825,7 @@ void main()
                         PixelInternalFormat = depthFormats[formatIndex],
                         PixelFormat = EnumTexturePixelFormat.DepthComponent,
                         MinFilter = EnumTextureFilter.Nearest,
-                        MagFilter = EnumTextureFilter.Nearest,
-                        WrapS = EnumTextureWrap.ClampToEdge,
-                        WrapT = EnumTextureWrap.ClampToEdge
+                        MagFilter = EnumTextureFilter.Nearest
                     };
 
                     attributes.Attachments = new FramebufferAttrsAttachment[]
@@ -1548,10 +903,9 @@ void main()
 
             bool desktop43 = IsDesktopOpenGl43OrNewer(version);
             _api.Logger.Notification(
-                "[CARL Shadows] GL runtime: version='{0}', GLSL='{1}', vendor='{2}', renderer='{3}', desktop-OpenGL-4.3-or-newer={4}, UseSSBOs={5}, extensions={6}.",
+                "[CARL Shadows] GL runtime: version='{0}', GLSL='{1}', vendor='{2}', renderer='{3}', desktop-OpenGL-4.3-or-newer={4}, extensions={5}.",
                 SafeLogValue(version), SafeLogValue(shadingLanguage),
-                SafeLogValue(vendor), SafeLogValue(renderer), desktop43,
-                _api.Render.UseSSBOs, extensionSummary);
+                SafeLogValue(vendor), SafeLogValue(renderer), desktop43, extensionSummary);
         }
 
         private static string ReadGlStringSafely(string enumName)
@@ -1655,172 +1009,6 @@ void main()
             return result;
         }
 
-        private static bool TryGetScissorStackState(IRenderAPI render, out bool isActive)
-        {
-            isActive = false;
-            if (render == null) return false;
-
-            try
-            {
-                // Read ScissorStack by reflection. Its public API signature exposes
-                // System.Collections.Generic.Stack<T>, which is not referenced by
-                // the Vintage Story in-game mod compiler on all supported runtimes.
-                // Reflection keeps the optional state query without binding this mod
-                // to the generic collection assembly at compile time.
-                PropertyInfo stackProperty = render.GetType().GetProperty("ScissorStack");
-                if (stackProperty == null) return false;
-
-                object stack = stackProperty.GetValue(render, null);
-                if (stack == null) return true;
-
-                PropertyInfo countProperty = stack.GetType().GetProperty("Count");
-                if (countProperty == null) return false;
-
-                object count = countProperty.GetValue(stack, null);
-                if (count == null) return false;
-
-                isActive = Convert.ToInt32(count) > 0;
-                return true;
-            }
-            catch
-            {
-                // If the current renderer implementation cannot expose the stack,
-                // do not change scissor state because it could not be restored safely.
-                return false;
-            }
-        }
-
-        private bool TryGetEntityAtlasTextureInfo(
-            out int textureId,
-            out int pageCount,
-            out string failureReason)
-        {
-            textureId = 0;
-            pageCount = 0;
-            failureReason = null;
-            if (_api == null)
-            {
-                failureReason = "client API is unavailable";
-                return false;
-            }
-
-            try
-            {
-                // ITextureAtlasAPI.AtlasTextures exposes List<LoadedTexture>.
-                // The in-game mod compiler may not reference System.Collections,
-                // so inspect the atlas, collection, indexer and TextureId only
-                // through reflection instead of binding the generic return type.
-                PropertyInfo atlasProperty = typeof(ICoreClientAPI).GetProperty("EntityTextureAtlas");
-                if (atlasProperty == null)
-                {
-                    failureReason = "ICoreClientAPI.EntityTextureAtlas property was not found";
-                    return false;
-                }
-
-                object atlas = atlasProperty.GetValue(_api, null);
-                if (atlas == null)
-                {
-                    failureReason = "EntityTextureAtlas is null";
-                    return false;
-                }
-
-                ITextureAtlasAPI entityAtlas = atlas as ITextureAtlasAPI;
-                if (entityAtlas == null)
-                {
-                    failureReason = "EntityTextureAtlas does not implement ITextureAtlasAPI";
-                    return false;
-                }
-
-                PropertyInfo texturesProperty = typeof(ITextureAtlasAPI).GetProperty("AtlasTextures");
-                if (texturesProperty == null)
-                {
-                    failureReason = "AtlasTextures property was not found on ITextureAtlasAPI";
-                    return false;
-                }
-
-                // Interface reflection invokes the interface getter even when the
-                // implementation is explicit/private on the game's internal class.
-                object textures = texturesProperty.GetValue(entityAtlas, null);
-                if (textures == null)
-                {
-                    failureReason = "AtlasTextures collection is null";
-                    return false;
-                }
-
-                Type collectionType = textures.GetType();
-                PropertyInfo countProperty = collectionType.GetProperty("Count");
-                if (countProperty == null)
-                {
-                    failureReason = "AtlasTextures.Count property was not found";
-                    return false;
-                }
-
-                object countValue = countProperty.GetValue(textures, null);
-                if (countValue == null)
-                {
-                    failureReason = "AtlasTextures.Count returned null";
-                    return false;
-                }
-
-                pageCount = Convert.ToInt32(countValue);
-                if (pageCount <= 0)
-                {
-                    failureReason = "entity texture atlas has no pages";
-                    return false;
-                }
-
-                PropertyInfo itemProperty = collectionType.GetProperty("Item", new Type[] { typeof(int) });
-                if (itemProperty == null)
-                {
-                    failureReason = "AtlasTextures integer indexer was not found";
-                    return false;
-                }
-
-                object firstTexture = itemProperty.GetValue(textures, new object[] { 0 });
-                if (firstTexture == null)
-                {
-                    failureReason = "first entity atlas page is null";
-                    return false;
-                }
-
-                Type textureType = firstTexture.GetType();
-                FieldInfo textureIdField = textureType.GetField("TextureId");
-                if (textureIdField != null)
-                {
-                    object value = textureIdField.GetValue(firstTexture);
-                    if (value != null) textureId = Convert.ToInt32(value);
-                }
-                else
-                {
-                    PropertyInfo textureIdProperty = textureType.GetProperty("TextureId");
-                    if (textureIdProperty == null)
-                    {
-                        failureReason = "TextureId field/property was not found on " + textureType.FullName;
-                        return false;
-                    }
-                    object value = textureIdProperty.GetValue(firstTexture, null);
-                    if (value != null) textureId = Convert.ToInt32(value);
-                }
-
-                if (textureId <= 0)
-                {
-                    failureReason = "first entity atlas page has an invalid GL texture ID";
-                    return false;
-                }
-
-                return true;
-            }
-            catch (Exception exception)
-            {
-                // A reflection failure should affect entity casters only. The
-                // caller still captures block silhouettes into the same depth map.
-                textureId = 0;
-                pageCount = 0;
-                failureReason = exception.GetType().Name + ": " + exception.Message;
-                return false;
-            }
-        }
-
         private void RebuildNativeShadowMap(
             EntityPlayer player,
             float sunX,
@@ -1836,18 +1024,7 @@ void main()
             float renderDeltaTime = Math.Min(0.05f, Math.Max(0f, deltaTime));
             if (_nativeShadowMapUnavailable || _silhouetteFramebuffer == null
                 || _silhouetteFramebufferBuild == null
-                || player == null || sunY <= 0.015f)
-            {
-                if (_enableNativeDiagnostics)
-                    _nativeDiagLastFailure = "capture precondition: unavailable framebuffer/player or sun below horizon";
-                return;
-            }
-
-            long diagnosticCaptureStartTicks = Stopwatch.GetTimestamp();
-            if (_enableNativeDiagnostics) _nativeDiagCaptureAttempts++;
-            int diagnosticEntityCasters = 0;
-            int diagnosticBlockDraws = 0;
-            int diagnosticBlockSkips = 0;
+                || player == null || sunY <= 0.015f) return;
 
             IRenderAPI render = _api.Render;
             FrameBufferRef previousFramebuffer = render.CurrentFrameBuffer;
@@ -1856,34 +1033,25 @@ void main()
             int previousHeight = render.FrameHeight;
             bool modelViewPushed = false;
             bool projectionPushed = false;
-            bool scissorAdjusted = false;
-            bool restoreScissor = false;
             IShaderProgram entityProgram = null;
             IShaderProgram blockProgram = null;
 
             try
             {
-                Vec3d renderOrigin = new Vec3d(player.CameraPos.X, player.CameraPos.Y, player.CameraPos.Z);
-                Vec3d stableShadowAnchor = new Vec3d(player.Pos.X, player.Pos.Y, player.Pos.Z);
+                Vec3d camera = player.CameraPos;
                 FrameBufferRef buildFramebuffer = _silhouetteFramebufferBuild;
                 float[] lightView = Mat4f.Create();
                 float[] lightProjection = Mat4f.Create();
                 float[] lightViewProjection = Mat4f.Create();
-                // Restore the camera-relative light view from the last known-visible
-                // 0.6.10 projection. The texel-grid offset made capture and receiver
-                // diverge on the Android OpenGL ES path.
                 float[] eye = new float[] { sunX * 72f, sunY * 72f, sunZ * 72f };
                 float[] target = new float[] { 0f, 0f, 0f };
                 float[] up = Math.Abs(sunY) > 0.95f
                     ? new float[] { 0f, 0f, 1f }
                     : new float[] { 0f, 1f, 0f };
+
+                // EntityRenderer.ModelMat is camera-relative. The light camera must
+                // use the same world-axis-relative origin, not an absolute world origin.
                 Mat4f.LookAt(lightView, eye, target, up);
-                if (!_loggedNativeProjectionMode)
-                {
-                    _api.Logger.Notification(
-                        "[CARL Shadows] Native shadow projection restored to the 0.6.10 camera-relative baseline.");
-                    _loggedNativeProjectionMode = true;
-                }
                 Mat4f.Ortho(
                     lightProjection,
                     -ShadowMapRadius, ShadowMapRadius,
@@ -1894,19 +1062,6 @@ void main()
                 if (previousShader != null) previousShader.Stop();
                 render.CurrentFrameBuffer = buildFramebuffer;
                 render.GlViewport(0, 0, ShadowMapResolution, ShadowMapResolution);
-
-                // glClear respects depth/color write masks and the scissor test.
-                // A previous engine/mod pass can leave depth writes disabled or a
-                // partial scissor active, which would retain stale silhouettes.
-                render.GLDepthMask(true);
-                bool scissorWasActive;
-                bool scissorStateKnown = TryGetScissorStackState(render, out scissorWasActive);
-                restoreScissor = scissorWasActive;
-                if (scissorStateKnown)
-                {
-                    render.GlScissorFlag(false);
-                    scissorAdjusted = true;
-                }
                 render.ClearFrameBuffer(
                     buildFramebuffer,
                     new float[] { 1f, 1f, 1f, 1f },
@@ -1914,6 +1069,7 @@ void main()
                     true);
 
                 render.GLEnableDepthTest();
+                render.GLDepthMask(true);
                 render.GlToggleBlend(false, EnumBlendMode.Standard);
                 render.GlDisableCullFace();
 
@@ -1922,135 +1078,50 @@ void main()
                 render.PMatrix.Push(ToDoubleMatrix(lightProjection));
                 projectionPushed = true;
 
-                // Match Vintage Story's shadow-stage shader selection. On renderers
-                // using SSBOs, the engine deliberately switches attachments/items to
-                // the NoSSBOs chunk shader before drawing entity geometry.
-                // Use Vintage Story's native programs backed by the repository's
-                // shaders/chunkshadowmap.* and shaders/shadowmapentityanimated.*.
-                // This preserves engine includes, animation UBOs and SSBO variants.
-                EnumShaderProgram chunkShadowProgram = EnumShaderProgram.Chunkshadowmap;
-                blockProgram = render.GetEngineShader(chunkShadowProgram);
+                // The native renderer uses Chunkshadowmap while DoRender3DOpaque()
+                // prepares the model matrix and draws held items/attachments. It then
+                // switches to Shadowmapentityanimated for the skinned body mesh.
+                blockProgram = render.GetEngineShader(EnumShaderProgram.Chunkshadowmap);
                 entityProgram = render.GetEngineShader(EnumShaderProgram.Shadowmapentityanimated);
                 if (blockProgram == null)
-                    throw new InvalidOperationException(
-                        "Vintage Story did not provide Chunkshadowmap (the 0.6.10 Native attachment pass).");
+                    throw new InvalidOperationException("Vintage Story did not provide Chunkshadowmap.");
+                if (entityProgram == null)
+                    throw new InvalidOperationException("Vintage Story did not provide Shadowmapentityanimated.");
 
-                int entityAtlasTextureId;
-                int entityAtlasPageCount;
-                string entityAtlasFailure;
-                bool entityAtlasReady = TryGetEntityAtlasTextureInfo(
-                    out entityAtlasTextureId, out entityAtlasPageCount, out entityAtlasFailure);
-                // Keep the engine's existing entity-atlas binding, as in 0.6.10.
-                // The lookup remains diagnostic only; do not replace entityTex here.
-                bool entityCaptureEnabled = entityProgram != null;
+                ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);
+                // Vintage Story keeps one engine shader active at a time. The block
+                // uniforms are now configured, so release Chunkshadowmap before
+                // activating Shadowmapentityanimated for the skinned entity pass.
+                blockProgram.Stop();
+                entityProgram.Use();
+                entityProgram.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
+                entityProgram.Uniform("addRenderFlags", 0);
+                // RenderEntitySilhouettes starts with Chunkshadowmap for attachments.
+                // Do not leave the animated shader active while it switches programs.
+                entityProgram.Stop();
 
-                if (entityCaptureEnabled)
-                {
-                    ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);
-                    // Vintage Story keeps one engine shader active at a time. The block
-                    // uniforms are now configured, so release Chunkshadowmap before
-                    // activating Shadowmapentityanimated for the skinned entity pass.
-                    blockProgram.Stop();
-                    entityProgram.Use();
-                    // Preserve the texture state used by the known-visible 0.6.10
-                    // renderer path. Do not overwrite entityTex during this capture.
-                    entityProgram.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
-                    entityProgram.Uniform("addRenderFlags", 0);
-                    // RenderEntitySilhouettes starts with Chunkshadowmap for attachments.
-                    // Do not leave the animated shader active while it switches programs.
-                    entityProgram.Stop();
-
-                    bool localPlayerRendered;
-                    bool allEntityCastersSucceeded;
-                    int renderedEntities = RenderEntitySilhouettes(
-                        player, entityProgram, blockProgram, renderDeltaTime,
-                        out localPlayerRendered, out allEntityCastersSucceeded);
-                    diagnosticEntityCasters = renderedEntities;
-                    if ((!localPlayerRendered || !allEntityCastersSucceeded)
-                        && !_loggedNativePartialCapture)
-                    {
-                        _api.Logger.Warning(
-                            "[CARL Shadows] Native capture is publishing the available casters despite a partial entity render (local player rendered: {0}, all casters succeeded: {1}).",
-                            localPlayerRendered, allEntityCastersSucceeded);
-                        _loggedNativePartialCapture = true;
-                    }
-                    if (!_loggedNativeEntityCount)
-                    {
-                        _api.Logger.Notification(
-                            "[CARL Shadows] Animated entity silhouette casters rendered: {0} (limit {1}); attachment shader={2}, UseSSBOs={3}, engine atlas lookup ready={4}, pages={5}, textureId={6}.",
-                            renderedEntities, MaxEntityShadows, chunkShadowProgram,
-                            render.UseSSBOs, entityAtlasReady, entityAtlasPageCount, entityAtlasTextureId);
-                        _loggedNativeEntityCount = true;
-                    }
-                }
-                else if (!_loggedNativeEntityUnavailable)
-                {
-                    string skipReason = "Shadowmapentityanimated shader is unavailable.";
-                    _api.Logger.Warning(
-                        "[CARL Shadows] Entity silhouettes skipped ({0}); continuing native capture with {1} cached block casters.",
-                        skipReason, _blockShadowCasters.Count);
-                    _loggedNativeEntityUnavailable = true;
-                }
-
-                // Entity preparation can change uniforms on the shared Chunkshadowmap
-                // program. Configure it again whether entity rendering ran or was
-                // skipped, then always rasterize cached block silhouettes.
-                ConfigureChunkShadowProgram(blockProgram, lightViewProjection, renderOrigin, render);
-                int renderedBlockMeshes;
-                int skippedBlockMeshes;
-                DrawBlockShadowCasters(
-                    blockProgram, renderOrigin, render,
-                    out renderedBlockMeshes, out skippedBlockMeshes);
-                diagnosticBlockDraws = renderedBlockMeshes;
-                diagnosticBlockSkips = skippedBlockMeshes;
-                if (!_loggedNativeBlockRasterProbe && _blockShadowCasters.Count > 0)
+                int renderedEntities = RenderEntitySilhouettes(
+                    player, entityProgram, blockProgram, renderDeltaTime);
+                if (!_loggedNativeEntityCount)
                 {
                     _api.Logger.Notification(
-                        "[CARL Shadows] Native block raster probe: cached={0}, mesh draw calls={1}, skipped without geometry={2}.",
-                        _blockShadowCasters.Count, renderedBlockMeshes, skippedBlockMeshes);
-                    _loggedNativeBlockRasterProbe = true;
+                        "[CARL Shadows] Animated entity silhouette casters rendered: {0} (limit {1}).",
+                        renderedEntities, MaxEntityShadows);
+                    _loggedNativeEntityCount = true;
                 }
+
+                // The entity preparation renderer may have changed uniforms on the
+                // shared Chunkshadowmap program. Restore the complete light-pass state
+                // before drawing cached block meshes.
+                ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);
+                DrawBlockShadowCasters(blockProgram, camera, render);
                 blockProgram.Stop();
 
-                // Compare this capture with the previous committed map. Matrix movement
-                // is reported separately from actual player/camera/sun movement so camera
-                // bob can be distinguished from a changing light-space projection.
-                double diagnosticMatrixDelta = 0.0;
-                double diagnosticAnchorDelta = 0.0;
-                double diagnosticCameraDelta = 0.0;
-                double diagnosticSunDelta = 0.0;
-                if (_enableNativeDiagnostics && _nativeDiagHasPreviousCapture)
-                {
-                    for (int i = 0; i < 16; i++)
-                    {
-                        diagnosticMatrixDelta = Math.Max(
-                            diagnosticMatrixDelta,
-                            Math.Abs(lightViewProjection[i] - _lastLightViewProjection[i]));
-                    }
-                    double adx = stableShadowAnchor.X - _nativeDiagPreviousAnchorX;
-                    double ady = stableShadowAnchor.Y - _nativeDiagPreviousAnchorY;
-                    double adz = stableShadowAnchor.Z - _nativeDiagPreviousAnchorZ;
-                    diagnosticAnchorDelta = Math.Sqrt(adx * adx + ady * ady + adz * adz);
-                    double cdx = renderOrigin.X - _nativeDiagPreviousCameraX;
-                    double cdy = renderOrigin.Y - _nativeDiagPreviousCameraY;
-                    double cdz = renderOrigin.Z - _nativeDiagPreviousCameraZ;
-                    diagnosticCameraDelta = Math.Sqrt(cdx * cdx + cdy * cdy + cdz * cdz);
-                    double sdx = sunX - _nativeDiagPreviousSunX;
-                    double sdy = sunY - _nativeDiagPreviousSunY;
-                    double sdz = sunZ - _nativeDiagPreviousSunZ;
-                    diagnosticSunDelta = Math.Sqrt(sdx * sdx + sdy * sdy + sdz * sdz);
-                }
-
                 // Save the exact camera origin paired with this map. The player/camera
-                // can move before the next 33 ms map refresh; the receiver shader compensates.
-                _shadowMapOriginX = renderOrigin.X;
-                _shadowMapOriginY = renderOrigin.Y;
-                _shadowMapOriginZ = renderOrigin.Z;
-                if (!_loggedNativeShadowReady)
-                {
-                    _api.Logger.Notification(
-                        "[CARL Shadows] Native capture origin uses CameraPos (CameraMatrixOriginf local origin).");
-                }
+                // can move before the next 66 ms update; the receiver shader compensates.
+                _shadowMapCameraX = camera.X;
+                _shadowMapCameraY = camera.Y;
+                _shadowMapCameraZ = camera.Z;
                 for (int i = 0; i < 16; i++)
                     _lastLightViewProjection[i] = lightViewProjection[i];
                 // Publish only after a complete capture. A failed refresh keeps
@@ -2061,60 +1132,16 @@ void main()
                 _nativeShadowMapValid = true;
                 _shadowMapSunY = sunY;
 
-                if (_enableNativeDiagnostics)
-                {
-                    long elapsedTicks = Math.Max(0L, Stopwatch.GetTimestamp() - diagnosticCaptureStartTicks);
-                    _nativeDiagCaptureSuccesses++;
-                    _nativeDiagTotalCaptureTicks += elapsedTicks;
-                    _nativeDiagLastCaptureTicks = elapsedTicks;
-                    _nativeDiagMaxCaptureTicks = Math.Max(_nativeDiagMaxCaptureTicks, elapsedTicks);
-                    _nativeDiagLastCaptureIntervalMs = _nativeDiagLastSuccessMs == 0
-                        ? 0 : Math.Max(0, now - _nativeDiagLastSuccessMs);
-                    _nativeDiagLastSuccessMs = now;
-                    _nativeDiagEntityCasters = diagnosticEntityCasters;
-                    _nativeDiagBlockDraws = diagnosticBlockDraws;
-                    _nativeDiagBlockSkips = diagnosticBlockSkips;
-                    _nativeDiagActiveDepthTextureId = _silhouetteFramebuffer.DepthTextureId;
-                    _nativeDiagBuildDepthTextureId = _silhouetteFramebufferBuild.DepthTextureId;
-                    _nativeDiagMatrixDelta = diagnosticMatrixDelta;
-                    _nativeDiagAnchorDelta = diagnosticAnchorDelta;
-                    _nativeDiagCameraDelta = diagnosticCameraDelta;
-                    _nativeDiagSunDelta = diagnosticSunDelta;
-                    _nativeDiagPreviousAnchorX = stableShadowAnchor.X;
-                    _nativeDiagPreviousAnchorY = stableShadowAnchor.Y;
-                    _nativeDiagPreviousAnchorZ = stableShadowAnchor.Z;
-                    _nativeDiagPreviousCameraX = renderOrigin.X;
-                    _nativeDiagPreviousCameraY = renderOrigin.Y;
-                    _nativeDiagPreviousCameraZ = renderOrigin.Z;
-                    _nativeDiagPreviousSunX = sunX;
-                    _nativeDiagPreviousSunY = sunY;
-                    _nativeDiagPreviousSunZ = sunZ;
-                    _nativeDiagHasPreviousCapture = true;
-                    _nativeDiagLastFailure = "none";
-                }
-
                 if (!_loggedNativeShadowReady)
                 {
                     _api.Logger.Notification(
-                        "[CARL Shadows] Native silhouette pass active: {0} + alpha-tested block meshes; {1} block casters cached.",
-                        _loggedNativeEntityCount ? "animated entity meshes" : "block-only entity-atlas fallback",
+                        "[CARL Shadows] Native silhouette pass active: engine animated entity mesh + alpha-tested block meshes; {0} block casters cached.",
                         _blockShadowCasters.Count);
                     _loggedNativeShadowReady = true;
                 }
             }
             catch (Exception exception)
             {
-                if (_enableNativeDiagnostics)
-                {
-                    _nativeDiagCaptureFailures++;
-                    _nativeDiagLastFailure = "capture " + exception.GetType().Name + ": " + exception.Message;
-                }
-                if (exception.Message != null && exception.Message.IndexOf(
-                    "disposed shader", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    NotifyShaderReload();
-                }
-
                 // The build target is disposable; the active texture still contains
                 // the last successful capture and remains valid for the receiver.
                 if (!_loggedNativeShadowFailure)
@@ -2139,11 +1166,6 @@ void main()
                 try { render.GlViewport(0, 0, previousWidth, previousHeight); } catch { }
                 try
                 {
-                    if (scissorAdjusted) render.GlScissorFlag(restoreScissor);
-                }
-                catch { }
-                try
-                {
                     render.GLDepthMask(true);
                     render.GlToggleBlend(false, EnumBlendMode.Standard);
                     render.GlEnableCullFace();
@@ -2153,79 +1175,10 @@ void main()
             }
         }
 
-        private void LogNativeDiagnostics(
-            EntityPlayer player,
-            long now,
-            float sunX,
-            float sunY,
-            float sunZ)
-        {
-            if (!_enableNativeDiagnostics || player == null
-                || now - _nativeDiagLastReportMs < 1500) return;
-
-            long reportInterval = _nativeDiagLastReportMs == 0
-                ? 1500 : Math.Max(1, now - _nativeDiagLastReportMs);
-            _nativeDiagLastReportMs = now;
-
-            double averageCaptureMs = _nativeDiagCaptureSuccesses == 0
-                ? 0.0
-                : (_nativeDiagTotalCaptureTicks * 1000.0)
-                    / Stopwatch.Frequency / _nativeDiagCaptureSuccesses;
-            double lastCaptureMs = (_nativeDiagLastCaptureTicks * 1000.0) / Stopwatch.Frequency;
-            double maxCaptureMs = (_nativeDiagMaxCaptureTicks * 1000.0) / Stopwatch.Frequency;
-            long mapAgeMs = _nativeDiagLastSuccessMs == 0
-                ? -1 : Math.Max(0, now - _nativeDiagLastSuccessMs);
-            bool sampledCurrentMap = _nativeDiagLastSampledTextureId > 0
-                && _nativeDiagLastSampledTextureId == _nativeDiagActiveDepthTextureId;
-
-            _api.Logger.Notification(
-                "[CARL Shadows][NATIVE-DIAG] windowMs={0} captures(attempt/ok/fail)={1}/{2}/{3} receiver(draw/skip/fail)={4}/{5}/{6} captureMs(last/avg/max)={7:F2}/{8:F2}/{9:F2} mapAgeMs={10} refreshMs={11} depthTex(active/build/sampled)={12}/{13}/{14} sampleIsActive={15} casters(entity/blockDraw/blockSkip/cache)={16}/{17}/{18}/{19} delta(matrix/anchor/camera/sun)={20:F6}/{21:F4}/{22:F4}/{23:F6} receiverCameraOffset={24:F4} player=({25:F2},{26:F2},{27:F2}) camera=({28:F2},{29:F2},{30:F2}) sun=({31:F4},{32:F4},{33:F4}) debugMask={34} lastFailure={35} receiverSkip={36}.",
-                reportInterval,
-                _nativeDiagCaptureAttempts, _nativeDiagCaptureSuccesses, _nativeDiagCaptureFailures,
-                _nativeDiagReceiverDraws, _nativeDiagReceiverSkips, _nativeDiagReceiverFailures,
-                lastCaptureMs, averageCaptureMs, maxCaptureMs, mapAgeMs,
-                _nativeDiagLastCaptureIntervalMs,
-                _nativeDiagActiveDepthTextureId, _nativeDiagBuildDepthTextureId,
-                _nativeDiagLastSampledTextureId, sampledCurrentMap,
-                _nativeDiagEntityCasters, _nativeDiagBlockDraws, _nativeDiagBlockSkips,
-                _blockShadowCasters.Count,
-                _nativeDiagMatrixDelta, _nativeDiagAnchorDelta,
-                _nativeDiagCameraDelta, _nativeDiagSunDelta,
-                _nativeDiagReceiverCameraOffset,
-                player.Pos.X, player.Pos.Y, player.Pos.Z,
-                player.CameraPos.X, player.CameraPos.Y, player.CameraPos.Z,
-                sunX, sunY, sunZ, _nativeDebugView,
-                _nativeDiagLastFailure, _nativeDiagLastReceiverSkip);
-
-            string diagnosticStatus = String.Format(
-                "CAPTURAS: {0}/{1} OK, {2} falhas | RECEPTOR: {3} desenhos, {4} ignorados, {5} erros\n"
-                + "CASTERS: {6} entidades, {7} blocos (+{8} sem malha) | MAPA válido={9}, textura amostrada={10}\n"
-                + "RECEPTOR shader={11}, malha={12} | debug magenta={13}\n"
-                + "Última falha: {14}\nMotivo do último skip: {15}",
-                _nativeDiagCaptureSuccesses, _nativeDiagCaptureAttempts, _nativeDiagCaptureFailures,
-                _nativeDiagReceiverDraws, _nativeDiagReceiverSkips, _nativeDiagReceiverFailures,
-                _nativeDiagEntityCasters, _nativeDiagBlockDraws, _nativeDiagBlockSkips,
-                _nativeShadowMapValid, sampledCurrentMap,
-                _silhouetteReceiverProgram != null, _silhouetteReceiverMesh != null,
-                _nativeDebugView, _nativeDiagLastFailure, _nativeDiagLastReceiverSkip);
-            try { _nativeDiagnosticsUi?.Invoke(diagnosticStatus); } catch { }
-
-            // The counters above describe the just-finished window; keep the last
-            // successful map details while resetting only interval counters.
-            _nativeDiagCaptureAttempts = 0;
-            _nativeDiagCaptureSuccesses = 0;
-            _nativeDiagCaptureFailures = 0;
-            _nativeDiagReceiverDraws = 0;
-            _nativeDiagReceiverSkips = 0;
-            _nativeDiagReceiverFailures = 0;
-            _nativeDiagTotalCaptureTicks = 0;
-            _nativeDiagMaxCaptureTicks = 0;
-        }
-
         private void ConfigureChunkShadowProgram(
             IShaderProgram blockProgram,
             float[] lightViewProjection,
-            Vec3d renderOrigin,
+            Vec3d camera,
             IRenderAPI render)
         {
             blockProgram.Use();
@@ -2235,7 +1188,7 @@ void main()
             blockProgram.Uniform(
                 "subpixelPaddingY", _api.BlockTextureAtlas.SubPixelPaddingY);
             blockProgram.Uniform("playerpos",
-                (float)renderOrigin.X, (float)renderOrigin.Y, (float)renderOrigin.Z);
+                (float)camera.X, (float)camera.Y, (float)camera.Z);
             blockProgram.Uniform("windWaveIntensity", render.ShaderUniforms.WindWaveIntensity);
             blockProgram.Uniform("windWaveCounter", render.ShaderUniforms.WindWaveCounter);
             blockProgram.Uniform("windWaveCounterHighFreq", render.ShaderUniforms.WindWaveCounterHighFreq);
@@ -2254,46 +1207,29 @@ void main()
 
         private void DrawBlockShadowCasters(
             IShaderProgram blockProgram,
-            Vec3d renderOrigin,
-            IRenderAPI render,
-            out int renderedMeshes,
-            out int skippedWithoutGeometry)
+            Vec3d camera,
+            IRenderAPI render)
         {
-            renderedMeshes = 0;
-            skippedWithoutGeometry = 0;
             for (int i = 0; i < _blockShadowCasters.Count; i++)
             {
                 BlockShadowCaster caster = _blockShadowCasters[i];
-                if (caster.Block == null)
-                {
-                    skippedWithoutGeometry++;
-                    continue;
-                }
+                if (caster.Block == null) continue;
 
                 MultiTextureMeshRef mesh;
                 if (!_blockShadowMeshes.TryGetValue(caster.Block.Id, out mesh) || mesh == null)
                 {
                     MeshData blockMeshData = _api.TesselatorManager.GetDefaultBlockMesh(caster.Block);
-                    if (blockMeshData == null || blockMeshData.VerticesCount <= 0)
-                    {
-                        skippedWithoutGeometry++;
-                        continue;
-                    }
+                    if (blockMeshData == null || blockMeshData.VerticesCount <= 0) continue;
                     mesh = render.UploadMultiTextureMesh(blockMeshData);
-                    if (mesh == null)
-                    {
-                        skippedWithoutGeometry++;
-                        continue;
-                    }
+                    if (mesh == null) continue;
                     _blockShadowMeshes[caster.Block.Id] = mesh;
                 }
 
                 blockProgram.Uniform("origin",
-                    (float)(caster.X - renderOrigin.X),
-                    (float)(caster.Y - renderOrigin.Y),
-                    (float)(caster.Z - renderOrigin.Z));
+                    (float)(caster.X - camera.X),
+                    (float)(caster.Y - camera.Y),
+                    (float)(caster.Z - camera.Z));
                 render.RenderMultiTextureMesh(mesh, "tex2d");
-                renderedMeshes++;
             }
         }
 
@@ -2301,20 +1237,15 @@ void main()
             EntityPlayer localPlayer,
             IShaderProgram shadowProgram,
             IShaderProgram preparationProgram,
-            float deltaTime,
-            out bool localPlayerRendered,
-            out bool allCastersSucceeded)
+            float deltaTime)
         {
-            localPlayerRendered = false;
-            allCastersSucceeded = true;
             IClientWorldAccessor clientWorld = _api.World as IClientWorldAccessor;
             if (clientWorld == null || localPlayer == null) return 0;
 
-            Vec3d renderOrigin = new Vec3d(
-                localPlayer.CameraPos.X, localPlayer.CameraPos.Y, localPlayer.CameraPos.Z);
+            Vec3d camera = localPlayer.CameraPos;
             double searchRadius = GridRadius + 12.0;
             Entity[] nearby = clientWorld.GetEntitiesAround(
-                renderOrigin,
+                new Vec3d(camera.X, camera.Y, camera.Z),
                 (float)searchRadius,
                 48f);
 
@@ -2397,12 +1328,10 @@ void main()
                     renderPhase = "animated body renderer";
                     renderer.DoRender3DOpaqueBatched(renderDelta, true);
                     shadowProgram.Stop();
-                    if (isLocalPlayer) localPlayerRendered = true;
                     rendered++;
                 }
                 catch (Exception exception)
                 {
-                    allCastersSucceeded = false;
                     try
                     {
                         _api.Render.GLDepthMask(true);
@@ -2426,30 +1355,10 @@ void main()
             return rendered;
         }
 
-        private bool DrawNativeShadowReceiver(EntityPlayer player, IRenderAPI render)
+        private void DrawNativeShadowReceiver(EntityPlayer player, IRenderAPI render)
         {
             if (_silhouetteReceiverProgram == null || _silhouetteReceiverMesh == null
-                || _silhouetteFramebuffer == null || !_nativeShadowMapValid)
-            {
-                if (_enableNativeDiagnostics)
-                {
-                    _nativeDiagReceiverSkips++;
-                    _nativeDiagLastReceiverSkip = "shader=" + (_silhouetteReceiverProgram != null)
-                        + ",mesh=" + (_silhouetteReceiverMesh != null)
-                        + ",framebuffer=" + (_silhouetteFramebuffer != null)
-                        + ",mapValid=" + _nativeShadowMapValid;
-                }
-                if (!_loggedNativeReceiverSkip)
-                {
-                    _api.Logger.Warning(
-                        "[CARL Shadows] Native receiver skipped: shader={0}, mesh={1}, framebuffer={2}, mapValid={3}.",
-                        _silhouetteReceiverProgram != null, _silhouetteReceiverMesh != null,
-                        _silhouetteFramebuffer != null, _nativeShadowMapValid);
-                    _loggedNativeReceiverSkip = true;
-                }
-                _nativeReceiverDrawFailed = true;
-                return false;
-            }
+                || _silhouetteFramebuffer == null || !_nativeShadowMapValid) return;
 
             IShaderProgram program = _silhouetteReceiverProgram;
             try
@@ -2465,76 +1374,30 @@ void main()
                 program.UniformMatrix("modelMatrix", model);
                 program.UniformMatrix("lightViewProjection", _lastLightViewProjection);
                 program.Uniform("shadowOriginOffset",
-                    (float)(player.CameraPos.X - _shadowMapOriginX),
-                    (float)(player.CameraPos.Y - _shadowMapOriginY),
-                    (float)(player.CameraPos.Z - _shadowMapOriginZ));
+                    (float)(player.CameraPos.X - _shadowMapCameraX),
+                    (float)(player.CameraPos.Y - _shadowMapCameraY),
+                    (float)(player.CameraPos.Z - _shadowMapCameraZ));
                 program.Uniform("shadowOpacity", Math.Min(0.80f, _shadowOpacity * 1.35f));
-                program.Uniform("voxelShadowOpacity", _shadowOpacity);
                 program.Uniform("shadowTexelSize",
                     1f / ShadowMapResolution, 1f / ShadowMapResolution);
-                // Use the depth comparison from the known-visible 0.6.10 receiver.
+                // Smaller bias keeps the projected silhouette attached to the
+                // receiving surface instead of appearing detached above the floor.
                 float mapSunY = float.IsNaN(_shadowMapSunY) ? 0.5f : _shadowMapSunY;
                 float depthBias = 0.00025f
                     + (1f - Math.Max(0f, Math.Min(1f, mapSunY))) * 0.00025f;
                 program.Uniform("depthBias", depthBias);
-                program.Uniform("nativeDebugView", _nativeDebugView ? 1 : 0);
-                if (!_loggedNativeBiasProbe)
-                {
-                    _api.Logger.Notification(
-                        "[CARL Shadows] Native receiver baseline: uniform PCF 3x3, depth bias={0:F6}, receiver offset={1:F3}.",
-                        depthBias, SilhouetteReceiverHeightOffset);
-                    _loggedNativeBiasProbe = true;
-                }
                 program.BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0);
-                if (_enableNativeDiagnostics)
-                {
-                    _nativeDiagLastSampledTextureId = _silhouetteFramebuffer.DepthTextureId;
-                    double cameraDx = player.CameraPos.X - _shadowMapOriginX;
-                    double cameraDy = player.CameraPos.Y - _shadowMapOriginY;
-                    double cameraDz = player.CameraPos.Z - _shadowMapOriginZ;
-                    _nativeDiagReceiverCameraOffset = Math.Sqrt(
-                        cameraDx * cameraDx + cameraDy * cameraDy + cameraDz * cameraDz);
-                }
 
                 render.GLEnableDepthTest();
                 render.GLDepthMask(false);
                 render.GlToggleBlend(true, EnumBlendMode.Standard);
                 render.RenderMesh(_silhouetteReceiverMesh);
-                if (_enableNativeDiagnostics)
-                {
-                    _nativeDiagReceiverDraws++;
-                    _nativeDiagLastReceiverSkip = "none";
-                }
-                if (!_loggedNativeReceiverDrawn)
-                {
-                    _api.Logger.Notification(
-                        "[CARL Shadows] Native receiver mesh submitted to the camera-relative world pass.");
-                    _loggedNativeReceiverDrawn = true;
-                }
                 render.GlToggleBlend(false, EnumBlendMode.Standard);
                 render.GLDepthMask(true);
                 program.Stop();
-                _nativeReceiverDrawFailed = false;
-                return true;
             }
             catch (Exception exception)
             {
-                if (_enableNativeDiagnostics)
-                {
-                    _nativeDiagReceiverFailures++;
-                    _nativeDiagLastFailure = "receiver " + exception.GetType().Name + ": " + exception.Message;
-                }
-                if (exception.Message != null && exception.Message.IndexOf(
-                    "disposed shader", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    // This catch handles the error locally; without invalidating the
-                    // stale program, OnRenderFrame never sees it and cannot rebuild it.
-                    // Keep the last valid depth map and recreate the receiver next frame.
-                    NotifyShaderReload();
-                    _api.Logger.Warning(
-                        "[CARL Shadows] Receiver shader was disposed; rebuilding it on the next render frame while preserving the last valid depth map.");
-                }
-
                 try
                 {
                     render.GlToggleBlend(false, EnumBlendMode.Standard);
@@ -2550,8 +1413,6 @@ void main()
                         exception.Message);
                     _loggedNativeShadowFailure = true;
                 }
-                _nativeReceiverDrawFailed = true;
-                return false;
             }
         }
 
@@ -2618,27 +1479,8 @@ void main()
         private void FinishTerrainShadowBuild(TerrainBuildState build)
         {
             long meshStart = Stopwatch.GetTimestamp();
-            if (!_loggedVoxelMaskProbe)
-            {
-                int activeVoxelCells = 0;
-                float maximumVoxelMask = 0f;
-                for (int i = 0; i < build.RawShadowMask.Length; i++)
-                {
-                    float value = build.RawShadowMask[i];
-                    if (value > 0.001f) activeVoxelCells++;
-                    maximumVoxelMask = Math.Max(maximumVoxelMask, value);
-                }
-                _api.Logger.Notification(
-                    "[CARL Shadows] Voxel receiver mask probe: enabled={0}, active cells={1}/{2}, max strength={3:F3}.",
-                    _useVoxelTerrainShadows, activeVoxelCells,
-                    build.RawShadowMask.Length, maximumVoxelMask);
-                _loggedVoxelMaskProbe = true;
-            }
-
-            // Build the standalone voxel mesh whenever Voxel is enabled. It is
-            // drawn only if the Native receiver cannot complete a draw, avoiding
-            // duplicate overlays while guaranteeing an actual fallback path.
-            MeshData meshData = _useVoxelTerrainShadows ? BuildTerrainMesh(build) : null;
+            MeshData meshData = _useVoxelTerrainShadows
+                ? BuildTerrainMesh(build) : null;
             MeshData receiverData = _useNativeSilhouetteShadows
                 ? BuildSilhouetteReceiverMesh(build) : null;
             MeshRef newMesh = null;
@@ -2677,14 +1519,6 @@ void main()
             MeshRef previousReceiverMesh = _silhouetteReceiverMesh;
             _terrainShadowMesh = newMesh;
             _silhouetteReceiverMesh = newReceiverMesh;
-            if (!_loggedNativeReceiverMeshReady)
-            {
-                _api.Logger.Notification(
-                    "[CARL Shadows] Native receiver mesh uploaded: available={0}, cells={1}, receiver height offset={2:F3}.",
-                    _silhouetteReceiverMesh != null, GridSize * GridSize,
-                    SilhouetteReceiverHeightOffset);
-                _loggedNativeReceiverMeshReady = true;
-            }
             build.BlockCasters.Sort((a, b) =>
             {
                 double ax = a.X + 0.5 - (build.OriginX + GridRadius);
@@ -2741,10 +1575,7 @@ void main()
             data.RgbaStatic = true;
             data.IndicesStatic = true;
 
-            float[] voxelMask = _useVoxelTerrainShadows
-                ? SoftenShadowMask(build.RawShadowMask, build.SurfaceHeights)
-                : null;
-            byte[] color = new byte[] { 0, 3, 2, 255 };
+            byte[] color = new byte[] { 2, 3, 2, 255 };
             for (int z = 0; z < GridSize; z++)
             {
                 for (int x = 0; x < GridSize; x++)
@@ -2754,15 +1585,12 @@ void main()
                     float edgeDistance = Math.Min(
                         Math.Min(x, GridSize - 1 - x),
                         Math.Min(z, GridSize - 1 - z));
-                    float edgeFade = SmoothStep(0f, 3f, edgeDistance);
-                    color[0] = voxelMask == null ? (byte)0 : (byte)Math.Max(0, Math.Min(255,
-                        (int)Math.Round(voxelMask[index] * 255f)));
                     color[3] = (byte)Math.Max(0, Math.Min(255,
-                        (int)Math.Round(edgeFade * 255f)));
+                        (int)Math.Round(SmoothStep(0f, 3f, edgeDistance) * 255f)));
 
                     float x0 = x;
                     float z0 = z;
-                    float y = build.SurfaceHeights[index] + SilhouetteReceiverHeightOffset - (float)build.OriginY;
+                    float y = build.SurfaceHeights[index] + 0.075f - (float)build.OriginY;
                     data.AddVertex(x0, y, z0, 0f, 0f, color);
                     data.AddVertex(x0, y, z0 + 1f, 0f, 0f, color);
                     data.AddVertex(x0 + 1f, y, z0 + 1f, 0f, 0f, color);
@@ -2812,7 +1640,7 @@ void main()
                     // so cell coordinates are local 0..GridSize, not centered.
                     float x0 = x;
                     float z0 = z;
-                    float surfaceY = build.SurfaceHeights[cellIndex] + VoxelReceiverHeightOffset
+                    float surfaceY = build.SurfaceHeights[cellIndex] + 0.045f
                         - (float)build.OriginY;
 
                     data.AddVertex(x0, surfaceY, z0, 0f, 0f, vertexColor);
@@ -2942,6 +1770,7 @@ void main()
                 Entity entity = candidates[entityIndex];
                 bool isLocalPlayer = ReferenceEquals(entity, localPlayerEntity);
                 if (entity == null || entity.Pos == null
+                    || (!entity.IsRendered && !isLocalPlayer)
                     || (!entity.IsCreature && !isLocalPlayer)) continue;
                 if (entity.Pos.Dimension != 0) continue;
 
@@ -3679,13 +2508,6 @@ void main()
 
             MeshRef previousMesh = _entityShadowMesh;
             _entityShadowMesh = newMesh;
-            if (!_loggedVoxelEntityShadowReady)
-            {
-                _api.Logger.Notification(
-                    "[CARL Shadows] Voxel entity shadow mesh uploaded: projected parts={0}.",
-                    polygons.Count);
-                _loggedVoxelEntityShadowReady = true;
-            }
             _entityMeshOriginX = originX;
             _entityMeshOriginY = originY;
             _entityMeshOriginZ = originZ;
@@ -3905,16 +2727,10 @@ void main()
                 bool isReceiverBlock = cellX == worldX
                     && cellY == receiverBlockY
                     && cellZ == worldZ;
-                if (!isReceiverBlock && block != null && block.Id != 0)
+                if (!isReceiverBlock && block != null && block.Id != 0
+                    && !IsMeshSilhouetteBlock(block))
                 {
-                    double rayX = startX + sunX * travelled - cellX;
-                    double rayY = startY + sunY * travelled - cellY;
-                    double rayZ = startZ + sunZ * travelled - cellZ;
-                    if (IsBlockVolumeOccludingRay(
-                        blocks, block, cellX, cellY, cellZ, rayX, rayY, rayZ))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
 
                 double next = Math.Min(maxX, Math.Min(maxY, maxZ));
@@ -3942,87 +2758,6 @@ void main()
             }
 
             return false;
-        }
-
-        private bool IsBlockVolumeOccludingRay(
-            IBlockAccessor blocks,
-            Block block,
-            int cellX,
-            int cellY,
-            int cellZ,
-            double localX,
-            double localY,
-            double localZ)
-        {
-            // Cross-shaped plants have no useful collision volume. Test their two
-            // diagonal planes instead of treating them as a fully occupied cube.
-            switch (block.DrawType)
-            {
-                case EnumDrawType.Cross:
-                case EnumDrawType.CrossAndSnowlayer:
-                case EnumDrawType.CrossAndSnowlayer_2:
-                case EnumDrawType.CrossAndSnowlayer_3:
-                case EnumDrawType.CrossAndSnowlayer_4:
-                    const double crossHalfThickness = 0.055;
-                    return Math.Abs(localX - localZ) <= crossHalfThickness
-                        || Math.Abs(localX + localZ - 1.0) <= crossHalfThickness;
-            }
-
-            bool isMeshCaster = IsMeshSilhouetteBlock(block);
-            // Most terrain blocks are one full cube. Resolve that common case from
-            // the cached shape without calling GetCollisionBoxes for every ray hit.
-            Cuboidf[] collisionBoxes = block.CollisionBoxes;
-            if (collisionBoxes != null && collisionBoxes.Length == 1)
-            {
-                Cuboidf onlyBox = collisionBoxes[0];
-                if (onlyBox != null
-                    && onlyBox.X1 <= 0.0005f && onlyBox.Y1 <= 0.0005f && onlyBox.Z1 <= 0.0005f
-                    && onlyBox.X2 >= 0.9995f && onlyBox.Y2 >= 0.9995f && onlyBox.Z2 >= 0.9995f)
-                {
-                    return true;
-                }
-            }
-
-            // A normal solid block with no explicit collision array keeps the
-            // original full-cell DDA behavior. Special models still get a query.
-            if ((collisionBoxes == null || collisionBoxes.Length == 0) && !isMeshCaster)
-                return true;
-
-            // Use collision volumes for JSON blocks, fences, slabs and other partial
-            // shapes. Only non-full cached shapes pay for the contextual lookup.
-            BlockPos position = new BlockPos(cellX, cellY, cellZ);
-            try
-            {
-                Cuboidf[] contextualBoxes = block.GetCollisionBoxes(blocks, position);
-                if (contextualBoxes != null && contextualBoxes.Length > 0)
-                    collisionBoxes = contextualBoxes;
-            }
-            catch
-            {
-                // Keep the cached CollisionBoxes array when contextual lookup is unavailable.
-            }
-
-            if (collisionBoxes != null && collisionBoxes.Length > 0)
-            {
-                const double epsilon = 0.0005;
-                for (int i = 0; i < collisionBoxes.Length; i++)
-                {
-                    Cuboidf box = collisionBoxes[i];
-                    if (box == null) continue;
-                    if (localX >= box.X1 - epsilon && localX <= box.X2 + epsilon
-                        && localY >= box.Y1 - epsilon && localY <= box.Y2 + epsilon
-                        && localZ >= box.Z1 - epsilon && localZ <= box.Z2 + epsilon)
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-
-            // Some foliage and JSON meshes intentionally have no collision boxes.
-            // Keep them as conservative voxel casters rather than silently omitting them.
-            return true;
         }
 
         private static float[] IdentityMatrix()
