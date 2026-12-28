@@ -370,9 +370,11 @@ public final class CarlShaderPatcher {
                     throw new IOException(particleShaders[i]
                             + " não importa " + fogInclude + "; interface de nevoeiro preservada");
                 }
-                // fogandlight owns the rgbaFog varying for this pass. Keeping a
-                // second declaration in the root produces a fragment compile error.
-                patched = removeFogColorDeclarationLines(patched, fragment ? "in" : "out");
+                // Keep the root rgbaFog declaration as a guaranteed fallback for
+                // Android's shader loader. The same stage macro guards the shared
+                // include declaration, so only the first declaration survives after
+                // include expansion. Removing the root declaration caused the Mali
+                // compiler to see rgbaFog as undeclared in particlesquad.vsh.
             }
             patchedSources[i] = guardFogColorDeclarations(patched);
         }
