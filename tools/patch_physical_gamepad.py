@@ -77,6 +77,7 @@ def patch(root: Path) -> None:
 
     # USB host capability is optional for devices without OTG. Standard Android HID
     # input continues to arrive through InputManager without requesting USB permission.
+    manifest_text = manifest.read_text(encoding="utf-8")
     app_anchor = '<application'
     if manifest_text.count(app_anchor) != 1:
         raise RuntimeError("Cannot find application manifest anchor")
