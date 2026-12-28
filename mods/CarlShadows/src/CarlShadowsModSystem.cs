@@ -29,8 +29,8 @@ namespace CarlShadows
         public int TerrainRefreshMs = 500;
         // Attempts to restore the game's vanilla sky only while Vintage Story's own shadow maps are enabled.
         public bool RestoreSkyForEngineShadows = false;
-        // 0 = disabled, 1 = classic procedural cloud sheet, 2 = volumetric ray march.
-        // Classic mode is the default because it is cheaper on mobile GPUs.
+        // 0 = original Vintage Story cloud renderer, 1 = CARL volumetric clouds.
+        // CARL volumetric clouds are the custom option and remain enabled by default.
         public int CloudRenderingMode = 1;
     }
 
@@ -116,7 +116,8 @@ namespace CarlShadows
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
                 ApplySkyRecoverySetting(config.RestoreSkyForEngineShadows);
 
-                // Independent fallback: native cloud passes stay untouched.
+                // Independent custom clouds. Mode 0 skips this renderer so Vintage Story
+                // can draw its own clouds; mode 1 draws CARL's volumetric clouds.
                 // Opaque 0.32 is after sky/sun and before opaque terrain.
                 try
                 {
@@ -198,7 +199,7 @@ namespace CarlShadows
             config.ShadowOpacity = Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
             config.NativeShadowRefreshMs = Math.Max(16, Math.Min(500, config.NativeShadowRefreshMs));
             config.TerrainRefreshMs = Math.Max(250, Math.Min(5000, config.TerrainRefreshMs));
-            config.CloudRenderingMode = Math.Max(0, Math.Min(2, config.CloudRenderingMode));
+            config.CloudRenderingMode = Math.Max(0, Math.Min(1, config.CloudRenderingMode));
         }
 
         private void OpenSettingsDialog()
@@ -517,11 +518,11 @@ namespace CarlShadows
                     ElementBounds.Fixed(70, 178, 520, 24))
 
                 .AddStaticText(
-                    "NUVENS ALTERNATIVAS DO CARL",
+                    "MODO DE NUVENS",
                     CairoFont.WhiteDetailText(),
                     ElementBounds.Fixed(18, 218, 350, 24))
                 .AddButton(
-                    "ALTERAR MODO",
+                    "ALTERNAR NUVENS",
                     OnCloudModeChanged,
                     ElementBounds.Fixed(18, 246, 155, 30),
                     EnumButtonStyle.Normal,
@@ -626,17 +627,14 @@ namespace CarlShadows
 
         private static string GetCloudModeText(int mode)
         {
-            switch (mode)
-            {
-                case 1: return "CLÁSSICAS — camada procedural 2D, mais leve";
-                case 2: return "VOLUMÉTRICAS — ray march 3D simplificado";
-                default: return "DESATIVADAS — usar somente as nuvens do jogo/mods";
-            }
+            return mode == 1
+                ? "CARL — NUVENS VOLUMÉTRICAS (RAY MARCH 3D)"
+                : "VINTAGE STORY — NUVENS NATIVAS";
         }
 
         private bool OnCloudModeChanged()
         {
-            _config.CloudRenderingMode = (_config.CloudRenderingMode + 1) % 3;
+            _config.CloudRenderingMode = (_config.CloudRenderingMode + 1) % 2;
             SingleComposer.GetDynamicText("cloudModeValue").SetNewText(
                 GetCloudModeText(_config.CloudRenderingMode));
             MarkChanged();
@@ -915,9 +913,9 @@ namespace CarlShadows
     }
 
     /// <summary>
-    /// Procedural cloud fallback independent from Vintage Story's native cloud
-    /// passes. Draws after sky/sun/moon and before opaque terrain so world geometry
-    /// stays in front. Mode 1 is a classic 2D sheet; mode 2 is a lightweight 3D march.
+    /// Optional CARL volumetric cloud renderer, independent from Vintage Story's
+    /// native cloud passes. Mode 0 leaves native clouds alone; mode 1 draws the
+    /// 3D ray-marched CARL cloud layer after sky/sun and before opaque terrain.
     /// </summary>
     internal sealed class CarlCloudRenderer : IRenderer
     {
@@ -939,7 +937,6 @@ uniform vec3 sunDirection;
 uniform float elapsedTime;
 uniform float cloudHeight;
 uniform float cloudOpacity;
-uniform int cloudMode;
 out vec4 fragColor;
 
 float hash21(vec2 p)
@@ -1012,26 +1009,6 @@ vec3 cloudColor()
     return mix(vec3(0.16, 0.19, 0.25), vec3(0.94, 0.95, 0.97), daylight);
 }
 
-void renderClassicClouds(vec3 ray)
-{
-    if (abs(ray.y) < 0.0001) discard;
-    float distanceToLayer = (cloudHeight - cameraPosition.y) / ray.y;
-    if (distanceToLayer <= 0.0 || distanceToLayer > 5200.0) discard;
-    vec3 worldPosition = cameraPosition + ray * distanceToLayer;
-    vec2 wind = vec2(elapsedTime * 0.010, elapsedTime * 0.006);
-    vec2 field = worldPosition.xz * 0.0025 + wind;
-    float broad = fbm2(field);
-    float detail = noise2(field * 3.4 + vec2(18.2, 6.7));
-    float cloudShape = broad * 0.82 + detail * 0.18;
-    float coverage = smoothstep(0.48, 0.68, cloudShape);
-    float distanceFade = 1.0 - smoothstep(2500.0, 5200.0, distanceToLayer);
-    float horizonFade = smoothstep(0.0005, 0.012, abs(ray.y));
-    float alpha = coverage * distanceFade * horizonFade * cloudOpacity;
-    if (alpha < 0.008) discard;
-    float lightAmount = clamp(0.78 + max(normalize(sunDirection).y, 0.0) * 0.22, 0.55, 1.0);
-    fragColor = vec4(cloudColor() * lightAmount, clamp(alpha, 0.0, 0.90));
-}
-
 void renderVolumetricClouds(vec3 ray)
 {
     float slabBottom = cloudHeight - 10.0;
@@ -1084,8 +1061,7 @@ void renderVolumetricClouds(vec3 ray)
 void main()
 {
     vec3 ray = getWorldRay();
-    if (cloudMode == 1) renderClassicClouds(ray);
-    else renderVolumetricClouds(ray);
+    renderVolumetricClouds(ray);
 }";
 
         private static int _programSequence;
@@ -1108,22 +1084,17 @@ void main()
         public CarlCloudRenderer(ICoreClientAPI api, int mode)
         {
             _api = api ?? throw new ArgumentNullException(nameof(api));
-            _mode = Math.Max(0, Math.Min(2, mode));
+            _mode = Math.Max(0, Math.Min(1, mode));
         }
 
         public static string GetModeName(int mode)
         {
-            switch (mode)
-            {
-                case 1: return "classic";
-                case 2: return "volumetric";
-                default: return "disabled";
-            }
+            return mode == 1 ? "carl-volumetric" : "vintage-native";
         }
 
         public void ApplyMode(int mode)
         {
-            int normalized = Math.Max(0, Math.Min(2, mode));
+            int normalized = Math.Max(0, Math.Min(1, mode));
             if (_mode == normalized) return;
             _mode = normalized;
             _loggedRenderFailure = false;
@@ -1338,8 +1309,7 @@ void main()
                 _program.Uniform("sunDirection", sunX, sunY, sunZ);
                 _program.Uniform("elapsedTime", (_api.ElapsedMilliseconds % 1000000L) * 0.001f);
                 _program.Uniform("cloudHeight", 150f);
-                _program.Uniform("cloudOpacity", _mode == 2 ? 0.78f : 0.66f);
-                _program.Uniform("cloudMode", _mode);
+                _program.Uniform("cloudOpacity", 0.78f);
 
                 render.GLDisableDepthTest();
                 render.GLDepthMask(false);
