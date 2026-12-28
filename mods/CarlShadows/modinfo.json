@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "CARL Shadows 0.6.45 adds an in-game Include Local Player Shadow switch for isolating Native depth-map flicker. Disable only the local player's animated caster while keeping other players, mobs and block casters active; the next Native capture applies the change immediately. Default remains enabled. It retains the 0.6.44 four-mode F6 diagnostic, camera-stable capture-origin receiver lookup, exact camera origin saved with the active depth map, Chunkshadowmap uniform compatibility, 10 Hz default (100 ms minimum), persistent texel grid, reusable entity buffer, lightweight GUI, alpha-tested block silhouettes, GLES fallback and independent Native/Voxel-DDA layers. No APK or world-save changes.",
+  "description": "CARL Shadows 0.6.45 adds an in-game Include Local Player Shadow switch for isolating Native depth-map flicker. Disable only the local player's animated caster while keeping other players, mobs and block casters active; the next Native capture applies the change immediately. Default remains enabled. It retains the 0.6.44 four-mode F6 diagnostic, camera-stable capture-origin receiver lookup, exact camera origin saved with the active depth map, Chunkshadowmap uniform compatibility, 10 Hz default (100 ms minimum), persistent texel grid, reusable entity buffer, lightweight GUI, alpha-tested block silhouettes, GLES fallback and independent Native/Voxel-DDA layers and the terrain DDA fallback. No APK or world-save changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
