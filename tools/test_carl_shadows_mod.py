@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.34: 0.6.10 Native path, live diagnostic GUI and GLES receiver."""
+"""Validate CARL Shadows 0.6.36: lazy settings GUI, Native path and GLES receiver."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.35"
+    assert info["version"] == "0.6.36"
     assert info["dependencies"]["game"] == "1.22.8"
     # Native flicker diagnostics: counters, timing, texture-pair and projection deltas.
     assert "EnableNativeDiagnostics" in source
@@ -42,6 +42,21 @@ def main() -> None:
     assert "class CarlShadowsSettingsDialog : GuiDialogGeneric" in source
     assert "class CarlShadowsTouchLauncher : GuiDialogGeneric" in source
     assert "tap the SOMBRAS touch button" in source
+    # The full settings dialog is composed only after a user explicitly opens it.
+    # It must not allocate all Cairo controls during StartClientSide/audio loading.
+    start_client_start = source.index("public override void StartClientSide(")
+    lazy_dialog_method = source.index("private void OpenSettingsDialog()", start_client_start)
+    startup_body = source[start_client_start:lazy_dialog_method]
+    assert "new CarlShadowsSettingsDialog(" not in startup_body
+    assert "api.Gui.RegisterDialog(_settingsDialog)" not in startup_body
+    assert "new CarlShadowsTouchLauncher(api, OpenSettingsDialog)" in startup_body
+    assert "_touchLauncher.TryOpen();" in startup_body
+    dialog_method_end = source.index("private bool OnSettingsHotkey(", lazy_dialog_method)
+    lazy_dialog_body = source[lazy_dialog_method:dialog_method_end]
+    assert "_settingsDialog = new CarlShadowsSettingsDialog(" in lazy_dialog_body
+    assert "_api.Gui.RegisterDialog(_settingsDialog);" in lazy_dialog_body
+    assert "_settingsDialog.TryOpen();" in lazy_dialog_body
+    assert "OpenSettingsDialog();" in source[source.index("private bool OnSettingsHotkey("):source.index("private bool OnSettingsChanged(")]
     assert "CaptureAllInputs() => false" in source
     assert "CaptureRawMouse() => false" in source
     assert "_touchLauncher.TryOpen();" in source
@@ -417,7 +432,7 @@ def main() -> None:
     native_call = source.index("RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now)")
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
-    print("PASS: CARL Shadows 0.6.35 Android-safe GUI, 0.6.10 Native capture, magenta debug and live diagnostics")
+    print("PASS: CARL Shadows 0.6.36 lazy Android GUI, 0.6.10 Native capture, magenta debug and live diagnostics")
 
 
 if __name__ == "__main__":
