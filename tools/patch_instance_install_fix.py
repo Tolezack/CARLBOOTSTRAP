@@ -35,6 +35,7 @@ def patch(root: Path):
                                 ? CarlInstances.ENGINE_RUST : CarlInstances.ENGINE_DOTNET;
                         CarlInstances.create(getFilesDir(), input.getText().toString(), engine);
                         refreshInstanceLabel();
+                        showPage(PAGE_INSTALLS);
                         status.setText(engine.equals("rust")
                                 ? "Instância criada, vazia. Rust experimental selecionado. Importe o jogo e analise os assets."
                                 : "Instância criada, vazia. Motor padrão .NET selecionado. Importe o pacote do jogo.");''')
