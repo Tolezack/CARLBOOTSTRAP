@@ -368,6 +368,16 @@ public final class CarlShaderPatcherTest {
                 + "void main() { float linearfade = 0.5; float opaque = 1.0; "
                 + "opaque *= smoothstep(0.95, 0.9, linearfade); }\n");
 
+        put(assets, "game/shaders/clouds.vsh",
+                "#version 330 core\n"
+                + "out vec4 rgbaCloud;\n"
+                + "void main() { rgbaCloud = vec4(1.0); gl_Position = vec4(0.0); }\n");
+        put(assets, "game/shaders/clouds.fsh",
+                "#version 330 core\n"
+                + "in vec4 rgbaCloud;\n"
+                + "out vec4 outColor;\n"
+                + "void main() { outColor = rgbaCloud; }\n");
+
         put(assets, "game/shaders/cloudvolumetric.vsh",
                 "#version 330 core\n"
                 + "layout(location = 0) in vec2 p;\n"
@@ -525,6 +535,12 @@ public final class CarlShaderPatcherTest {
             String originalFogVertexInclude = get(assets, "game/shaderincludes/fogandlight.vsh");
             String originalFogFragmentInclude = get(assets, "game/shaderincludes/fogandlight.fsh");
             String originalSkyVertex = get(assets, "game/shaders/sky.vsh");
+            String originalCloudMapVertex = get(assets, "game/shaders/cloudmap.vsh");
+            String originalCloudMapFragment = get(assets, "game/shaders/cloudmap.fsh");
+            String originalCloudsVertex = get(assets, "game/shaders/clouds.vsh");
+            String originalCloudsFragment = get(assets, "game/shaders/clouds.fsh");
+            String originalCloudVolumetricVertex = get(assets, "game/shaders/cloudvolumetric.vsh");
+            String originalCloudVolumetricFragment = get(assets, "game/shaders/cloudvolumetric.fsh");
             String originalSkyFragment = get(assets, "game/shaders/sky.fsh");
             String originalNightSkyVertex = get(assets, "game/shaders/nightsky.vsh");
             String originalNightSkyFragment = get(assets, "game/shaders/nightsky.fsh");
@@ -829,6 +845,69 @@ public final class CarlShaderPatcherTest {
             }
             if (backup.exists()) {
                 throw new AssertionError("sky-only shader backup was not removed after restoration");
+            }
+
+            int cloudFilesPatched = CarlShaderPatcher.installCloudsOnlyFix(game);
+            if (cloudFilesPatched != 6) {
+                throw new AssertionError("expected all six cloud shaders patched, got " + cloudFilesPatched);
+            }
+            String cloudMapVertex = get(assets, "game/shaders/cloudmap.vsh");
+            String cloudMapFragment = get(assets, "game/shaders/cloudmap.fsh");
+            contains(cloudMapVertex, "#undef SHADOWQUALITY",
+                    "cloud map vertex must not expose unused terrain shadow varyings");
+            contains(cloudMapFragment, "#undef SHADOWQUALITY",
+                    "cloud map fragment must not require missing terrain shadow varyings");
+            contains(cloudMapFragment, "1.0 - smoothstep(0.9, 0.95, linearfade)",
+                    "cloud map edge fade must use ordered smoothstep limits");
+            for (String shaderPath : new String[] {
+                    "game/shaders/cloudmap.vsh", "game/shaders/cloudmap.fsh",
+                    "game/shaders/clouds.vsh", "game/shaders/clouds.fsh",
+                    "game/shaders/cloudvolumetric.vsh", "game/shaders/cloudvolumetric.fsh"
+            }) {
+                contains(get(assets, shaderPath), "precision highp float;",
+                        shaderPath + " must receive ESSL highp defaults");
+                contains(get(assets, shaderPath), "precision highp int;",
+                        shaderPath + " must receive ESSL integer precision");
+            }
+            String cloudVolumetric = get(assets, "game/shaders/cloudvolumetric.fsh");
+            contains(cloudVolumetric, "if (abs(d) < 0.0001)",
+                    "volumetric clouds must guard horizontal ray integration");
+            contains(cloudVolumetric, "textureSize(cloudMap, 0)",
+                    "volumetric clouds must query cloud-map dimensions");
+            contains(cloudVolumetric, "greaterThanEqual(p, cloudMapSize)",
+                    "volumetric clouds must stop before out-of-range texelFetch");
+            contains(cloudVolumetric, "vec2(liquidSize) / vec2(depthSize)",
+                    "volumetric clouds must scale depth samples to each texture");
+            notContains(cloudVolumetric, "gl_FragCoord / 4.0",
+                    "volumetric clouds must not hardcode quarter-resolution water depth");
+            notContains(get(assets, "game/shaders/clouds.vsh"), "#undef SHADOWQUALITY",
+                    "regular cloud geometry must retain the engine shadow interface");
+            notContains(get(assets, "game/shaders/clouds.fsh"), "#undef SHADOWQUALITY",
+                    "regular cloud fragment must retain its engine lighting interface");
+            notContains(get(assets, "survival/shaders/standard.vsh"), "#undef SHADOWQUALITY",
+                    "cloud fix must preserve native world shadow shaders");
+
+            if (CarlShaderPatcher.installCloudsOnlyFix(game) != 0) {
+                throw new AssertionError("cloud-only shader repair is not idempotent");
+            }
+
+            CarlShaderPatcher.remove(game);
+            if (!originalSkyVertex.equals(get(assets, "game/shaders/sky.vsh"))
+                    || !originalSkyFragment.equals(get(assets, "game/shaders/sky.fsh"))
+                    || !originalNightSkyVertex.equals(get(assets, "game/shaders/nightsky.vsh"))
+                    || !originalNightSkyFragment.equals(get(assets, "game/shaders/nightsky.fsh"))
+                    || !originalCelestialVertex.equals(get(assets, "survival/shaders/celestialobject.vsh"))
+                    || !originalCelestialFragment.equals(get(assets, "survival/shaders/celestialobject.fsh"))
+                    || !originalCloudMapVertex.equals(get(assets, "game/shaders/cloudmap.vsh"))
+                    || !originalCloudMapFragment.equals(get(assets, "game/shaders/cloudmap.fsh"))
+                    || !originalCloudsVertex.equals(get(assets, "game/shaders/clouds.vsh"))
+                    || !originalCloudsFragment.equals(get(assets, "game/shaders/clouds.fsh"))
+                    || !originalCloudVolumetricVertex.equals(get(assets, "game/shaders/cloudvolumetric.vsh"))
+                    || !originalCloudVolumetricFragment.equals(get(assets, "game/shaders/cloudvolumetric.fsh"))) {
+                throw new AssertionError("sky/cloud fixes did not restore all original shaders byte-for-byte");
+            }
+            if (backup.exists()) {
+                throw new AssertionError("sky/cloud shader backup was not removed after restoration");
             }
 
             System.out.println("CARL Shader Patcher test: PASS");
