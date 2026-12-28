@@ -73,6 +73,7 @@ public class AssetsExtractor {
     assert 'Instância criada, vazia' in menu
     assert 'engineGroup.getCheckedRadioButtonId() == rustOption.getId()' in menu
     assert 'CarlInstances.create(getFilesDir(), input.getText().toString(), engine)' in menu
+    assert 'showPage(PAGE_INSTALLS);' in menu
     assert 'startActivity(new Intent(this,AssetsCheckActivity.class))' not in menu
     assert 'if (gameUri == null) return' in check
     assert 'Outra instância ainda está sendo instalada' in check
