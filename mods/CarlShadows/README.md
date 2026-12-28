@@ -1,3 +1,19 @@
+# CARL Shadows 0.6.52 — correção da interface IRenderer
+
+- Corrige o erro Android `CS0535`: `CarlShadowsNativeSkyRecoveryRenderer` agora implementa explicitamente `IDisposable.Dispose()`, exigido por `IRenderer` na API do Vintage Story.
+- O método é seguro e não libera recursos gráficos porque o renderizador auxiliar não cria buffers, shaders ou meshes próprios.
+- Mantém a recuperação opcional do céu nativo da 0.6.51, condicionada a `shadowMapQuality > 0`, independente do Native privado do CARL Shadows.
+
+## Teste
+
+Atualize para 0.6.52, entre no mundo e confirme que não aparece mais `CS0535` para `CarlShadowsNativeSkyRecoveryRenderer`. Com a opção ligada e as sombras nativas do Vintage Story ativadas, procure `[CARL Shadows][SKY RECOVERY]` no log.
+
+O erro `System.PlatformNotSupportedException` do caminho de encerramento/crash reporter Android é separado deste erro de compilação e não é alterado por esta correção. A validação do Actions não substitui a confirmação no dispositivo.
+
+Não altera o APK nem os saves do mundo.
+
+---
+
 # CARL Shadows 0.6.51 — recuperação opcional do céu nativo
 
 ## Nova opção no F7 / SOMBRAS

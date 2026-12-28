@@ -105,7 +105,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "CARL Shadows 0.6.51 adds optional vanilla-sky recovery only while Vintage Story shadowMapQuality is greater than zero. A dedicated Opaque renderer restores the primary framebuffer, viewport and pre-sky render state immediately before the vanilla skybox; it does not activate CARL Native shadows or touch the private silhouette framebuffer. Retains the Android CS0012 reflection fix for cascade diagnostics, Native pass, receiver, DDA fallback and configurable 16-500 ms interval (100 ms default). No APK or world-save changes.",
+              "notes": "CARL Shadows 0.6.52 fixes CS0535 by implementing IRenderer.Dispose() on the sky recovery helper, which owns no GL resources, and retains optional vanilla-sky recovery only while Vintage Story shadowMapQuality is greater than zero. A dedicated Opaque renderer restores the primary framebuffer, viewport and pre-sky render state immediately before the vanilla skybox; it does not activate CARL Native shadows or touch the private silhouette framebuffer. Retains the Android CS0012 reflection fix for cascade diagnostics, Native pass, receiver, DDA fallback and configurable 16-500 ms interval (100 ms default). No APK or world-save changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -115,7 +115,7 @@ jobs:
               "Extraia o ZIP e, no CARLBOOTSTRAP, abra Arquivos > IMPORTAR PASTA MODIFICADA.\n"
               "Selecione a pasta Mods extraída (ela contém CarlShadows) e reinicie o jogo.\n"
               "Abra o configurador com F7 ou pelo botão SOMBRAS no canto superior direito. Os ajustes entram em vigor imediatamente; use SALVAR CONFIGURAÇÕES para persistir.\n"
-              "Teste 0.6.51: a opção “Tentar recuperar o céu com as sombras nativas do Vintage Story” fica desligada por padrão. Ligue-a em F7, ative as sombras nativas do jogo e confirme [CARL Shadows][SKY RECOVERY] no log. Ela só roda com shadowMapQuality > 0 e não ativa o Native privado do CARL. A correção CS0012 continua usando reflexão para FrameBuffers.\n"
+              "Teste 0.6.52: corrige CS0535 implementando IRenderer.Dispose() no renderizador auxiliar. A opção “Tentar recuperar o céu com as sombras nativas do Vintage Story” fica desligada por padrão. Ligue-a em F7, ative as sombras nativas do jogo e confirme [CARL Shadows][SKY RECOVERY] no log. Ela só roda com shadowMapQuality > 0 e não ativa o Native privado do CARL. A correção CS0012 continua usando reflexão para FrameBuffers.\n"
               "Não é necessário instalar um APK novo.\n",
               encoding="utf-8",
           )

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.51 optional native-sky recovery and renderer safety."""
+"""Validate CARL Shadows 0.6.52 native-sky recovery Dispose fix and renderer safety."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.51"
+    assert info["version"] == "0.6.52"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "retains the saved capture-camera-origin compensation" in info["description"].lower()
@@ -233,6 +233,8 @@ def main() -> None:
     assert "render.GLDepthMask(false)" in sky_recovery
     assert "render.GlDisableStencilTest()" in sky_recovery
     assert "shadowMapQuality" not in carl_renderer
+    assert "public void Dispose()" in sky_recovery
+    assert "IRenderer inherits IDisposable" in sky_recovery
     assert "RegisterRenderer(\n                        _skyRecoveryRenderer, EnumRenderStage.Opaque" in source
     assert "UnregisterRenderer(_skyRecoveryRenderer, EnumRenderStage.Opaque)" in source
 
@@ -330,7 +332,7 @@ def main() -> None:
     assert "public int NativeShadowRefreshMs = 100;" in source
     assert "if (previousNativeRefresh != _nativeShadowRefreshMs || previousSync != _syncNativeShadowToCamera)" not in source
     assert "build.SurfaceHeights[index]\n                        + SilhouetteReceiverHeightOffset" in source
-    print("PASS: CARL Shadows 0.6.51 reflection-safe cascade diagnostics, optional Vintage Story native-sky recovery, configurable Native refresh, saved capture-origin alignment, F6 and mobile safety")
+    print("PASS: CARL Shadows 0.6.52 reflection-safe cascade diagnostics, optional Vintage Story native-sky recovery, configurable Native refresh, saved capture-origin alignment, F6 and mobile safety")
 
 
 if __name__ == "__main__":

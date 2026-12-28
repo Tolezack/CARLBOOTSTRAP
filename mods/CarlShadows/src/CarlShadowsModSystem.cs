@@ -797,6 +797,15 @@ namespace CarlShadows
             }
         }
 
+        // IRenderer inherits IDisposable. This helper owns no GL resources;
+        // the registration owner only needs a safe, explicit no-op disposal.
+        public void Dispose()
+        {
+            _loggedRecovery = false;
+            _loggedFailure = false;
+            _lastShadowQuality = int.MinValue;
+        }
+
         private static FrameBufferRef GetPrimaryFramebuffer(IRenderAPI render)
         {
             if (render == null) return null;
