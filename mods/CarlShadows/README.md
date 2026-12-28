@@ -1,3 +1,15 @@
+# CARL Shadows 0.6.38 — interface de ajustes F7 / SOMBRAS
+
+## 0.6.38 — GUI de ajustes em tempo real
+
+- Adiciona janela de configurações dentro do Vintage Story, aberta com **F7** no teclado ou pelo botão tátil **SOMBRAS** no canto superior direito.
+- Permite ativar/desativar separadamente Native Silhouette e fallback de terreno DDA.
+- Permite ajustar opacidade (5–80%), intervalo de captura Native (16–250 ms), intervalo de reconstrução do terreno (250–5000 ms) e sincronização da captura com cada quadro.
+- As alterações entram em vigor imediatamente. **SALVAR CONFIGURAÇÕES** persiste em `Mods/CarlShadows/carlshadows.json`; **RESTAURAR PADRÕES** retorna Native + DDA ligados, opacidade 40%, Native 33 ms e terreno 500 ms.
+- O modo por quadro fica desligado por padrão: pode aumentar bastante o uso de CPU/GPU e reduzir o FPS no Android.
+- Reaproveita o código de captura Native da 0.6.37 sem alterar o passe de silhuetas, os shaders do Vintage Story, a compatibilidade GLSL, o APK ou os saves.
+- A janela é montada apenas quando aberta e usa título estático com botão FECHAR; não utiliza o componente de título com Cairo GaussianBlur que causou o crash Android anterior.
+
 # CARL Shadows 0.6.37 — implementação restaurada de 0.6.10
 
 ## 0.6.37 — Restaura o Native Silhouette da implementação 0.6.10
