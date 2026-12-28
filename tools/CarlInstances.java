@@ -13,6 +13,8 @@ import java.util.List;
 /** Isolates game installations and saves. Keeps .NET and fonts shared. */
 public final class CarlInstances {
     private static final String DEFAULT = "default";
+    public static final String ENGINE_DOTNET = "dotnet";
+    public static final String ENGINE_RUST = "rust";
     private CarlInstances() {}
     private static File root(File base) { return new File(base, "instances"); }
     private static File selection(File base) { return new File(root(base), ".selected"); }
@@ -30,6 +32,7 @@ public final class CarlInstances {
         if (oldHome.exists() && !newHome.exists() && !oldHome.renameTo(newHome))
             throw new IOException("Não foi possível migrar saves antigos; arquivos preservados");
         writeIfMissing(new File(d, ".name"), "Principal");
+        writeIfMissing(new File(d, ".engine"), ENGINE_DOTNET);
     }
     private static void writeIfMissing(File f, String value) throws IOException {
         if (!f.exists()) Files.write(f.toPath(), value.getBytes(StandardCharsets.UTF_8));
@@ -50,16 +53,41 @@ public final class CarlInstances {
         Files.move(temp.toPath(), selection(base).toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
     public static synchronized String create(File base, String name) throws IOException {
-        if (name == null || name.trim().isEmpty() || name.length() > 70)
+        return create(base, name, ENGINE_DOTNET);
+    }
+    public static synchronized String create(File base, String name, String engine) throws IOException {
+        if (name == null || name.trim().isEmpty() || name.trim().length() > 70)
             throw new IOException("Nome da instância inválido (1 a 70 caracteres)");
+        if (!ENGINE_DOTNET.equals(engine) && !ENGINE_RUST.equals(engine))
+            throw new IOException("Motor de instância inválido");
         migrate(base);
         String id = "i" + Long.toString(System.currentTimeMillis(), 36);
-        for (int n = 0; new File(root(base), id).exists(); n++) id = "i" + Long.toString(System.currentTimeMillis(), 36) + "_" + n;
+        for (int n = 0; new File(root(base), id).exists(); n++)
+            id = "i" + Long.toString(System.currentTimeMillis(), 36) + "_" + n;
         File dir = new File(root(base), id);
         if (!dir.mkdirs()) throw new IOException("Não foi possível criar instância");
         Files.write(new File(dir, ".name").toPath(), name.trim().getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(dir, ".engine").toPath(), engine.getBytes(StandardCharsets.UTF_8));
         select(base, id);
         return id;
+    }
+    public static String engine(File base, String id) {
+        if (!valid(id)) return ENGINE_DOTNET;
+        try {
+            String value = new String(Files.readAllBytes(
+                    new File(new File(root(base), id), ".engine").toPath()),
+                    StandardCharsets.UTF_8).trim();
+            if (ENGINE_RUST.equals(value)) return ENGINE_RUST;
+        } catch (Exception ignored) {}
+        // Instances created before engine profiles existed remain standard .NET installs.
+        return ENGINE_DOTNET;
+    }
+    public static String activeEngine(File base) { return engine(base, active(base)); }
+    public static boolean isRust(File base) { return ENGINE_RUST.equals(activeEngine(base)); }
+    public static String engineLabel(File base, String id) {
+        return ENGINE_RUST.equals(engine(base, id))
+                ? "MOTOR: RUST HÍBRIDO EXPERIMENTAL"
+                : "MOTOR: VINTAGE STORY ORIGINAL (.NET)";
     }
     public static List<String> ids(File base) {
         List<String> all = new ArrayList<>();
