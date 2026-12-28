@@ -17,6 +17,7 @@ namespace CarlShadows
     public sealed class CarlShadowsConfig
     {
         public bool Enabled = true;
+        public int ConfigVersion = 1;
         public float ShadowOpacity = 0.40f;
         public bool UseNativeSilhouetteShadows = true;
         public bool UseVoxelTerrainShadows = false;
@@ -71,6 +72,24 @@ namespace CarlShadows
                 _config = config;
                 _configWritable = configLoadedSafely;
 
+                if (config.ConfigVersion < 2)
+                {
+                    // 0.6.34 intentionally starts from the known-visible 0.6.10
+                    // Native capture path and exposes its raw result in magenta.
+                    // This is a one-time migration; F7/SOMBRAS can turn it off
+                    // and the user's later choice is persisted normally.
+                    config.ConfigVersion = 2;
+                    config.UseNativeSilhouetteShadows = true;
+                    config.UseVoxelTerrainShadows = false;
+                    config.EnableNativeDiagnostics = true;
+                    config.NativeDebugView = true;
+                    config.EnableInGameGui = true;
+                    config.NativeShadowRefreshMs = 33;
+                    config.SyncNativeShadowToCamera = false;
+                    api.Logger.Notification(
+                        "[CARL Shadows] 0.6.34 diagnostic profile applied: Native 0.6.10 path, Voxel disabled, magenta Native view enabled. Use SOMBRAS/F7 to inspect or disable the debug view.");
+                }
+
                 if (configLoadedSafely)
                 {
                     try
@@ -107,7 +126,8 @@ namespace CarlShadows
                     config.NativeShadowRefreshMs,
                     config.SyncNativeShadowToCamera,
                     config.VoxelEntityRefreshMs,
-                    config.TerrainRefreshMs);
+                    config.TerrainRefreshMs,
+                    status => _settingsDialog?.UpdateNativeDiagnostics(status));
                 api.Event.ReloadShader += OnReloadShader;
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
                 if (config.EnableInGameGui)
@@ -288,7 +308,7 @@ namespace CarlShadows
 
         private void SetupDialog()
         {
-            ElementBounds dialogBounds = ElementBounds.Fixed(0, 0, 590, 565)
+            ElementBounds dialogBounds = ElementBounds.Fixed(0, 0, 590, 650)
                 .WithAlignment(EnumDialogArea.CenterMiddle);
             ElementBounds backgroundBounds = ElementBounds.Fill.WithFixedPadding(8);
 
@@ -380,27 +400,36 @@ namespace CarlShadows
                     ElementBounds.Fixed(18, 438, 42, 28),
                     "nativeDebug")
                 .AddStaticText(
-                    "Visualização isolada Native em magenta",
+                    "Visualização isolada Native em magenta (somente sombras Native)",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(70, 440, 430, 24))
+                    ElementBounds.Fixed(70, 440, 500, 24))
+                .AddStaticText(
+                    "DIAGNÓSTICO NATIVO AO VIVO",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(18, 470, 360, 22))
+                .AddDynamicText(
+                    "Aguardando a primeira captura Native. Magenta indica pixels de sombra encontrados no mapa.",
+                    CairoFont.WhiteDetailText(),
+                    ElementBounds.Fixed(18, 493, 545, 64),
+                    "nativeDiagStatus")
 
                 .AddButton(
                     "Restaurar padrões",
                     OnResetDefaults,
-                    ElementBounds.Fixed(18, 480, 165, 34),
+                    ElementBounds.Fixed(18, 568, 165, 34),
                     EnumButtonStyle.Normal,
                     "resetDefaults")
                 .AddButton(
                     "Salvar configurações",
                     OnSaveSettings,
-                    ElementBounds.Fixed(194, 480, 190, 34),
+                    ElementBounds.Fixed(194, 568, 190, 34),
                     EnumButtonStyle.Normal,
                     "saveSettings")
                 .AddDynamicText(
                     _canPersist ? "As alterações entram em vigor imediatamente. Salve para manter após reiniciar."
                         : "Configuração original inválida: alterações funcionam nesta sessão, mas não podem ser salvas sem sobrescrever o arquivo.",
                     CairoFont.WhiteDetailText(),
-                    ElementBounds.Fixed(18, 516, 545, 34),
+                    ElementBounds.Fixed(18, 606, 545, 34),
                     "saveStatus")
                 .Compose();
 
@@ -416,6 +445,20 @@ namespace CarlShadows
             SingleComposer.GetSwitch("syncNative").SetValue(_config.SyncNativeShadowToCamera);
             SingleComposer.GetSwitch("diagnostics").SetValue(_config.EnableNativeDiagnostics);
             SingleComposer.GetSwitch("nativeDebug").SetValue(_config.NativeDebugView);
+        }
+
+        public void UpdateNativeDiagnostics(string status)
+        {
+            if (SingleComposer == null) return;
+            try
+            {
+                SingleComposer.GetDynamicText("nativeDiagStatus").SetNewText(
+                    string.IsNullOrEmpty(status) ? "Aguardando dados Native..." : status);
+            }
+            catch
+            {
+                // The settings dialog may be rebuilding its composer after Reset.
+            }
         }
 
         private static int Clamp(int value, int minimum, int maximum)
@@ -505,8 +548,10 @@ namespace CarlShadows
             _config.SyncNativeShadowToCamera = false;
             _config.VoxelEntityRefreshMs = 150;
             _config.TerrainRefreshMs = 2500;
+            _config.UseNativeSilhouetteShadows = true;
+            _config.UseVoxelTerrainShadows = false;
             _config.EnableNativeDiagnostics = true;
-            _config.NativeDebugView = false;
+            _config.NativeDebugView = true;
             if (_onChanged != null) _onChanged(_config, false);
 
             ClearComposers();
@@ -749,6 +794,7 @@ void main()
         private bool _nativeDiagHasPreviousCapture;
         private string _nativeDiagLastFailure = "none";
         private string _nativeDiagLastReceiverSkip = "none";
+        private readonly Action<string> _nativeDiagnosticsUi;
 
         public double RenderOrder => 0.48;
         public int RenderRange => 48;
@@ -763,9 +809,11 @@ void main()
             int nativeShadowRefreshMs,
             bool syncNativeShadowToCamera,
             int voxelEntityRefreshMs,
-            int terrainRefreshMs)
+            int terrainRefreshMs,
+            Action<string> nativeDiagnosticsUi)
         {
             _api = api ?? throw new ArgumentNullException(nameof(api));
+            _nativeDiagnosticsUi = nativeDiagnosticsUi;
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
             _useNativeSilhouetteShadows = useNativeSilhouetteShadows;
             _useVoxelTerrainShadows = useVoxelTerrainShadows;
@@ -1849,15 +1897,12 @@ void main()
                 // Use Vintage Story's native programs backed by the repository's
                 // shaders/chunkshadowmap.* and shaders/shadowmapentityanimated.*.
                 // This preserves engine includes, animation UBOs and SSBO variants.
-                EnumShaderProgram chunkShadowProgram = render.UseSSBOs
-                    ? EnumShaderProgram.Chunkshadowmap_NoSSBOs
-                    : EnumShaderProgram.Chunkshadowmap;
+                EnumShaderProgram chunkShadowProgram = EnumShaderProgram.Chunkshadowmap;
                 blockProgram = render.GetEngineShader(chunkShadowProgram);
                 entityProgram = render.GetEngineShader(EnumShaderProgram.Shadowmapentityanimated);
                 if (blockProgram == null)
                     throw new InvalidOperationException(
-                        "Vintage Story did not provide the required chunk shadow shader variant: "
-                        + chunkShadowProgram + ".");
+                        "Vintage Story did not provide Chunkshadowmap (the 0.6.10 Native attachment pass).");
 
                 int entityAtlasTextureId;
                 int entityAtlasPageCount;
@@ -2121,6 +2166,19 @@ void main()
                 sunX, sunY, sunZ, _nativeDebugView,
                 _nativeDiagLastFailure, _nativeDiagLastReceiverSkip);
 
+            string diagnosticStatus = String.Format(
+                "CAPTURAS: {0}/{1} OK, {2} falhas | RECEPTOR: {3} desenhos, {4} ignorados, {5} erros\n"
+                + "CASTERS: {6} entidades, {7} blocos (+{8} sem malha) | MAPA válido={9}, textura amostrada={10}\n"
+                + "RECEPTOR shader={11}, malha={12} | debug magenta={13}\n"
+                + "Última falha: {14}\nMotivo do último skip: {15}",
+                _nativeDiagCaptureSuccesses, _nativeDiagCaptureAttempts, _nativeDiagCaptureFailures,
+                _nativeDiagReceiverDraws, _nativeDiagReceiverSkips, _nativeDiagReceiverFailures,
+                _nativeDiagEntityCasters, _nativeDiagBlockDraws, _nativeDiagBlockSkips,
+                _nativeShadowMapValid, sampledCurrentMap,
+                _silhouetteReceiverProgram != null, _silhouetteReceiverMesh != null,
+                _nativeDebugView, _nativeDiagLastFailure, _nativeDiagLastReceiverSkip);
+            try { _nativeDiagnosticsUi?.Invoke(diagnosticStatus); } catch { }
+
             // The counters above describe the just-finished window; keep the last
             // successful map details while resetting only interval counters.
             _nativeDiagCaptureAttempts = 0;
@@ -2279,8 +2337,8 @@ void main()
                 // frustum and used to make a nearby mob lose its shadow while off-screen.
                 if (entity.Properties == null || entity.Properties.Client == null) continue;
 
-                double dx = entity.Pos.X - renderOrigin.X;
-                double dz = entity.Pos.Z - renderOrigin.Z;
+                double dx = entity.Pos.X - localPlayer.Pos.X;
+                double dz = entity.Pos.Z - localPlayer.Pos.Z;
                 if (dx * dx + dz * dz > searchRadius * searchRadius) continue;
 
                 EntityRenderer renderer = entity.Properties.Client.Renderer;
