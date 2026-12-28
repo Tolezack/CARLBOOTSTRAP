@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "CARL Shadows 0.6.47 restores the saved capture-camera-origin compensation in the Native receiver shader. Receiver lookup coordinates are reconstructed in the same camera-relative frame used to render the active depth map, so a frozen map stays anchored in world space while the live camera moves. Keeps the local-player caster toggle (enabled by default), four F6 capture/receiver isolation modes, 10 Hz default (100 ms minimum), persistent world texel grid, Chunkshadowmap uniform compatibility, animated entity and alpha-tested block silhouettes, lightweight GUI, GLES support and independent Native/Voxel-DDA terrain fallback. No APK or world-save changes.",
+  "description": "CARL Shadows 0.6.47 restores the saved capture-camera-origin compensation in the Native receiver shader. Receiver lookup coordinates are reconstructed in the same camera-relative frame used to render the active depth map, so a frozen map stays anchored in world space while the live camera moves. Keeps the local-player caster toggle (enabled by default), four F6 capture/receiver isolation modes, 10 Hz default (100 ms minimum), camera-stable persistent world texel grid, Chunkshadowmap uniform compatibility, animated entity and alpha-tested block silhouettes, lightweight GUI, GLES support and independent Native/Voxel-DDA terrain fallback. No APK or world-save changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
