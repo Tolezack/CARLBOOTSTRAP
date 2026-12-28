@@ -132,11 +132,11 @@ namespace CarlShadows
                 api.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque, "CARL Shadows");
                 if (config.EnableInGameGui)
                 {
-                    _settingsDialog = new CarlShadowsSettingsDialog(api, config, OnSettingsChanged, configLoadedSafely);
-                    api.Gui.RegisterDialog(_settingsDialog);
-                    _touchLauncher = new CarlShadowsTouchLauncher(
-                        api,
-                        () => { if (_settingsDialog != null) _settingsDialog.TryOpen(); });
+                    // Compose the large settings dialog only when requested. During
+                    // client startup, Vintage Story is decoding OGG assets on a worker
+                    // thread; building every Cairo control here adds avoidable memory
+                    // pressure and overlaps two expensive initialization tasks.
+                    _touchLauncher = new CarlShadowsTouchLauncher(api, OpenSettingsDialog);
                     api.Gui.RegisterDialog(_touchLauncher);
                     _touchLauncher.TryOpen();
                     api.Input.RegisterHotKey(
@@ -145,7 +145,7 @@ namespace CarlShadows
                         GlKeys.F7,
                         HotkeyType.GUIOrOtherControls);
                     api.Input.SetHotKeyHandler(SettingsHotkeyCode, OnSettingsHotkey);
-                    api.Logger.Notification("[CARL Shadows] In-game settings GUI enabled; tap the SOMBRAS touch button or press F7 (editable in Controls).");
+                    api.Logger.Notification("[CARL Shadows] In-game settings GUI enabled; full dialog will be composed on first SOMBRAS/F7 request.");
                 }
                 api.Logger.Notification(
                     "[CARL Shadows] Layer selection: native silhouettes={0}, voxel terrain fallback={1}; options are independent.",
@@ -169,11 +169,28 @@ namespace CarlShadows
         }
 
 
+        private void OpenSettingsDialog()
+        {
+            if (_api == null || _config == null) return;
+
+            if (_settingsDialog == null)
+            {
+                _settingsDialog = new CarlShadowsSettingsDialog(
+                    _api, _config, OnSettingsChanged, _configWritable);
+                _api.Gui.RegisterDialog(_settingsDialog);
+                _api.Logger.Notification("[CARL Shadows] Settings dialog composed on demand.");
+            }
+
+            _settingsDialog.TryOpen();
+        }
+
         private bool OnSettingsHotkey(KeyCombination keyCombination)
         {
-            if (_settingsDialog == null) return false;
-            if (_settingsDialog.IsOpened()) _settingsDialog.TryClose();
-            else _settingsDialog.TryOpen();
+            if (_settingsDialog != null && _settingsDialog.IsOpened())
+                _settingsDialog.TryClose();
+            else
+                OpenSettingsDialog();
+
             return true;
         }
 
