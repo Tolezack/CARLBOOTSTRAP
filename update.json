@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "modid": "carlshadows",
+  "version": "0.6.55",
+  "gameVersion": "1.22.8",
+  "package": "CARLShadows-0.6.55.zip",
+  "size": 50164,
+  "sha256": "d1274f071775c1f3dc0f5fa8cc38d5f61e5f4f178666641df4f77d3215a6f935",
+  "commit": "5baf0a12a55ec370cf1b28e7e0c728af0c48e368",
+  "notes": "CARL Shadows 0.6.55 offers three cloud choices in F7: original Vintage Story native clouds, custom CARL classic 2D procedural clouds (default), and custom CARL volumetric 3D ray-marched clouds (experimental). The volumetric option remains available but is not claimed fixed because it failed in the earlier device test. Vintage Story mode skips the custom renderer and leaves native cloud passes untouched. CARL clouds render after sky/sun/moon and before opaque terrain, do not depend on the failing native cloud shaders, and do not sample engine depth buffers or modify Native/DDA shadows. Retains the 0.6.52 CS0535 fix, optional native-sky recovery, Android CS0012 reflection fix, Native pass, receiver, DDA fallback, F6 diagnostics and configurable 16-500 ms interval (100 ms default). No APK or world-save changes."
+}
