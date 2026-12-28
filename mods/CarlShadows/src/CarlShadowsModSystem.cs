@@ -490,7 +490,7 @@ namespace CarlShadows
 
         private bool OnNativeRefreshChanged(int value)
         {
-            _config.NativeShadowRefreshMs = Clamp(value, 16, 250);
+            _config.NativeShadowRefreshMs = Clamp(value, 100, 500);
             SingleComposer.GetDynamicText("nativeRefreshValue").SetNewText(
                 _config.NativeShadowRefreshMs + " ms");
             MarkChanged();

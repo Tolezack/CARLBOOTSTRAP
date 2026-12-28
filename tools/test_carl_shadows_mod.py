@@ -117,7 +117,7 @@ def main() -> None:
         'SingleComposer.GetSlider("nativeRefresh").Enabled = true;',
         "captura antecipada após 4 blocos, respeitando 100 ms mínimos",
         "now - _lastRefreshMs >= _terrainRefreshMs",
-        "now - _lastNativeShadowRefreshMs >= _nativeShadowRefreshMs",
+        "nativeRefreshElapsed >= _nativeShadowRefreshMs",
         "ClearComposers()", "carlshadows.json",
     ):
         assert token in source, f"missing in-game settings feature: {token}"
