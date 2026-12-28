@@ -73,6 +73,8 @@ class MainActivity {
     safe_source = (d / "CarlShaderSafe.java").read_text(encoding="utf-8")
     assert "CarlShaderPatcher.install(gameDir)" in safe_source
     assert "CarlShaderPatcher.remove(gameDir)" in safe_source
+    assert "CarlShaderPatcher.installParticlesOnlyFix(gameDir)" in safe_source
+    assert "VANILLA_PARTICLES_FIX ready" in safe_source
     assert "restoreLegacyShaderSettings" in safe_source
     assert "shadowMapQuality" in safe_source  # old forced-zero values are restored; quality isn't lowered
 
