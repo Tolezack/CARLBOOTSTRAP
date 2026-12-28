@@ -102,8 +102,8 @@ fn visit(path: &Path, depth: usize, state: &mut ScanState) {
             }
         };
         let bytes = metadata.len();
-        let extension = entry
-            .path()
+        let entry_path = entry.path();
+        let extension = entry_path
             .extension()
             .and_then(OsStr::to_str)
             .unwrap_or("");
