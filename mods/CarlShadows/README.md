@@ -1,15 +1,15 @@
-# CARL Shadows 0.6.54 — nuvens clássicas CARL ou nuvens nativas Vintage Story
+# CARL Shadows 0.6.55 — nuvens nativas, clássicas e volumétricas
 
-## Duas opções de nuvens
+## Três opções de nuvens
 
-- No configurador **F7 / SOMBRAS**, a seção **MODO DE NUVENS** tem somente duas escolhas: **CARL — NUVENS CLÁSSICAS PROCEDURAIS 2D** ou **VINTAGE STORY — NUVENS NATIVAS**.
-- O botão **ALTERNAR NUVENS** alterna diretamente entre a camada procedural 2D do CARL e o renderizador original do Vintage Story.
-- **CARL clássico** usa ruído procedural 2D com quatro oitavas, animação de vento, cobertura variável e iluminação baseada na direção do sol. É mais simples e leve que o ray marching volumétrico.
-- **VINTAGE STORY** desativa o passe de nuvens do CARL e deixa os passes originais do jogo/mods livres para desenhar. Não tenta substituir nem corrigir os shaders nativos.
-- **Volumétricas foram retiradas temporariamente:** o ray marching 3D já havia sido implementado, mas não funcionou no teste do dispositivo. Ele não é apresentado como funcional nesta versão; será recolocado somente depois de corrigido e testado.
-- O renderizador CARL é independente dos passes cloudmap, clouds e cloudvolumetric do Vintage Story. Ele desenha depois do céu/sol/lua e antes do terreno opaco; não usa as texturas de profundidade do motor e não modifica o sistema de sombras Native/DDA.
+- No configurador **F7 / SOMBRAS**, a seção **MODO DE NUVENS** oferece três escolhas: **VINTAGE STORY — NUVENS NATIVAS**, **CARL — NUVENS CLÁSSICAS PROCEDURAIS 2D** e **CARL — NUVENS VOLUMÉTRICAS 3D (EXPERIMENTAL)**.
+- O botão **ALTERNAR NUVENS** percorre as três opções.
+- **Vintage Story nativas:** desativa o passe de nuvens do CARL e deixa os passes originais do jogo/mods livres para desenhar.
+- **CARL clássicas 2D:** usa ruído procedural em quatro oitavas, movimento de vento, cobertura variável e iluminação baseada na direção do sol. É a opção personalizada mais leve e fica ativada por padrão.
+- **CARL volumétricas 3D:** mantém o ray marching com 8 amostras por pixel. Está disponível como experimental; a implementação anterior não funcionou no teste do dispositivo e ainda precisa de diagnóstico visual. Não é anunciada como corrigida.
+- Os renderizadores CARL são independentes dos passes cloudmap, clouds e cloudvolumetric do Vintage Story. Eles desenham depois do céu/sol/lua e antes do terreno opaco; não usam as texturas de profundidade do motor e não modificam o sistema de sombras Native/DDA.
 
-**Teste no aparelho:** abra F7, alterne entre CARL clássico e Vintage Story e procure no log as mensagens `[CARL Shadows][CLOUDS] Mode changed to carl-classic` ou `vintage-native`. O resultado visual das nuvens CARL e o funcionamento dos shaders nativos ainda precisam ser confirmados no dispositivo.
+**Teste no aparelho:** abra F7 e compare as três opções. Procure no log por `[CARL Shadows][CLOUDS] Mode changed to vintage-native`, `carl-classic` ou `carl-volumetric`.
 
 Não altera o APK nem os saves do mundo.
 ---
