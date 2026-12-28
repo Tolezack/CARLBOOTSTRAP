@@ -105,6 +105,7 @@ def main() -> None:
     ):
         assert token in source, f"missing in-game settings feature: {token}"
     assert ".AddDialogTitleBar(" not in source
+    assert "(_syncNativeShadowToCamera\n                        || now - _lastNativeShadowRefreshMs" not in source
     assert "_nativeShadowMapValid = false;" in source
 
     # Camera-relative model geometry and receiver geometry must use the same
