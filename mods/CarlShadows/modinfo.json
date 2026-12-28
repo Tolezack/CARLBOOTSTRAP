@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "CARL Shadows 0.6.44 adds a four-mode Native flicker isolation test on F6: LIVE; depth-map capture frozen with terrain receiver mesh live; capture live with receiver mesh frozen; both frozen. A 450 ms input debounce prevents key-repeat from skipping modes. Diagnostics log both independent freeze flags, mode, map sequence/age, saved/live camera positions, mesh origins and camera basis. Keeps capture-origin-locked receiver lookup, 10 Hz default (100 ms minimum), persistent texel grid, reusable entity buffer, lightweight GUI, animated entity and alpha-tested block silhouettes, GLES fallback and independent Native/Voxel-DDA layers. No APK or world-save changes.",
+  "description": "CARL Shadows 0.6.44 is camera-stable and retains the exact camera origin saved with the active depth map. It adds a four-mode Native flicker isolation test on F6: LIVE; depth-map capture frozen with terrain receiver mesh live; capture live with receiver mesh frozen; both frozen. A 450 ms input debounce prevents key-repeat from skipping modes. Diagnostics log both independent freeze flags, mode, map sequence/age, saved/live camera positions, mesh origins and camera basis. Keeps Chunkshadowmap uniform compatibility, 10 Hz default (100 ms minimum), persistent texel grid, reusable entity buffer, lightweight GUI, animated entity and alpha-tested block silhouettes, GLES fallback and independent Native/Voxel-DDA layers. No APK or world-save changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
