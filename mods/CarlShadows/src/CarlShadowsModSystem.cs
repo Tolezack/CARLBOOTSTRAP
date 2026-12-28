@@ -809,6 +809,7 @@ void main()
         private long _lastNativeCascadeDiagnosticMs;
         private string _lastNativeCascadeDiagnosticState;
         private bool _hasNativeCascadeDiagnostic;
+        private bool _loggedNativeCascadeDiagnosticFailure;
         private bool _receiverShaderRebuildPending;
         private bool _loggedReceiverShaderFailure;
         private bool _nativeShadowMapUnavailable;
@@ -1576,7 +1577,11 @@ void main()
 
             try
             {
-                List<FrameBufferRef> frameBuffers = render.FrameBuffers;
+                // Resolve the generic FrameBuffers property through reflection.
+                // The Android mod compiler can fail to bind System.Collections v10
+                // when this List<FrameBufferRef> API property is referenced directly.
+                object frameBuffers = GetNativeShadowFramebufferCollection(render);
+                int framebufferCount = GetNativeShadowCollectionCount(frameBuffers);
                 string farState = DescribeNativeShadowFramebuffer(
                     frameBuffers, EnumFrameBuffer.ShadowmapFar);
                 string nearState = DescribeNativeShadowFramebuffer(
@@ -1590,7 +1595,7 @@ void main()
                 string matrixState =
                     GetNativeShadowMatrixState(farMatrix) + "|"
                     + GetNativeShadowMatrixState(nearMatrix);
-                string state = (frameBuffers == null ? "null" : frameBuffers.Count.ToString())
+                string state = (frameBuffers == null ? "null" : framebufferCount.ToString())
                     + "|" + farState + "|" + nearState + "|" + matrixState;
                 bool stateChanged = !string.Equals(
                     state, _lastNativeCascadeDiagnosticState, StringComparison.Ordinal);
@@ -1607,11 +1612,12 @@ void main()
                 _hasNativeCascadeDiagnostic = true;
                 _lastNativeCascadeDiagnosticMs = now;
                 _lastNativeCascadeDiagnosticState = state;
+                _loggedNativeCascadeDiagnosticFailure = false;
 
                 _api.Logger.Notification(
                     "[CARL Shadows][NATIVE CASCADES] stage={0}, framebufferCount={1}, far(index={2})={3}, near(index={4})={5}, ToShadowMapSpaceMatrixFar={6}, ToShadowMapSpaceMatrixNear={7}.",
                     render.CurrentRenderStage,
-                    frameBuffers == null ? -1 : frameBuffers.Count,
+                    framebufferCount,
                     (int)EnumFrameBuffer.ShadowmapFar, farState,
                     (int)EnumFrameBuffer.ShadowmapNear, nearState,
                     DescribeNativeShadowMatrix(farMatrix),
@@ -1619,34 +1625,136 @@ void main()
             }
             catch (Exception exception)
             {
-                _api.Logger.Warning(
-                    "[CARL Shadows][NATIVE CASCADES] Could not inspect engine shadow cascades safely: {0}",
-                    exception.Message);
+                if (!_loggedNativeCascadeDiagnosticFailure)
+                {
+                    _api.Logger.Warning(
+                        "[CARL Shadows][NATIVE CASCADES] Could not inspect engine shadow cascades safely: {0}",
+                        exception.Message);
+                    _loggedNativeCascadeDiagnosticFailure = true;
+                }
+            }
+        }
+
+        private static object GetNativeShadowFramebufferCollection(IRenderAPI render)
+        {
+            if (render == null) return null;
+
+            try
+            {
+                PropertyInfo property = render.GetType().GetProperty(
+                    "FrameBuffers", BindingFlags.Instance | BindingFlags.Public);
+                return property == null ? null : property.GetValue(render, null);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static object ReadNativeShadowCollectionMember(object target, string memberName)
+        {
+            if (target == null) return null;
+
+            Type targetType = target.GetType();
+            FieldInfo field = targetType.GetField(
+                memberName, BindingFlags.Instance | BindingFlags.Public);
+            if (field != null) return field.GetValue(target);
+
+            PropertyInfo property = targetType.GetProperty(
+                memberName, BindingFlags.Instance | BindingFlags.Public);
+            return property == null ? null : property.GetValue(target, null);
+        }
+
+        private static int GetNativeShadowCollectionCount(object collection)
+        {
+            object countValue = ReadNativeShadowCollectionMember(collection, "Count");
+            if (countValue == null) return -1;
+
+            try
+            {
+                return Convert.ToInt32(
+                    countValue, System.Globalization.CultureInfo.InvariantCulture);
+            }
+            catch
+            {
+                return -1;
+            }
+        }
+
+        private static object GetNativeShadowCollectionItem(object collection, int index)
+        {
+            if (collection == null) return null;
+
+            try
+            {
+                PropertyInfo itemProperty = collection.GetType().GetProperty(
+                    "Item", BindingFlags.Instance | BindingFlags.Public);
+                return itemProperty == null
+                    ? null
+                    : itemProperty.GetValue(collection, new object[] { index });
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static int ReadNativeShadowFramebufferInt(object framebuffer, string memberName)
+        {
+            object value = ReadNativeShadowCollectionMember(framebuffer, memberName);
+            if (value == null) return 0;
+
+            try
+            {
+                return Convert.ToInt32(
+                    value, System.Globalization.CultureInfo.InvariantCulture);
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        private static bool ReadNativeShadowFramebufferBool(object framebuffer, string memberName)
+        {
+            object value = ReadNativeShadowCollectionMember(framebuffer, memberName);
+            if (value == null) return false;
+
+            try
+            {
+                return Convert.ToBoolean(
+                    value, System.Globalization.CultureInfo.InvariantCulture);
+            }
+            catch
+            {
+                return false;
             }
         }
 
         private static string DescribeNativeShadowFramebuffer(
-            List<FrameBufferRef> frameBuffers,
+            object frameBuffers,
             EnumFrameBuffer framebufferType)
         {
             int index = (int)framebufferType;
+            int count = GetNativeShadowCollectionCount(frameBuffers);
             if (frameBuffers == null) return "framebuffer-list-null";
-            if (index < 0 || index >= frameBuffers.Count)
-                return "index-out-of-range";
+            if (count < 0) return "framebuffer-count-unavailable";
+            if (index < 0 || index >= count) return "index-out-of-range";
 
-            FrameBufferRef framebuffer = frameBuffers[index];
+            object framebuffer = GetNativeShadowCollectionItem(frameBuffers, index);
             if (framebuffer == null) return "null-slot";
 
-            bool usable = !framebuffer.Disposed
-                && framebuffer.FboId > 0
-                && framebuffer.DepthTextureId > 0
-                && framebuffer.Width > 0
-                && framebuffer.Height > 0;
+            bool disposed = ReadNativeShadowFramebufferBool(framebuffer, "Disposed");
+            int fboId = ReadNativeShadowFramebufferInt(framebuffer, "FboId");
+            int depthTextureId = ReadNativeShadowFramebufferInt(framebuffer, "DepthTextureId");
+            int width = ReadNativeShadowFramebufferInt(framebuffer, "Width");
+            int height = ReadNativeShadowFramebufferInt(framebuffer, "Height");
+            bool usable = !disposed && fboId > 0 && depthTextureId > 0
+                && width > 0 && height > 0;
 
             return string.Format(
                 "usable={0}, fbo={1}, depthTexture={2}, size={3}x{4}, disposed={5}",
-                usable, framebuffer.FboId, framebuffer.DepthTextureId,
-                framebuffer.Width, framebuffer.Height, framebuffer.Disposed);
+                usable, fboId, depthTextureId, width, height, disposed);
         }
 
         private static string GetNativeShadowMatrixState(float[] matrix)

@@ -1,4 +1,27 @@
-# CARL Shadows 0.6.49 — diagnóstico dos framebuffers nativos
+# CARL Shadows 0.6.50 — correção CS0012 no diagnóstico das cascatas
+
+## O que foi corrigido
+
+- O acesso direto a `IRenderAPI.FrameBuffers` usava o tipo genérico `List<FrameBufferRef>`. No compilador de mods Android, isso provocava `CS0012` porque a referência a `System.Collections, Version=10.0.0.0` não era resolvida.
+- A inspeção de `ShadowmapFar` e `ShadowmapNear` agora resolve a propriedade, a coleção, os índices e os campos dos framebuffers por reflexão, sem declarar nem acessar diretamente `List<FrameBufferRef>`.
+- Falhas de inspeção são registradas apenas uma vez, evitando inundar o log do celular.
+
+## O que permanece igual
+
+O diagnóstico continua somente de leitura. Não altera, limpa, redimensiona nem amostra os framebuffers nativos. O passe Native privado, o receptor, o fallback DDA, a GUI, F6 e a configuração de intervalo de 16–500 ms permanecem preservados.
+
+## Como testar
+
+1. Atualize o mod para 0.6.50.
+2. Entre no mundo e confirme que não aparece mais o erro `CS0012` associado a `carlshadows`.
+3. Procure por `[CARL Shadows][NATIVE CASCADES]` no log e envie o arquivo atualizado.
+
+A validação do Actions verifica os testes estáticos e a estrutura do pacote; a compilação pelo carregador de mods Android e o teste visual no Galaxy A16 ainda precisam ser confirmados no aparelho.
+
+Não altera o APK nem os saves do mundo.
+
+---
+
 
 ## O que mudou
 
