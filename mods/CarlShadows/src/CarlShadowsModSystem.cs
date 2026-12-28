@@ -138,7 +138,7 @@ namespace CarlShadows
                     "[CARL Shadows] Layer isolation: native silhouettes={0}, voxel terrain fallback={1}.",
                     config.UseNativeSilhouetteShadows, config.UseVoxelTerrainShadows);
                 api.Logger.Notification(
-                    "[CARL Shadows] Hybrid shadows active; opacity {0:F2}, Native refresh {1} ms, terrain refresh {2} ms.",
+                    "[CARL Shadows] Hybrid shadows active; opacity {0:F2}, Native refresh {1} ms (configurable 16-500 ms), terrain refresh {2} ms.",
                     config.ShadowOpacity, config.NativeShadowRefreshMs, config.TerrainRefreshMs);
             }
             catch (Exception exception)
@@ -156,7 +156,7 @@ namespace CarlShadows
             if (float.IsNaN(config.ShadowOpacity) || float.IsInfinity(config.ShadowOpacity))
                 config.ShadowOpacity = 0.40f;
             config.ShadowOpacity = Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
-            config.NativeShadowRefreshMs = Math.Max(100, Math.Min(500, config.NativeShadowRefreshMs));
+            config.NativeShadowRefreshMs = Math.Max(16, Math.Min(500, config.NativeShadowRefreshMs));
             config.TerrainRefreshMs = Math.Max(250, Math.Min(5000, config.TerrainRefreshMs));
         }
 
@@ -447,7 +447,7 @@ namespace CarlShadows
                     ElementBounds.Fixed(18, 320, 42, 28),
                     "syncNative")
                 .AddStaticText(
-                    "Atualizar após 4 blocos de deslocamento (mínimo 100 ms)",
+                    "Atualizar após 4 blocos de deslocamento (mínimo 16 ms)",
                     CairoFont.WhiteDetailText(),
                     ElementBounds.Fixed(70, 322, 520, 24))
                 .AddDynamicText(
@@ -497,7 +497,9 @@ namespace CarlShadows
             SingleComposer.GetSlider("opacity").SetValues(
                 Clamp((int)Math.Round(_config.ShadowOpacity * 100f), 5, 80), 5, 80, 1, "%");
             SingleComposer.GetSlider("nativeRefresh").SetValues(
-                Clamp(_config.NativeShadowRefreshMs, 100, 500), 100, 500, 10, "ms");
+                Clamp(_config.NativeShadowRefreshMs, 16, 500), 16, 500, 1, "ms");
+            SingleComposer.GetDynamicText("nativeSyncInfo").SetNewText(
+                GetNativeRefreshInfoText());
             SingleComposer.GetSlider("terrainRefresh").SetValues(
                 Clamp(_config.TerrainRefreshMs, 250, 5000), 250, 5000, 100, "ms");
             SingleComposer.GetSlider("nativeRefresh").Enabled = true;
@@ -553,11 +555,22 @@ namespace CarlShadows
 
         private bool OnNativeRefreshChanged(int value)
         {
-            _config.NativeShadowRefreshMs = Clamp(value, 100, 500);
+            _config.NativeShadowRefreshMs = Clamp(value, 16, 500);
             SingleComposer.GetDynamicText("nativeRefreshValue").SetNewText(
                 _config.NativeShadowRefreshMs + " ms");
+            SingleComposer.GetDynamicText("nativeSyncInfo").SetNewText(
+                GetNativeRefreshInfoText());
             MarkChanged();
             return true;
+        }
+
+        private string GetNativeRefreshInfoText()
+        {
+            return _config.SyncNativeShadowToCamera
+                ? "ATIVO: recaptura após 4 blocos; intervalo mínimo configurado: "
+                    + _config.NativeShadowRefreshMs + " ms."
+                : "Intervalo: " + _config.NativeShadowRefreshMs
+                    + " ms. Em 16 ms pode chegar a 62,5 capturas/s e reduzir o FPS.";
         }
 
         private void OnSyncNativeChanged(bool enabled)
@@ -565,9 +578,7 @@ namespace CarlShadows
             _config.SyncNativeShadowToCamera = enabled;
             SingleComposer.GetSlider("nativeRefresh").Enabled = true;
             SingleComposer.GetDynamicText("nativeSyncInfo").SetNewText(
-                enabled
-                    ? "ATIVO: grade fixa no mundo; captura antecipada após 4 blocos, respeitando 100 ms mínimos."
-                    : "Normal: atualiza pelo intervalo escolhido. A origem da câmera é compensada no shader receptor.");
+                GetNativeRefreshInfoText());
             MarkChanged();
         }
 
@@ -634,7 +645,7 @@ namespace CarlShadows
         private const float MaxPlayerDrift = 7.5f;
         private const int TerrainRowsPerFrame = 1;
         private const float EntityRefreshIntervalMs = 100f;
-        private const int NativeCaptureMinimumIntervalMs = 100;
+        private const int NativeCaptureMinimumIntervalMs = 16;
         private const double NativeShadowGridAnchorRebaseDistance = 24.0;
         // The 31-block light-space map covers the 36x36 receiver grid with a small
         // margin. Recenter after four blocks, not every half-block camera movement.
@@ -829,7 +840,7 @@ void main()
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
             _useNativeSilhouetteShadows = useNativeSilhouetteShadows;
             _useVoxelTerrainShadows = useVoxelTerrainShadows;
-            _nativeShadowRefreshMs = Math.Max(100, Math.Min(500, nativeShadowRefreshMs));
+            _nativeShadowRefreshMs = Math.Max(16, Math.Min(500, nativeShadowRefreshMs));
             _syncNativeShadowToCamera = syncNativeShadowToCamera;
             _terrainRefreshMs = Math.Max(250, Math.Min(5000, terrainRefreshMs));
             _includeLocalPlayerShadow = includeLocalPlayerShadow;
@@ -964,7 +975,7 @@ void main()
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
             _useNativeSilhouetteShadows = config.UseNativeSilhouetteShadows;
             _useVoxelTerrainShadows = config.UseVoxelTerrainShadows;
-            _nativeShadowRefreshMs = Math.Max(100, Math.Min(500, config.NativeShadowRefreshMs));
+            _nativeShadowRefreshMs = Math.Max(16, Math.Min(500, config.NativeShadowRefreshMs));
             _syncNativeShadowToCamera = config.SyncNativeShadowToCamera;
             _terrainRefreshMs = Math.Max(250, Math.Min(5000, config.TerrainRefreshMs));
             _includeLocalPlayerShadow = config.IncludeLocalPlayerShadow;
@@ -1012,9 +1023,10 @@ void main()
             if (previousSync != _syncNativeShadowToCamera)
             {
                 _api.Logger.Notification(
-                    "[CARL Shadows] Camera sync {0}; light-space texel lock enabled; early recenter threshold {1:F1} blocks.",
+                    "[CARL Shadows] Camera sync {0}; light-space texel lock enabled; early recenter threshold {1:F1} blocks; minimum capture interval {2} ms.",
                     _syncNativeShadowToCamera ? "enabled" : "disabled",
-                    NativeCameraSyncDistance);
+                    NativeCameraSyncDistance,
+                    NativeCaptureMinimumIntervalMs);
             }
             if (previousTerrainRefresh != _terrainRefreshMs)
                 _lastRefreshMs = 0;

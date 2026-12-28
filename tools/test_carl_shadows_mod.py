@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.47 capture-origin-aligned receiver projection."""
+"""Validate CARL Shadows 0.6.48 configurable 16 ms Native capture interval."""
 from pathlib import Path
 import ast
 import json
@@ -19,13 +19,14 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.47"
+    assert info["version"] == "0.6.48"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "restores the saved capture-camera-origin compensation" in info["description"].lower()
     assert "same camera-relative frame" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
-    assert "10 hz default" in info["description"].lower()
+    assert "16-500 ms (100 ms default)" in info["description"].lower()
+    assert "62.5 times per second" in info["description"].lower()
 
     for token in (
         "RegisterRenderer", "EnumRenderStage.Opaque", "RegisterMemoryShaderProgram",
@@ -76,7 +77,7 @@ def main() -> None:
         'BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0)',
         "storedDepth", "shadowTexelSize", "depthBias",
         "depthBias = 0.00008f", "EntityRefreshIntervalMs = 100f",
-        "NativeCaptureMinimumIntervalMs = 100",
+        "NativeCaptureMinimumIntervalMs = 16",
         "NativeShadowGridAnchorRebaseDistance = 24.0",
         "private readonly List<Entity> _nativeEntityCandidates",
         ".AddDialogBG(backgroundBounds, true, 0.94f)",
@@ -124,7 +125,7 @@ def main() -> None:
         "if (previousLocalPlayerShadow != _includeLocalPlayerShadow)",
         'SingleComposer.GetSwitch("localPlayerShadow").SetValue(_config.IncludeLocalPlayerShadow);',
         'SingleComposer.GetSlider("nativeRefresh").Enabled = true;',
-        "captura antecipada após 4 blocos, respeitando 100 ms mínimos",
+        "captura antecipada após 4 blocos, respeitando 16 ms mínimos",
         "now - _lastRefreshMs >= _terrainRefreshMs",
         "nativeRefreshElapsed >= _nativeShadowRefreshMs",
         "ClearComposers()", "carlshadows.json",
@@ -290,9 +291,14 @@ def main() -> None:
     assert " > 0.0008f" not in source
     assert "if (previousNativeRefresh != _nativeShadowRefreshMs)" in source
     assert "nativeRefreshElapsed >= NativeCaptureMinimumIntervalMs" in source
+    assert 'Clamp(_config.NativeShadowRefreshMs, 16, 500), 16, 500, 1, "ms"' in source
+    assert "config.NativeShadowRefreshMs = Math.Max(16, Math.Min(500, config.NativeShadowRefreshMs));" in source
+    assert "_nativeShadowRefreshMs = Math.Max(16, Math.Min(500, nativeShadowRefreshMs));" in source
+    assert "_nativeShadowRefreshMs = Math.Max(16, Math.Min(500, config.NativeShadowRefreshMs));" in source
+    assert "public int NativeShadowRefreshMs = 100;" in source
     assert "if (previousNativeRefresh != _nativeShadowRefreshMs || previousSync != _syncNativeShadowToCamera)" not in source
     assert "build.SurfaceHeights[index]\n                        + SilhouetteReceiverHeightOffset" in source
-    print("PASS: CARL Shadows 0.6.47 capture-origin-aligned receiver projection, local-player caster isolation, F6 independent freeze modes and mobile safety")
+    print("PASS: CARL Shadows 0.6.48 configurable 16 ms Native refresh floor, saved capture-origin alignment, local-player caster isolation, F6 and mobile safety")
 
 
 if __name__ == "__main__":

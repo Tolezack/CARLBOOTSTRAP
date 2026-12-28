@@ -1,33 +1,31 @@
-# CARL Shadows 0.6.47 — restauração da origem da câmera da captura
+# CARL Shadows 0.6.48 — intervalo Native configurável até 16 ms
 
 ## O que mudou
 
-A compensação `receiverShadowOrigin` foi restaurada no shader receptor. O mapa de profundidade é renderizado relativo à câmera salva no momento da captura; a consulta da sombra agora reconstrói essa mesma origem para cada vértice do receptor.
+- O intervalo do mapa Native agora pode ser configurado de **16 a 500 ms** no F7 / botão SOMBRAS.
+- O padrão continua em **100 ms**, então a carga de GPU não aumenta automaticamente.
+- O limite rígido de captura e o limite da recaptura antecipada por movimento também caíram para 16 ms. Escolher 16 ms permite atualizar em praticamente todo frame a 60 FPS.
+- O slider usa passos de 1 ms para permitir selecionar exatamente 16 ms.
 
-Isso mantém a sombra presa ao espaço do mundo enquanto a câmera se move ou gira, inclusive quando o mapa Native está congelado pelo F6. A câmera atual continua sendo usada normalmente para posicionar a malha na tela.
+**Atenção:** 16 ms pode solicitar até 62,5 capturas Native por segundo. Cada captura rasteriza jogadores/mobs e blocos para a textura de profundidade; em celular isso pode reduzir bastante o FPS e aumentar consumo/temperatura. Comece testando 50 ms e depois 16 ms apenas para comparar.
 
-O teste 0.6.46 mostrou que remover essa compensação fazia a sombra acompanhar a câmera quando a captura estava congelada. Portanto, ela é necessária para manter o mapa e o receptor no mesmo referencial. Essa restauração **não pretende corrigir o flicker da captura**; esse problema continua isolado como uma investigação separada.
+## Por que este teste existe
 
-## Próximo teste do flicker
+A hipótese é que o Native rasteriza a pose do jogador local no mapa, mas esse mapa só é atualizado a cada 100 ms. Enquanto isso, o personagem continua andando ou pulando, então a sombra pode ficar temporariamente na posição anterior e saltar para a nova posição na captura seguinte.
 
-1. Mantenha Native Silhouette ligado.
-2. No F7 / botão SOMBRAS, desligue somente **Incluir a minha sombra no Native**.
-3. Deixe a opção desligada durante o teste; espere algumas atualizações do mapa Native e observe se o flicker continua.
-4. Não altere a opacidade, a frequência de atualização nem a opção de sincronização da câmera durante essa comparação.
+Esta versão **não cria ainda um segundo mapa só para o jogador local**. Ela permite testar primeiro se reduzir o intervalo diminui o atraso/flicker. Se a sombra continuar deslocada mesmo a 16 ms, o passo seguinte é separar o caster local em uma captura própria, mantendo mobs, outros jogadores e blocos no mapa mundial.
 
-Se o flicker parar, a pose/renderização do personagem local está envolvida. Se continuar, o próximo alvo será o ciclo de captura Native (FBO, textura de profundidade e publicação da matriz), não a malha receptora.
+## Como testar
 
-## Diagnóstico F6 mantido
+1. Abra F7 / SOMBRAS e mantenha Native Silhouette ativo.
+2. Deixe **Incluir a minha sombra no Native** ligado.
+3. Teste primeiro em 100 ms (padrão), depois 50 ms e por último 16 ms.
+4. Caminhe e pule em área aberta, comparando se a sombra fica menos atrasada.
+5. Não altere opacidade nem outras opções durante essa comparação.
 
-- **LIVE:** captura Native e receptor atualizam normalmente.
-- **CAPTURE FROZEN:** mapa Native congelado, receptor continua ativo.
-- **RECEIVER FROZEN:** captura Native continua ativa, receptor congelado.
-- **BOTH FROZEN:** mapa e receptor congelados.
-
-F7 / botão SOMBRAS, configuração persistente, casters de mobs/outros jogadores/blocos, fallback DDA e demais opções permanecem disponíveis.
+A compensação `receiverShadowOrigin` da 0.6.47 continua ativa; esta atualização altera somente a frequência de captura e as faixas de configuração. F6 e o restante do sistema permanecem disponíveis.
 
 Não altera o APK nem os saves do mundo.
-
 # CARL Shadows 0.6.45 — isolamento da sombra do jogador
 
 ## Teste principal: desligar somente a sombra do seu personagem

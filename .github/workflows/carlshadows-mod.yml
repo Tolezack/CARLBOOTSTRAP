@@ -105,17 +105,17 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "CARL Shadows 0.6.47 restores saved capture-camera-origin compensation in the Native receiver shader. The receiver lookup now uses the same camera-relative coordinate frame as the active depth map, keeping a frozen map anchored in world space while the live camera moves. Keeps the local-player caster switch, four F6 capture/receiver isolation modes with a 450 ms debounce, the 24-block persistent texel anchor, 100 ms minimum capture cooldown (10 Hz default), reusable entity buffer, lightweight GUI and independent Native/Voxel-DDA terrain fallback. The remaining flicker investigation is focused on the Native capture pass. No APK or world-save changes.",
+              "notes": "CARL Shadows 0.6.48 makes Native shadow capture configurable from 16 to 500 ms while retaining the 100 ms default. The hard capture cooldown and early camera-sync cooldown are also 16 ms, allowing a near-per-frame test of local-player shadow latency. At 16 ms the full Native map can be rendered up to 62.5 times per second and may significantly impact mobile GPU/FPS. Retains 0.6.47 saved camera-origin alignment, local-player caster toggle and F6 diagnostics. No APK or world-save changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
           )
           (output / "README.txt").write_text(
-              "CARL Shadows " + version + " (origem da câmera da captura restaurada + diagnóstico F6 + GUI F7/SOMBRAS)\n\n"
+              "CARL Shadows " + version + " (captura Native de 16–500 ms + diagnóstico F6 + GUI F7/SOMBRAS)\n\n"
               "Extraia o ZIP e, no CARLBOOTSTRAP, abra Arquivos > IMPORTAR PASTA MODIFICADA.\n"
               "Selecione a pasta Mods extraída (ela contém CarlShadows) e reinicie o jogo.\n"
               "Abra o configurador com F7 ou pelo botão SOMBRAS no canto superior direito. Os ajustes entram em vigor imediatamente; use SALVAR CONFIGURAÇÕES para persistir.\n"
-              "Teste 0.6.47: receiverShadowOrigin foi restaurado para manter o receptor no mesmo referencial da última captura Native; mapa congelado não deve acompanhar a câmera. Para isolar o flicker, desligue somente \"Incluir a minha sombra no Native\" e observe por alguns segundos sem alterar outras opções. F6 continua alternando entre LIVE, CAPTURE FROZEN, RECEIVER FROZEN e BOTH FROZEN.\n"
+              "Teste 0.6.48: ajuste o intervalo Native entre 16 e 500 ms (padrão 100 ms). Compare 100, 50 e 16 ms andando/pulando; em 16 ms pode haver grande custo de GPU. A compensação receiverShadowOrigin permanece ativa. O mapa ainda captura player, mobs e blocos junto; esta versão não cria um mapa separado para o jogador local.\n"
               "Não é necessário instalar um APK novo.\n",
               encoding="utf-8",
           )
