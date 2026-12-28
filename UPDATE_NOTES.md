@@ -13,3 +13,10 @@ Atualização CARLBOOTSTRAP — correções de diagnóstico e mods.
 - O APK inclui uma biblioteca Rust nativa ARM64 via JNI. O botão **ANALISAR ASSETS COM RUST** examina a instalação, classifica arquivos, mede volumes e sugere áreas que merecem profiling.
 - O scanner tem limites de profundidade/quantidade e não segue links simbólicos. O relatório fica salvo como .carlrust-analysis.json na pasta da instância.
 - **Limitação importante:** esta primeira etapa é um analisador nativo, não uma conversão do motor do Vintage Story. O jogo continua executando o motor .NET original e nenhum asset é regravado. Ganho de FPS só poderá ser avaliado após portar um componente real, integrá-lo ao motor e comparar medições no aparelho.
+
+
+### Controle PS2 USB Microntek (0079:0006)
+- Adiciona leitura USB HID direta para o Microntek USB Joystick / DragonRise PC TWIN SHOCK quando o Android lista o adaptador no barramento USB, mas não o publica pelo InputManager.
+- Lê o endpoint HID interrupt-IN de 8 bytes e interpreta os quatro eixos, o hat switch e os 12 botões, com mapeamento configurável no editor de controles.
+- O launcher solicita a autorização USB padrão do Android. Não instala driver de kernel, não exige root e mantém o caminho InputManager para outros controles.
+- A compatibilidade depende de o Android enumerar o dispositivo USB 0079:0006 e permitir que o app assuma a interface HID; precisa de teste físico no adaptador do usuário.

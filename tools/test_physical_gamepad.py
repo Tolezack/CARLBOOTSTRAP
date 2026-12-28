@@ -49,6 +49,7 @@ public class MainActivity {
 
         assert (package / "CarlGamepad.java").is_file()
         assert (package / "CarlControllerSettingsActivity.java").is_file()
+        assert (package / "CarlUsbHidGamepad.java").is_file()
         assert "private CarlGamepad carlGamepad;" in main
         assert "carlGamepad = new CarlGamepad(this);" in main
         assert "dispatchKeyEvent" in main and "carlGamepad.key(event)" in main
@@ -58,12 +59,20 @@ public class MainActivity {
         gamepad = (package / "CarlGamepad.java").read_text(encoding="utf-8")
         controller_ui = (package / "CarlControllerSettingsActivity.java").read_text(encoding="utf-8")
         for token in ("looksLikeController", "twin usb", "dragonrise", "AXIS_GAS",
-                      "AXIS_BRAKE", "right_stick_axes", "deadzone"):
+                      "AXIS_BRAKE", "right_stick_axes", "deadzone",
+                      "defaultUsbFor", "USB_B11", "applyMicrontekReport",
+                      "usbHid.resume()", "usbHid.pause()"):
             assert token in gamepad, f"Missing legacy HID support: {token}"
         for token in ("UsbManager", "getDeviceList()", "BARRAMENTO USB / OTG",
-                      "DISPOSITIVOS DE ENTRADA ANDROID", "K203"):
+                      "DISPOSITIVOS DE ENTRADA ANDROID", "K203",
+                      "MAPEAMENTO USB MICRONTEK", "0079:0006"):
             assert token in controller_ui, f"Missing controller diagnostics: {token}"
         assert "carlInstallOverlayToggle();" in main
+        usb_hid = (package / "CarlUsbHidGamepad.java").read_text(encoding="utf-8")
+        for token in ("VENDOR_ID = 0x0079", "PRODUCT_ID = 0x0006",
+                      "USB_CLASS_HID", "USB_ENDPOINT_XFER_INT", "requestPermission",
+                      "claimInterface", "bulkTransfer"):
+            assert token in usb_hid, f"Missing direct Microntek HID support: {token}"
         assert "CarlTurbo.start(this);" in main
         assert 'android:name=".CarlControllerSettingsActivity"' in xml
         assert 'android:screenOrientation="landscape"' in xml

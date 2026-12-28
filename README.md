@@ -1,18 +1,20 @@
 # CARLBOOTSTRAP — controles USB/OTG, teclado, mouse e toque
 
-O launcher inclui uma camada de compatibilidade HID para controles físicos USB e
-Bluetooth, incluindo controles genéricos e adaptadores PS2→USB conectados por
-USB-C OTG. Ela reconhece fontes comuns de joystick/gamepad e dispositivos antigos
-publicados pelo Android como HID de teclado/direcional, com mapeamento por controle.
+O launcher inclui uma camada de compatibilidade para controles físicos USB e
+Bluetooth, incluindo adaptadores PS2→USB conectados por USB-C OTG. Controles
+publicados pelo Android são tratados pelo InputManager. Para o adaptador
+**Microntek USB Joystick (VID 0079 / PID 0006)**, também existe uma segunda via:
+leitura USB HID direta da interface interrupt-IN, quando o Android enumera o
+dispositivo no barramento USB mas não cria um dispositivo de entrada.
 
-Em **Ajustes → Teclado, mouse e controle**, conecte o adaptador e abra
-**CONFIGURAR CONTROLE FÍSICO**. A tela identifica os dispositivos USB/OTG listados
-pelo Android, mostra VID/PID e interfaces HID, permite mapear botões genéricos
-BUTTON_1–BUTTON_16, gatilhos e direcional, e ajustar os eixos do analógico direito
-e a zona morta. Não instala um driver de kernel nem exige root: o Android ainda
-precisa enumerar o adaptador USB como dispositivo de entrada. Se o adaptador só
-aparecer no barramento USB e não gerar eventos de entrada, o diagnóstico mostrará
-essa diferença.
+Em **Ajustes → Teclado, mouse e controle**, abra **CONFIGURAR CONTROLE FÍSICO**.
+A tela mostra VID/PID, interfaces HID e os dispositivos de entrada Android. Para
+o Microntek 0079:0006, há um mapeamento próprio dos 12 botões e do direcional. Ao
+retomar o jogo, o Android pode solicitar autorização USB para o CARLBOOTSTRAP;
+conceda-a para liberar a leitura direta. Isso não instala driver de kernel, não
+altera o sistema e não exige root. Se o Microntek não aparecer nem no barramento
+USB de `UsbManager`, o Android não o enumerou e o app não consegue acessar seus
+relatórios HID.
 
 Durante o jogo, use **OCULTAR** no canto superior direito para esconder os
 botões virtuais; toque em **MOSTRAR** para recuperá-los. Teclado, mouse e camada

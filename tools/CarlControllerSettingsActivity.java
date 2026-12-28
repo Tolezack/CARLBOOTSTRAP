@@ -71,8 +71,13 @@ public final class CarlControllerSettingsActivity extends Activity implements In
         title("CONTROLE FÍSICO / PS2 USB",24);
         title("Compatibilidade HID para controles comuns e adaptadores PS2→USB conectados por USB-C OTG. O Android precisa publicar o adaptador como joystick ou HID de controle.",13);
         addUsbDiagnostics();
+        if (hasMicrontekUsb()) addMicrontekMappings();
         if(devices.isEmpty()) {
-            title("Nenhum controle de jogo exposto pelo Android. Veja abaixo se o adaptador apareceu no barramento USB.",16);
+            if (hasMicrontekUsb()) {
+                title("Microntek USB Joystick 0079:0006 encontrado no barramento. Mesmo sem aparecer no InputManager, o launcher tentará ler os relatórios HID diretamente após a autorização USB do Android.",16);
+            } else {
+                title("Nenhum controle de jogo exposto pelo Android. Veja abaixo se o adaptador apareceu no barramento USB.",16);
+            }
             button("ATUALIZAR DISPOSITIVOS",this::refresh);
             addCompatibilityOptions();
             return;
@@ -130,6 +135,42 @@ public final class CarlControllerSettingsActivity extends Activity implements In
                 }).show());
     }
     private void addCompatibilityOptions() {
+    private boolean hasMicrontekUsb() {
+        UsbManager usbManager = (UsbManager)getSystemService(Context.USB_SERVICE);
+        if (usbManager == null) return false;
+        for (UsbDevice usb : usbManager.getDeviceList().values()) {
+            if (CarlUsbHidGamepad.isSupported(usb)) return true;
+        }
+        return false;
+    }
+
+    private String usbActionName(String action) {
+        for (int i = 0; i < CarlGamepad.CODES.length; i++) {
+            if (CarlGamepad.CODES[i].equals(action)) return CarlGamepad.FUNCTIONS[i];
+        }
+        return "Nenhuma";
+    }
+
+    private void addMicrontekMappings() {
+        title("MAPEAMENTO USB MICRONTEK • 0079:0006",18);
+        title("Mapeamento próprio para leitura USB HID direta. Não depende de o Android criar um dispositivo de entrada.",13);
+        String[] physical = {
+                "USB_B0","USB_B1","USB_B2","USB_B3","USB_B4","USB_B5",
+                "USB_B6","USB_B7","USB_B8","USB_B9","USB_B10","USB_B11",
+                "USB_HAT_UP","USB_HAT_DOWN","USB_HAT_LEFT","USB_HAT_RIGHT"
+        };
+        for (String input : physical) {
+            String action = CarlGamepad.usbBinding(this, input);
+            button(CarlGamepad.usbInputName(input) + " → " + usbActionName(action) + " • Alterar",
+                    () -> new AlertDialog.Builder(this)
+                            .setTitle("Configurar " + CarlGamepad.usbInputName(input))
+                            .setItems(CarlGamepad.FUNCTIONS, (dialog, which) -> {
+                                CarlGamepad.usbBind(this, input, CarlGamepad.CODES[which]);
+                                refresh();
+                            }).show());
+        }
+    }
+
         title("COMPATIBILIDADE COM ADAPTADORES GENÉRICOS",18);
         android.content.SharedPreferences p = getSharedPreferences("carl_gamepad", MODE_PRIVATE);
         String mode = p.getString("right_stick_axes", "AUTO");
@@ -163,8 +204,18 @@ public final class CarlControllerSettingsActivity extends Activity implements In
         } else {
             for (Map.Entry<String, UsbDevice> entry : usbDevices.entrySet()) {
                 UsbDevice usb = entry.getValue();
-                title("USB: " + usb.getDeviceName() + " • VID " + usb.getVendorId()
-                        + " / PID " + usb.getProductId(),13);
+                String manufacturer = usb.getManufacturerName();
+                String product = usb.getProductName();
+                String usbLabel = (manufacturer == null ? "" : manufacturer + " ")
+                        + (product == null ? usb.getDeviceName() : product);
+                title("USB: " + usbLabel + " • VID " + String.format("%04X", usb.getVendorId())
+                        + " / PID " + String.format("%04X", usb.getProductId()),13);
+                if (CarlUsbHidGamepad.isSupported(usb)) {
+                    title("MICRONTEK 0079:0006 reconhecido • compatibilidade USB HID direta disponível.",13);
+                    title(usbManager.hasPermission(usb)
+                            ? "Permissão USB concedida ao CARLBOOTSTRAP."
+                            : "A autorização USB será solicitada pelo launcher ao retomar o jogo.",12);
+                }
                 for (int i=0; i<usb.getInterfaceCount(); i++) {
                     UsbInterface face = usb.getInterface(i);
                     String type = face.getInterfaceClass() == UsbConstants.USB_CLASS_HID

@@ -27,7 +27,7 @@ def patch(root: Path) -> None:
         if not path.is_file():
             raise RuntimeError(f"Missing source for physical gamepad integration: {path}")
 
-    for name in ("CarlGamepad.java", "CarlControllerSettingsActivity.java"):
+    for name in ("CarlGamepad.java", "CarlControllerSettingsActivity.java", "CarlUsbHidGamepad.java"):
         source = Path(__file__).with_name(name)
         if not source.is_file():
             raise RuntimeError(f"Missing controller source: {source}")

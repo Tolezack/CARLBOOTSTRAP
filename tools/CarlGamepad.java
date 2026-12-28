@@ -86,6 +86,7 @@ public final class CarlGamepad {
 
     public static boolean isController(InputDevice device) {
         if (device == null || device.isVirtual()) return false;
+        if (device.getVendorId() == 0x0079 && device.getProductId() == 0x0006) return true;
         int sources = device.getSources();
         if ((sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
                 || (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK) {
@@ -130,8 +131,61 @@ public final class CarlGamepad {
     public static void bind(Context c, InputDevice d, String physical, String action) {
         prefs(c,d).edit().putString("bind_" + physical, action).apply();
     }
+    private static final String USB_PREFS = "carl_gamepad_usb_0079_0006";
+
+    public static String defaultUsbFor(String physical) {
+        switch (physical) {
+            case "USB_B0": return "K100"; // Triangle
+            case "USB_B1": return "K97";  // Circle
+            case "USB_B2": return "K96";  // Cross
+            case "USB_B3": return "K99";  // Square
+            case "USB_B4": return "K102"; // L1
+            case "USB_B5": return "K103"; // R1
+            case "USB_B6": return "K104"; // L2
+            case "USB_B7": return "K105"; // R2
+            case "USB_B8": return "K77";  // Select / map
+            case "USB_B9": return "K256"; // Start / menu
+            case "USB_B10": return "K340"; // L3
+            case "USB_B11": return "K67";  // R3
+            case "USB_HAT_UP": return "K87";
+            case "USB_HAT_DOWN": return "K83";
+            case "USB_HAT_LEFT": return "K65";
+            case "USB_HAT_RIGHT": return "K68";
+            default: return "NONE";
+        }
+    }
+
+    public static String usbBinding(Context c, String physical) {
+        return c.getSharedPreferences(USB_PREFS, Context.MODE_PRIVATE)
+                .getString("bind_" + physical, defaultUsbFor(physical));
+    }
+
+    public static void usbBind(Context c, String physical, String action) {
+        c.getSharedPreferences(USB_PREFS, Context.MODE_PRIVATE).edit()
+                .putString("bind_" + physical, action).apply();
+    }
+
+    public static String usbInputName(String physical) {
+        if (physical.startsWith("USB_B")) {
+            try {
+                int button = Integer.parseInt(physical.substring(5));
+                String[] labels = {"Triângulo / Y", "Círculo / B", "X / Cross", "Quadrado / X",
+                        "L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3"};
+                return "Botão " + (button + 1) + " • " + labels[button];
+            } catch (RuntimeException ignored) { }
+        }
+        switch (physical) {
+            case "USB_HAT_UP": return "Direcional ↑";
+            case "USB_HAT_DOWN": return "Direcional ↓";
+            case "USB_HAT_LEFT": return "Direcional ←";
+            case "USB_HAT_RIGHT": return "Direcional →";
+            default: return physical;
+        }
+    }
+
     private final Context context;
     private final InputManager inputManager;
+    private final CarlUsbHidGamepad usbHid;
     private boolean registered;
     private final InputManager.InputDeviceListener disconnectListener = new InputManager.InputDeviceListener() {
         @Override public void onInputDeviceAdded(int id) {
@@ -183,7 +237,81 @@ public final class CarlGamepad {
         context = ctx.getApplicationContext();
         inputManager = (InputManager)context.getSystemService(Context.INPUT_SERVICE);
     }
+        usbHid = new CarlUsbHidGamepad(context, new CarlUsbHidGamepad.Listener() {
+            @Override public void onReport(byte[] report) { receiveMicrontekReport(report); }
+            @Override public void onStatus(String status) { Log.i(TAG, status); }
+        });
+    }
     private void schedule() { if (!ticking) { ticking = true; handler.postDelayed(ticker, 16); } }
+    private float microntekAxis(byte value) {
+        return (((int) value & 0xff) - 128) / 127.0f;
+    }
+
+    private void usbPhysical(String physical, boolean pressed) {
+        if (pressed) press(physical, usbBinding(context, physical));
+        else release(physical);
+    }
+
+    private void receiveMicrontekReport(byte[] source) {
+        if (source == null || source.length < 8) return;
+        final byte[] report = source.clone();
+        handler.post(() -> applyMicrontekReport(report));
+    }
+
+    private void applyMicrontekReport(byte[] report) {
+        if (!active || report.length < 8) return;
+
+        // 0079:0006 fixed HID layout: X, RX, Z, Y, RY, 4-bit hat,
+        // 12 button bits, then one vendor byte. Interrupt packet is 8 bytes.
+        lx = microntekAxis(report[0]);
+        rx = microntekAxis(report[1]);
+        ly = microntekAxis(report[3]);
+        ry = microntekAxis(report[4]);
+
+        int buttonBits = ((report[5] & 0xf0) >>> 4) | ((report[6] & 0xff) << 4);
+        for (int i = 0; i < 12; i++) {
+            usbPhysical("USB_B" + i, (buttonBits & (1 << i)) != 0);
+        }
+
+        int hat = report[5] & 0x0f;
+        boolean up = hat == 0 || hat == 1 || hat == 7;
+        boolean right = hat == 1 || hat == 2 || hat == 3;
+        boolean down = hat == 3 || hat == 4 || hat == 5;
+        boolean left = hat == 5 || hat == 6 || hat == 7;
+        if (hat > 7) up = right = down = left = false;
+        usbPhysical("USB_HAT_UP", up);
+        usbPhysical("USB_HAT_RIGHT", right);
+        usbPhysical("USB_HAT_DOWN", down);
+        usbPhysical("USB_HAT_LEFT", left);
+
+        int deadzonePercent = context.getSharedPreferences("carl_gamepad", Context.MODE_PRIVATE)
+                .getInt("deadzone", 20);
+        float deadzone = Math.max(.08f, Math.min(.40f, deadzonePercent / 100f));
+        if (Math.abs(lx) > deadzone || Math.abs(ly) > deadzone
+                || Math.abs(rx) > Math.max(.08f, deadzone * .75f)
+                || Math.abs(ry) > Math.max(.08f, deadzone * .75f)) {
+            schedule();
+        } else {
+            axisKey("stickW", false, "K87");
+            axisKey("stickS", false, "K83");
+            axisKey("stickA", false, "K65");
+            axisKey("stickD", false, "K68");
+        }
+    }
+
+    private void releaseMicrontekInputs() {
+        for (int i = 0; i < 12; i++) release("USB_B" + i);
+        release("USB_HAT_UP");
+        release("USB_HAT_RIGHT");
+        release("USB_HAT_DOWN");
+        release("USB_HAT_LEFT");
+        lx = ly = rx = ry = 0f;
+        axisKey("stickW", false, "K87");
+        axisKey("stickS", false, "K83");
+        axisKey("stickA", false, "K65");
+        axisKey("stickD", false, "K68");
+    }
+
     private void axisKey(String id, boolean pressed, String action) {
         if (pressed) press(id, action); else release(id);
     }
@@ -223,9 +351,11 @@ public final class CarlGamepad {
             inputManager.registerInputDeviceListener(disconnectListener, handler);
             registered=true;
         }
+        usbHid.resume();
     }
     public void pause() {
         active=false;releaseEverything();device=null;
+        usbHid.pause();
         if (registered && inputManager != null) inputManager.unregisterInputDeviceListener(disconnectListener);
         registered=false;
     }
