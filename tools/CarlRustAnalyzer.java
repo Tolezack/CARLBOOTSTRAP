@@ -1,7 +1,5 @@
 package git.artdeell.dnbootstrap;
 
-import android.text.format.Formatter;
-
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -9,6 +7,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -71,7 +71,7 @@ public final class CarlRustAnalyzer {
         report.append("ANÁLISE NATIVA RUST • ARM64\n");
         report.append("Arquivos: ").append(root.optLong("fileCount")).append("\n");
         report.append("Volume verificado: ")
-                .append(Formatter.formatFileSize(null, root.optLong("totalBytes"))).append("\n");
+                .append(formatBytes(root.optLong("totalBytes"))).append("\n");
         report.append("Entradas ignoradas: ").append(root.optLong("skippedEntries"));
         if (root.optBoolean("truncated")) report.append(" • limite de segurança atingido");
         report.append("\n\nCATEGORIAS POR TAMANHO:\n");
@@ -90,7 +90,7 @@ public final class CarlRustAnalyzer {
             if (item == null) continue;
             report.append("• ").append(label(name)).append(": ")
                     .append(item.optLong("files")).append(" arquivos, ")
-                    .append(Formatter.formatFileSize(null, item.optLong("bytes")))
+                    .append(formatBytes(item.optLong("bytes")))
                     .append("\n");
         }
 
@@ -105,6 +105,16 @@ public final class CarlRustAnalyzer {
         report.append("\nEste protótipo apenas analisa. Nenhum asset foi convertido ou sobrescrito; "
                 + "o motor do jogo continua sendo o Vintage Story original em .NET.");
         return report.toString();
+    }
+
+    private static String formatBytes(long bytes) {
+        if (bytes >= 1024L * 1024L * 1024L)
+            return String.format(Locale.US, "%.2f GiB", bytes / (1024.0 * 1024.0 * 1024.0));
+        if (bytes >= 1024L * 1024L)
+            return String.format(Locale.US, "%.1f MiB", bytes / (1024.0 * 1024.0));
+        if (bytes >= 1024L)
+            return String.format(Locale.US, "%.1f KiB", bytes / 1024.0);
+        return bytes + " B";
     }
 
     private static String label(String key) {
@@ -127,13 +137,11 @@ public final class CarlRustAnalyzer {
         File temp = new File(instance, ".carlrust-analysis.json.tmp");
         File target = new File(instance, ".carlrust-analysis.json");
         Files.write(temp.toPath(), json.getBytes(StandardCharsets.UTF_8));
-        if (target.exists() && !target.delete()) {
+        try {
+            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
             temp.delete();
-            throw new IOException("Não foi possível atualizar o relatório Rust anterior");
-        }
-        if (!temp.renameTo(target)) {
-            temp.delete();
-            throw new IOException("Não foi possível salvar o relatório Rust");
+            throw new IOException("Não foi possível salvar o relatório Rust", e);
         }
     }
 }
