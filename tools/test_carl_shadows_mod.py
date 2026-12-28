@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.39 camera-sync throttling and native silhouette compatibility."""
+"""Validate CARL Shadows 0.6.40 texel-stable projection and native silhouette compatibility."""
 from pathlib import Path
 import ast
 import json
@@ -72,7 +72,7 @@ def main() -> None:
         "GetDefaultBlockMesh(caster.Block)",
         'BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0)',
         "storedDepth", "shadowTexelSize", "depthBias",
-        "depthBias = 0.00025f", "EntityRefreshIntervalMs = 33f",
+        "depthBias = 0.00008f", "EntityRefreshIntervalMs = 33f",
         "EnumDrawType.Cross", "EnumDrawType.CrossAndSnowlayer",
         "EnumBlockMaterial.Leaves", "EnumBlockMaterial.Plant",
         "IsMeshSilhouetteBlock(block)", "CollectBlockShadowCasters",
@@ -181,7 +181,7 @@ def main() -> None:
     # Restore the block shadow shader state after the entity renderer.
     block_pass = source.index("DrawBlockShadowCasters(blockProgram, camera, render);")
     assert "ConfigureChunkShadowProgram(blockProgram, lightViewProjection, camera, render);" in source[:block_pass][-300:]
-    assert "_shadowMapSunY" in source and "_lastSunY" not in source[source.index("float depthBias = 0.00025f") - 150:source.index("float depthBias = 0.00025f") + 200]
+    assert "_shadowMapSunY" in source and "_lastSunY" not in source[source.index("float depthBias = 0.00008f") - 150:source.index("float depthBias = 0.00008f") + 200]
     assert "GL_VERSION" not in source or 'ReadGlString("Version")' in source
     assert "const float depthBias = 0.0014" not in source
 
