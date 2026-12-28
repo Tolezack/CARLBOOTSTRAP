@@ -1,4 +1,29 @@
-# CARL Shadows 0.6.48 — intervalo Native configurável até 16 ms
+# CARL Shadows 0.6.49 — diagnóstico dos framebuffers nativos
+
+## O que mudou
+
+- Adiciona diagnóstico somente de leitura para `EnumFrameBuffer.ShadowmapFar` e `EnumFrameBuffer.ShadowmapNear`.
+- O log registra a etapa atual, quantidade de framebuffers, índice de cada cascata, existência do slot, ID do framebuffer, ID da textura de profundidade, dimensões e estado de descarte.
+- Registra também `ShaderUniforms.ToShadowMapSpaceMatrixFar` e `ToShadowMapSpaceMatrixNear`, incluindo validade numérica e os 16 valores de cada matriz.
+- O diagnóstico roda na etapa `Opaque`, depois dos passes de sombra do motor, e informa mudanças de estado imediatamente. Quando nada muda, repete a amostra a cada 5 segundos para acompanhar a matriz sem inundar o log.
+
+## O que não mudou
+
+Esta versão **não utiliza ainda as texturas nativas para desenhar as sombras do CARL**. Não altera, liga, limpa, redimensiona ou amostra os framebuffers do Vintage Story. O passe Native privado, o receptor, o fallback DDA, a GUI, F6, a configuração de 16–500 ms e o APK permanecem inalterados.
+
+## Como testar no Galaxy A16
+
+1. Atualize somente o mod CARL Shadows.
+2. Entre no mundo e procure por `[CARL Shadows][NATIVE CASCADES]` no log.
+3. Faça uma primeira leitura com as sombras nativas do Vintage Story ativadas (qualidade diferente de desativada) e outra com elas desativadas.
+4. Envie o log completo. Compare principalmente `usable`, `depthTexture`, `size`, `disposed` e as matrizes Near/Far.
+
+Uma textura com ID válido comprova a alocação, não que o conteúdo esteja atualizado ou que a cascata cubra toda a área. A próxima etapa será validar o conteúdo visual e o espaço de coordenadas antes de substituir o mapa privado.
+
+Não altera o APK nem os saves do mundo.
+
+---
+
 
 ## O que mudou
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.48 configurable 16 ms Native capture interval."""
+"""Validate CARL Shadows 0.6.49 native cascade diagnostics and 16 ms Native capture interval."""
 from pathlib import Path
 import ast
 import json
@@ -19,7 +19,7 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.48"
+    assert info["version"] == "0.6.49"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "retains the saved capture-camera-origin compensation" in info["description"].lower()
@@ -85,6 +85,13 @@ def main() -> None:
         "EnumBlockMaterial.Leaves", "EnumBlockMaterial.Plant",
         "IsMeshSilhouetteBlock(block)", "CollectBlockShadowCasters",
         "GL runtime:", 'ReadGlStringSafely("Version")',
+        "LogNativeShadowCascadeDiagnostics(_api.Render)",
+        "private void LogNativeShadowCascadeDiagnostics(IRenderAPI render)",
+        "EnumFrameBuffer.ShadowmapFar", "EnumFrameBuffer.ShadowmapNear",
+        "render.FrameBuffers", "DepthTextureId", "ToShadowMapSpaceMatrixFar",
+        "ToShadowMapSpaceMatrixNear", "DescribeNativeShadowFramebuffer",
+        "DescribeNativeShadowMatrix", "GetNativeShadowMatrixState",
+        "[CARL Shadows][NATIVE CASCADES]",
         'ReadGlStringSafely("ShadingLanguageVersion")',
         'ReadGlStringSafely("Renderer")', 'ReadGlStringSafely("Vendor")',
         "IsDesktopOpenGl43OrNewer", "GLDepthMask(true)",
@@ -299,7 +306,7 @@ def main() -> None:
     assert "public int NativeShadowRefreshMs = 100;" in source
     assert "if (previousNativeRefresh != _nativeShadowRefreshMs || previousSync != _syncNativeShadowToCamera)" not in source
     assert "build.SurfaceHeights[index]\n                        + SilhouetteReceiverHeightOffset" in source
-    print("PASS: CARL Shadows 0.6.48 configurable 16 ms Native refresh floor, saved capture-origin alignment, local-player caster isolation, F6 and mobile safety")
+    print("PASS: CARL Shadows 0.6.49 native cascade diagnostics, configurable 16 ms Native refresh floor, saved capture-origin alignment, local-player caster isolation, F6 and mobile safety")
 
 
 if __name__ == "__main__":

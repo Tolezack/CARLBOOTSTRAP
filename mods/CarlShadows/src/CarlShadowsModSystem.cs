@@ -806,6 +806,9 @@ void main()
         private bool _loggedNativeEntityCount;
         private bool _loggedNativeBlockCasterCount;
         private bool _loggedSurfaceHeightProbe;
+        private long _lastNativeCascadeDiagnosticMs;
+        private string _lastNativeCascadeDiagnosticState;
+        private bool _hasNativeCascadeDiagnostic;
         private bool _receiverShaderRebuildPending;
         private bool _loggedReceiverShaderFailure;
         private bool _nativeShadowMapUnavailable;
@@ -1117,6 +1120,8 @@ void main()
             try
             {
                 if (!_loggedGraphicsRuntime) LogGraphicsRuntime();
+                if (_useNativeSilhouetteShadows)
+                    LogNativeShadowCascadeDiagnostics(_api.Render);
 
                 if (_useNativeSilhouetteShadows
                     && (_silhouetteFramebuffer == null || _silhouetteFramebufferBuild == null)
@@ -1552,6 +1557,139 @@ void main()
             throw new InvalidOperationException(
                 "No supported depth texture format could create the private silhouette framebuffer. "
                 + string.Join(" | ", failures.ToArray()));
+        }
+
+
+        // Snapshot the engine-owned cascades after the native shadow stages have
+        // completed and before CARL draws its Opaque-stage receiver. This is a
+        // read-only probe: it never binds, clears, resizes or samples those buffers.
+        private void LogNativeShadowCascadeDiagnostics(IRenderAPI render)
+        {
+            if (render == null) return;
+
+            long now = _api.ElapsedMilliseconds;
+            if (_hasNativeCascadeDiagnostic
+                && now - _lastNativeCascadeDiagnosticMs < 1000)
+            {
+                return;
+            }
+
+            try
+            {
+                List<FrameBufferRef> frameBuffers = render.FrameBuffers;
+                string farState = DescribeNativeShadowFramebuffer(
+                    frameBuffers, EnumFrameBuffer.ShadowmapFar);
+                string nearState = DescribeNativeShadowFramebuffer(
+                    frameBuffers, EnumFrameBuffer.ShadowmapNear);
+
+                float[] farMatrix = render.ShaderUniforms == null
+                    ? null : render.ShaderUniforms.ToShadowMapSpaceMatrixFar;
+                float[] nearMatrix = render.ShaderUniforms == null
+                    ? null : render.ShaderUniforms.ToShadowMapSpaceMatrixNear;
+
+                string matrixState =
+                    GetNativeShadowMatrixState(farMatrix) + "|"
+                    + GetNativeShadowMatrixState(nearMatrix);
+                string state = (frameBuffers == null ? "null" : frameBuffers.Count.ToString())
+                    + "|" + farState + "|" + nearState + "|" + matrixState;
+                bool stateChanged = !string.Equals(
+                    state, _lastNativeCascadeDiagnosticState, StringComparison.Ordinal);
+
+                // Log immediately when allocation/validity changes; otherwise emit
+                // a matrix snapshot every five seconds so camera/light updates can
+                // be inspected without flooding the mobile game log.
+                if (_hasNativeCascadeDiagnostic && !stateChanged
+                    && now - _lastNativeCascadeDiagnosticMs < 5000)
+                {
+                    return;
+                }
+
+                _hasNativeCascadeDiagnostic = true;
+                _lastNativeCascadeDiagnosticMs = now;
+                _lastNativeCascadeDiagnosticState = state;
+
+                _api.Logger.Notification(
+                    "[CARL Shadows][NATIVE CASCADES] stage={0}, framebufferCount={1}, far(index={2})={3}, near(index={4})={5}, ToShadowMapSpaceMatrixFar={6}, ToShadowMapSpaceMatrixNear={7}.",
+                    render.CurrentRenderStage,
+                    frameBuffers == null ? -1 : frameBuffers.Count,
+                    (int)EnumFrameBuffer.ShadowmapFar, farState,
+                    (int)EnumFrameBuffer.ShadowmapNear, nearState,
+                    DescribeNativeShadowMatrix(farMatrix),
+                    DescribeNativeShadowMatrix(nearMatrix));
+            }
+            catch (Exception exception)
+            {
+                _api.Logger.Warning(
+                    "[CARL Shadows][NATIVE CASCADES] Could not inspect engine shadow cascades safely: {0}",
+                    exception.Message);
+            }
+        }
+
+        private static string DescribeNativeShadowFramebuffer(
+            List<FrameBufferRef> frameBuffers,
+            EnumFrameBuffer framebufferType)
+        {
+            int index = (int)framebufferType;
+            if (frameBuffers == null) return "framebuffer-list-null";
+            if (index < 0 || index >= frameBuffers.Count)
+                return "index-out-of-range";
+
+            FrameBufferRef framebuffer = frameBuffers[index];
+            if (framebuffer == null) return "null-slot";
+
+            bool usable = !framebuffer.Disposed
+                && framebuffer.FboId > 0
+                && framebuffer.DepthTextureId > 0
+                && framebuffer.Width > 0
+                && framebuffer.Height > 0;
+
+            return string.Format(
+                "usable={0}, fbo={1}, depthTexture={2}, size={3}x{4}, disposed={5}",
+                usable, framebuffer.FboId, framebuffer.DepthTextureId,
+                framebuffer.Width, framebuffer.Height, framebuffer.Disposed);
+        }
+
+        private static string GetNativeShadowMatrixState(float[] matrix)
+        {
+            if (matrix == null) return "null";
+            if (matrix.Length < 16) return "short:" + matrix.Length;
+
+            bool finite = true;
+            bool nonZero = false;
+            for (int i = 0; i < 16; i++)
+            {
+                float value = matrix[i];
+                if (float.IsNaN(value) || float.IsInfinity(value)) finite = false;
+                if (!float.IsNaN(value) && !float.IsInfinity(value)
+                    && Math.Abs(value) > 0.0000001f) nonZero = true;
+            }
+
+            return "finite=" + finite + ",nonZero=" + nonZero;
+        }
+
+        private static string DescribeNativeShadowMatrix(float[] matrix)
+        {
+            if (matrix == null) return "null";
+            if (matrix.Length < 16) return "length=" + matrix.Length;
+
+            string[] values = new string[16];
+            bool finite = true;
+            for (int i = 0; i < 16; i++)
+            {
+                float value = matrix[i];
+                if (float.IsNaN(value) || float.IsInfinity(value))
+                {
+                    finite = false;
+                    values[i] = value.ToString();
+                }
+                else
+                {
+                    values[i] = value.ToString("0.#####",
+                        System.Globalization.CultureInfo.InvariantCulture);
+                }
+            }
+
+            return "finite=" + finite + ",values=[" + string.Join(",", values) + "]";
         }
 
         private void LogGraphicsRuntime()

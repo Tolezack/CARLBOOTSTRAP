@@ -105,17 +105,17 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "CARL Shadows 0.6.48 makes Native shadow capture configurable from 16 to 500 ms while retaining the 100 ms default. The hard capture cooldown and early camera-sync cooldown are also 16 ms, allowing a near-per-frame test of local-player shadow latency. At 16 ms the full Native map can be rendered up to 62.5 times per second and may significantly impact mobile GPU/FPS. Retains 0.6.47 saved camera-origin alignment, local-player caster toggle and F6 diagnostics. No APK or world-save changes.",
+              "notes": "CARL Shadows 0.6.49 adds read-only diagnostics for Vintage Story ShadowmapFar/ShadowmapNear framebuffers and ToShadowMapSpaceMatrixFar/Near after the native shadow passes. It records framebuffer slots, IDs, depth texture IDs, dimensions, disposed state and matrix values without modifying or sampling the game buffers. Keeps the 0.6.48 configurable 16-500 ms Native interval (100 ms default), existing private capture/receiver and DDA fallback. No APK or world-save changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
           )
           (output / "README.txt").write_text(
-              "CARL Shadows " + version + " (captura Native de 16–500 ms + diagnóstico F6 + GUI F7/SOMBRAS)\n\n"
+              "CARL Shadows " + version + " (diagnóstico das cascatas nativas + captura Native 16–500 ms + GUI F7/SOMBRAS)\n\n"
               "Extraia o ZIP e, no CARLBOOTSTRAP, abra Arquivos > IMPORTAR PASTA MODIFICADA.\n"
               "Selecione a pasta Mods extraída (ela contém CarlShadows) e reinicie o jogo.\n"
               "Abra o configurador com F7 ou pelo botão SOMBRAS no canto superior direito. Os ajustes entram em vigor imediatamente; use SALVAR CONFIGURAÇÕES para persistir.\n"
-              "Teste 0.6.48: ajuste o intervalo Native entre 16 e 500 ms (padrão 100 ms). Compare 100, 50 e 16 ms andando/pulando; em 16 ms pode haver grande custo de GPU. A compensação receiverShadowOrigin permanece ativa. O mapa ainda captura player, mobs e blocos junto; esta versão não cria um mapa separado para o jogador local.\n"
+              "Teste 0.6.49: procure [CARL Shadows][NATIVE CASCADES] no log. O diagnóstico informa os framebuffers ShadowmapFar/Near e as matrizes ToShadowMapSpaceMatrixFar/Near, sem alterar nem amostrar as texturas. Compare com as sombras nativas do Vintage Story ligadas e desligadas e envie o log completo. O passe privado Native e o fallback DDA continuam iguais.\n"
               "Não é necessário instalar um APK novo.\n",
               encoding="utf-8",
           )
