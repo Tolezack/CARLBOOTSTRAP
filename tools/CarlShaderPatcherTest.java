@@ -369,18 +369,18 @@ public final class CarlShaderPatcherTest {
                 + "opaque *= smoothstep(0.95, 0.9, linearfade); }\n");
 
         put(assets, "game/shaders/clouds.vsh",
-                "#version 330 core\\n"
-                + "out vec4 rgbaCloud;\\n"
-                + "out vec4 rgbaFog;\\n"
-                + "#include fogandlight.vsh\\n"
-                + "void main() { rgbaCloud = vec4(1.0); rgbaFog = vec4(0.0); gl_Position = vec4(0.0); }\\n");
+                "#version 330 core\n"
+                + "out vec4 rgbaCloud;\n"
+                + "out vec4 rgbaFog;\n"
+                + "#include fogandlight.vsh\n"
+                + "void main() { rgbaCloud = vec4(1.0); rgbaFog = vec4(0.0); gl_Position = vec4(0.0); }\n");
         put(assets, "game/shaders/clouds.fsh",
-                "#version 330 core\\n"
-                + "in vec4 rgbaCloud;\\n"
-                + "in vec4 rgbaFog;\\n"
-                + "#include fogandlight.fsh\\n"
-                + "out vec4 outColor;\\n"
-                + "void main() { outColor = rgbaCloud + rgbaFog * 0.0; }\\n");
+                "#version 330 core\n"
+                + "in vec4 rgbaCloud;\n"
+                + "in vec4 rgbaFog;\n"
+                + "#include fogandlight.fsh\n"
+                + "out vec4 outColor;\n"
+                + "void main() { outColor = rgbaCloud + rgbaFog * 0.0; }\n");
 
         put(assets, "game/shaders/cloudvolumetric.vsh",
                 "#version 330 core\n"
