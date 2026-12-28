@@ -11,7 +11,7 @@ O F6 agora avança entre quatro estados e possui debounce de 450 ms para evitar 
 
 Pressione F6 novamente para avançar ao próximo estado. Depois de BOTH FROZEN, a próxima pressão retorna a LIVE. As notificações identificam o modo atual.
 
-O log registra mode, captureFrozen, receiverFrozen, ID/idade do mapa e origens da câmera e da malha. Compare o flick nos modos 2 e 3 para identificar se ele nasce nas capturas do depth map ou nas reconstruções do terreno.
+O log registra mode, captureFrozen, receiverFrozen, ID/idade do mapa e origens da câmera e da malha. Compare o flick nos modos 1 e 2: no modo 1 apenas o mapa de profundidade fica congelado; no modo 2 apenas a malha receptora fica congelada.
 
 O teste não altera o APK nem os saves.
 
