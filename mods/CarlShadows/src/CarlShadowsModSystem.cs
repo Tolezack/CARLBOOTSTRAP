@@ -30,6 +30,7 @@ namespace CarlShadows
     {
         private const string ConfigFileName = "carlshadows.json";
         private const string SettingsHotkeyCode = "carlshadows-settings";
+        private const string CameraTestHotkeyCode = "carlshadows-camera-test";
         private ICoreClientAPI _api;
         private CarlShadowsRenderer _renderer;
         private CarlShadowsConfig _config;
@@ -119,6 +120,16 @@ namespace CarlShadows
                         "[CARL Shadows] Settings GUI ready: tap SOMBRAS or press F7.");
                 }
 
+                // F6 freezes the current Native depth map and receiver mesh while
+                // leaving the live camera transform active. This isolates capture
+                // updates from camera-space compositing without opening the GUI.
+                api.Input.RegisterHotKey(
+                    CameraTestHotkeyCode,
+                    "CARL Shadows - teste de câmera (congelar mapa)",
+                    GlKeys.F6,
+                    HotkeyType.GUIOrOtherControls);
+                api.Input.SetHotKeyHandler(CameraTestHotkeyCode, OnCameraTestHotkey);
+
                 api.Logger.Notification(
                     "[CARL Shadows] Layer isolation: native silhouettes={0}, voxel terrain fallback={1}.",
                     config.UseNativeSilhouetteShadows, config.UseVoxelTerrainShadows);
@@ -185,6 +196,22 @@ namespace CarlShadows
             return true;
         }
 
+        private bool OnCameraTestHotkey(KeyCombination keyCombination)
+        {
+            bool frozen;
+            if (_renderer == null || !_renderer.ToggleCameraDiagnosticFreeze(out frozen))
+            {
+                _api?.Logger.Warning(
+                    "[CARL Shadows][CAMERA TEST] Native map/receiver is not ready. Wait until the shadow appears, then press F6.");
+                return true;
+            }
+
+            _api?.Logger.Notification(frozen
+                ? "[CARL Shadows][CAMERA TEST] FROZEN: depth map and receiver mesh locked; rotate the camera without moving the player."
+                : "[CARL Shadows][CAMERA TEST] LIVE: map and terrain receiver updates resumed.");
+            return true;
+        }
+
         private bool OnSettingsChanged(CarlShadowsConfig config, bool saveToDisk)
         {
             if (config == null) return false;
@@ -238,6 +265,7 @@ namespace CarlShadows
             {
                 _api.Event.ReloadShader -= OnReloadShader;
                 try { _api.Input.SetHotKeyHandler(SettingsHotkeyCode, null); } catch { }
+                try { _api.Input.SetHotKeyHandler(CameraTestHotkeyCode, null); } catch { }
             }
 
             try { _settingsDialog?.TryClose(); } catch { }
@@ -687,6 +715,10 @@ void main()
         private double _shadowMapCameraX;
         private double _shadowMapCameraY;
         private double _shadowMapCameraZ;
+        private long _nativeShadowMapCaptureMs;
+        private long _nativeShadowCaptureSequence;
+        private long _lastNativeCameraDiagnosticLogMs;
+        private bool _cameraDiagnosticFreeze;
         private Vec3d _nativeShadowGridAnchor;
         private bool _hasNativeShadowGridAnchor;
         private TerrainBuildState _terrainBuild;
@@ -775,6 +807,30 @@ void main()
                         exception.Message);
                 }
             }
+        }
+
+        public bool ToggleCameraDiagnosticFreeze(out bool frozen)
+        {
+            frozen = _cameraDiagnosticFreeze;
+            if (_disposed || !_useNativeSilhouetteShadows) return false;
+
+            if (!_cameraDiagnosticFreeze
+                && (!_nativeShadowMapValid || _silhouetteReceiverMesh == null))
+            {
+                return false;
+            }
+
+            _cameraDiagnosticFreeze = !_cameraDiagnosticFreeze;
+            frozen = _cameraDiagnosticFreeze;
+
+            if (!_cameraDiagnosticFreeze)
+            {
+                // Force the first capture and receiver rebuild after leaving test mode.
+                _lastNativeShadowRefreshMs = 0;
+                _lastRefreshMs = 0;
+            }
+
+            return true;
         }
 
         private void CreateShader()
@@ -1086,7 +1142,7 @@ void main()
 
                 // DDA sampling is deliberately spread over frames. The old 64x64
                 // build queried thousands of voxel cells synchronously in one frame.
-                if (_terrainBuild == null
+                if (!_cameraDiagnosticFreeze && _terrainBuild == null
                     && (recenter || sunMoved || now - _lastRefreshMs >= _terrainRefreshMs))
                 {
                     double originX = Math.Floor(player.Pos.X - GridRadius);
@@ -1094,7 +1150,8 @@ void main()
                     StartTerrainShadowBuild(originX, player.Pos.Y, originZ, sunX, sunY, sunZ);
                 }
 
-                if (_terrainBuild != null) ProcessTerrainShadowBuild();
+                if (!_cameraDiagnosticFreeze && _terrainBuild != null)
+                    ProcessTerrainShadowBuild();
 
                 long nativeRefreshElapsed = now - _lastNativeShadowRefreshMs;
                 bool nativeRefreshIntervalElapsed =
@@ -1117,7 +1174,7 @@ void main()
 
                 bool cameraSyncRefreshReady =
                     cameraMovedBeyondSyncThreshold && nativeCaptureCooldownElapsed;
-                if (_useNativeSilhouetteShadows
+                if (!_cameraDiagnosticFreeze && _useNativeSilhouetteShadows
                     && (nativeRefreshIntervalElapsed || cameraSyncRefreshReady))
                 {
                     RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now);
@@ -1744,6 +1801,8 @@ void main()
                 _silhouetteFramebufferBuild = previousActiveMap;
                 _nativeShadowMapValid = true;
                 _shadowMapSunY = sunY;
+                _nativeShadowMapCaptureMs = now;
+                _nativeShadowCaptureSequence++;
 
                 if (!_loggedNativeShadowReady)
                 {
@@ -1969,6 +2028,44 @@ void main()
             return rendered;
         }
 
+        private void LogNativeCameraDiagnostic(Vec3d currentCamera, IRenderAPI render)
+        {
+            long now = _api.ElapsedMilliseconds;
+            if (now - _lastNativeCameraDiagnosticLogMs < 1000) return;
+            _lastNativeCameraDiagnosticLogMs = now;
+
+            double deltaX = currentCamera.X - _shadowMapCameraX;
+            double deltaY = currentCamera.Y - _shadowMapCameraY;
+            double deltaZ = currentCamera.Z - _shadowMapCameraZ;
+            float[] view = render.CameraMatrixOriginf;
+            string cameraBasis = "unavailable";
+            if (view != null && view.Length >= 11)
+            {
+                cameraBasis = string.Format(
+                    "{0:F3},{1:F3},{2:F3}|{3:F3},{4:F3},{5:F3}|{6:F3},{7:F3},{8:F3}",
+                    view[0], view[1], view[2],
+                    view[4], view[5], view[6],
+                    view[8], view[9], view[10]);
+            }
+
+            _api.Logger.Debug(
+                "[CARL Shadows][CAMERA TEST] frozen={0}, map={1}, age={2}ms, savedCamera=({3:F3},{4:F3},{5:F3}), liveCamera=({6:F3},{7:F3},{8:F3}), delta=({9:F3},{10:F3},{11:F3}), meshOrigin=({12:F3},{13:F3},{14:F3}), lookupOrigin=({15:F3},{16:F3},{17:F3}), screenOrigin=({18:F3},{19:F3},{20:F3}), cameraBasis=[{21}]",
+                _cameraDiagnosticFreeze,
+                _nativeShadowCaptureSequence,
+                Math.Max(0L, now - _nativeShadowMapCaptureMs),
+                _shadowMapCameraX, _shadowMapCameraY, _shadowMapCameraZ,
+                currentCamera.X, currentCamera.Y, currentCamera.Z,
+                deltaX, deltaY, deltaZ,
+                _meshOriginX, _meshOriginY, _meshOriginZ,
+                _meshOriginX - _shadowMapCameraX,
+                _meshOriginY - _shadowMapCameraY,
+                _meshOriginZ - _shadowMapCameraZ,
+                _meshOriginX - currentCamera.X,
+                _meshOriginY - currentCamera.Y,
+                _meshOriginZ - currentCamera.Z,
+                cameraBasis);
+        }
+
         private void DrawNativeShadowReceiver(EntityPlayer player, IRenderAPI render)
         {
             if (_silhouetteReceiverProgram == null || _silhouetteReceiverMesh == null
@@ -1977,14 +2074,16 @@ void main()
             IShaderProgram program = _silhouetteReceiverProgram;
             try
             {
+                Vec3d currentCamera = player.CameraPos;
+                LogNativeCameraDiagnostic(currentCamera, render);
                 program.Use();
                 program.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
                 program.UniformMatrix("viewMatrix", render.CameraMatrixOriginf);
 
                 float[] model = IdentityMatrix();
-                model[12] = (float)(_meshOriginX - player.CameraPos.X);
-                model[13] = (float)(_meshOriginY - player.CameraPos.Y);
-                model[14] = (float)(_meshOriginZ - player.CameraPos.Z);
+                model[12] = (float)(_meshOriginX - currentCamera.X);
+                model[13] = (float)(_meshOriginY - currentCamera.Y);
+                model[14] = (float)(_meshOriginZ - currentCamera.Z);
                 program.UniformMatrix("modelMatrix", model);
                 program.UniformMatrix("lightViewProjection", _lastLightViewProjection);
                 // The map was rasterized relative to _shadowMapCamera. Reconstruct

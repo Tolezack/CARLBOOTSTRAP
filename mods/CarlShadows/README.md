@@ -1,3 +1,13 @@
+# CARL Shadows 0.6.43 — teste isolado da câmera
+
+## 0.6.43 — Congela captura e malha para diagnosticar o flick
+
+- Adiciona **F6 — teste de câmera**. Depois que a sombra Native aparecer, pressione F6 para congelar o mapa de profundidade atual e a malha receptora do terreno. A câmera continua sendo atualizada normalmente.
+- Com F6 ativo, fique parado e gire a câmera. Se o flick continuar, ele está na composição/projeção da câmera; se parar, ele é provocado pela atualização do mapa ou da malha receptora.
+- O log registra uma vez por segundo o ID e a idade do mapa, posição da câmera salva na captura, posição atual, diferença entre elas, origem da malha e base de rotação da câmera.
+- Pressione F6 novamente para liberar o sistema; a captura Native e a malha do terreno são forçadas a atualizar novamente.
+- O teste não aumenta a frequência de captura, não abre o menu de configurações e não altera APK nem saves.
+
 # CARL Shadows 0.6.42 — projeção independente da câmera atual
 
 ## 0.6.42 — Usa a origem exata da captura no shader receptor

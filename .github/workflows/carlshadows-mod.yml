@@ -105,17 +105,17 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "CARL Shadows 0.6.42 reconstructs terrain receiver positions relative to the exact camera origin saved with the active depth map, removing live-camera movement from the shadow lookup. The current camera is used only for screen rendering. Keeps the 24-block persistent texel anchor, 100 ms minimum capture cooldown (10 Hz default), reusable entity buffer, lightweight GUI, independent Native/Voxel-DDA toggles and carlshadows.json persistence. No APK or world-save changes.",
+              "notes": "CARL Shadows 0.6.43 adds F6 camera-isolation diagnostics: it freezes the active Native depth map and terrain receiver mesh while the live camera remains active, separating camera-space compositing from capture/update flicker. The debug log records map sequence/age, saved and live camera positions, their delta, mesh origins and camera basis once per second. Keeps capture-origin-locked receiver lookup, the 24-block persistent texel anchor, 100 ms minimum capture cooldown (10 Hz default), reusable entity buffer, lightweight GUI and independent Native/Voxel-DDA toggles. No APK or world-save changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
           )
           (output / "README.txt").write_text(
-              "CARL Shadows " + version + " (Native testado + GUI F7/SOMBRAS)\n\n"
+              "CARL Shadows " + version + " (teste de câmera F6 + GUI F7/SOMBRAS)\n\n"
               "Extraia o ZIP e, no CARLBOOTSTRAP, abra Arquivos > IMPORTAR PASTA MODIFICADA.\n"
               "Selecione a pasta Mods extraída (ela contém CarlShadows) e reinicie o jogo.\n"
               "Abra o configurador com F7 ou pelo botão SOMBRAS no canto superior direito. Os ajustes entram em vigor imediatamente; use SALVAR CONFIGURAÇÕES para persistir.\n"
-              "O receptor usa a origem da câmera salva com o mapa ativo, nunca a posição da câmera atual; mover a câmera não reposiciona a sombra. A captura segue limitada a 100 ms.\n"
+              "F6 congela o mapa Native e a malha receptora, mas mantém a câmera ativa. Fique parado, pressione F6 e gire a câmera; pressione F6 novamente para retomar. O log contém os dados de câmera para comparar.\n"
               "Não é necessário instalar um APK novo.\n",
               encoding="utf-8",
           )
