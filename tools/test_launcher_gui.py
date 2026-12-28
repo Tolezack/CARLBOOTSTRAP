@@ -137,7 +137,7 @@ def main():
     assert 'ENGINE_RUST = "rust"' in instances
     assert 'System.loadLibrary("carlrust")' in rust_analyzer
     assert 'O motor original .NET ainda executa o jogo nesta fase.' in ui
-    assert 'startActivity(new Intent(this,AssetsCheckActivity.class));' in ui
+    assert 'startActivity(new Intent(this, AssetsCheckActivity.class));' in ui
 
     for name in ("patch_settings.py", "patch_folder_menu.py",
                  "patch_instance_install_fix.py"):
