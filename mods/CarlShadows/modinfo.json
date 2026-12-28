@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "Hybrid terrain shadows for Vintage Story 1.22.8 using native animated entity and alpha-tested block silhouettes in a private 1024x1024 depth framebuffer. Fixes Chunkshadowmap uniform compatibility and GLES engine shader transitions, with camera-stable projection, smoothed solar direction, stable caster selection, 30 Hz refresh, collision-based solid receiver heights, independently switchable native-silhouette and voxel-terrain layers, native-only GL-state isolation, synchronized depth bias and GLES-first depth framebuffer format, local-player attachment depth isolation, current-frame entity interpolation delta and double-buffered native depth maps that preserve the last successful capture. Published as 0.6.37 to replace the later build that failed to initialize native silhouettes while retaining the original 0.6.10 implementation.",
+  "description": "CARL Shadows 0.6.38 keeps the tested 0.6.10 Native silhouette capture path, camera-stable light projection, engine Chunkshadowmap attachments, animated player/entity mesh casters, alpha-tested block meshes, double-buffered 1024x1024 depth maps and GLES depth-format fallback. Adds an in-game settings interface opened with F7 or the SOMBRAS touch button. Native silhouettes and Voxel/DDA terrain fallback can be toggled independently; shadow opacity, Native refresh interval (16-250 ms), terrain/DDA rebuild interval (250-5000 ms), and optional per-frame camera synchronization apply immediately and can be saved to carlshadows.json. The GUI is composed only when opened and avoids the Android Cairo dialog title-bar blur crash. Does not change the Native capture algorithm, shader assets, GLSL compatibility patch, APK, or world saves.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.37",
+  "version": "0.6.38",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"
