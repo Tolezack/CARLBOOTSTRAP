@@ -30,6 +30,8 @@ import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
+import android.widget.RadioGroup;
+import android.widget.RadioButton;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -406,9 +408,16 @@ public final class CarlMenuActivity extends Activity {
     private void buildInstallPage() {
         LinearLayout active = makeCard(contentColumn, BG_CARD);
         addText(active, "EM USO", 10, ACCENT_GREEN);
-        addText(active, CarlInstances.name(getFilesDir(), CarlInstances.active(getFilesDir())),
-                19, Color.WHITE);
+        String activeId = CarlInstances.active(getFilesDir());
+        addText(active, CarlInstances.name(getFilesDir(), activeId), 19, Color.WHITE);
+        addText(active, CarlInstances.engineLabel(getFilesDir(), activeId), 11, ACCENT_GREEN);
         addText(active, gameVersionSummary(CarlInstances.gameDir(this)), 12, TEXT_MUTED);
+        if (CarlInstances.isRust(getFilesDir())) {
+            addText(active, "A biblioteca Rust nativa analisa os assets e identifica candidatos "
+                    + "a aceleração. O motor original .NET ainda executa o jogo nesta fase.",
+                    11, TEXT_MUTED);
+            addButton(active, "ANALISAR ASSETS COM RUST", this::analyzeRustAssets);
+        }
         addButton(active, "TROCAR INSTÂNCIA", this::chooseInstance);
         addButton(active, "NOVA INSTÂNCIA", this::newInstance);
         addButton(active, "IMPORTAR / REINSTALAR JOGO (.tar.gz)", this::launchGame);
@@ -1444,20 +1453,84 @@ public final class CarlMenuActivity extends Activity {
                 }).setNegativeButton("Cancelar",null).show();
     }
     private void newInstance() {
-        if(busy) return;
+        if (busy) return;
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(8), dp(4), dp(8), dp(2));
+
         EditText input = new EditText(this);
         input.setSingleLine(true);
-        input.setHint("Ex.: Vintage Story modificado");
+        input.setHint("Ex.: Vintage Story Rust");
+        form.addView(input, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView engineTitle = addText(form, "TIPO DE MOTOR", 10, ACCENT_GREEN);
+        engineTitle.setPadding(0, dp(12), 0, dp(2));
+        RadioGroup engineGroup = new RadioGroup(this);
+        engineGroup.setOrientation(RadioGroup.VERTICAL);
+
+        RadioButton dotnetOption = new RadioButton(this);
+        dotnetOption.setId(View.generateViewId());
+        dotnetOption.setText("Padrão — motor original .NET");
+        dotnetOption.setTextColor(Color.WHITE);
+        engineGroup.addView(dotnetOption);
+
+        RadioButton rustOption = new RadioButton(this);
+        rustOption.setId(View.generateViewId());
+        rustOption.setText("Rust experimental — analisar assets com Rust");
+        rustOption.setTextColor(Color.WHITE);
+        engineGroup.addView(rustOption);
+        engineGroup.check(dotnetOption.getId());
+        form.addView(engineGroup);
+
+        addText(form, "Rust experimental é uma instância isolada. Nesta primeira etapa, "
+                + "o analisador nativo identifica formatos, tamanhos e possíveis gargalos; "
+                + "não substitui automaticamente o motor .NET nem modifica os assets.",
+                11, TEXT_MUTED);
+
         new AlertDialog.Builder(this).setTitle("Nova instância")
-                .setMessage("A instalação atual será preservada. Escolha um nome e depois importe seu .tar.gz.")
-                .setView(input).setNegativeButton("Cancelar",null)
-                .setPositiveButton("Criar",(d,n)->{
+                .setMessage("A instalação atual será preservada. Escolha o nome e o tipo de motor.")
+                .setView(form).setNegativeButton("Cancelar", null)
+                .setPositiveButton("CRIAR", (d, n) -> {
                     try {
-                        CarlInstances.create(getFilesDir(),input.getText().toString());
+                        String engine = engineGroup.getCheckedRadioButtonId() == rustOption.getId()
+                                ? CarlInstances.ENGINE_RUST : CarlInstances.ENGINE_DOTNET;
+                        CarlInstances.create(getFilesDir(), input.getText().toString(), engine);
                         refreshInstanceLabel();
-                        startActivity(new Intent(this,AssetsCheckActivity.class));
-                    } catch(IOException e){message(e.getMessage());}
+                        startActivity(new Intent(this, AssetsCheckActivity.class));
+                    } catch (IOException e) {
+                        message(e.getMessage());
+                    }
                 }).show();
+    }
+
+    private void analyzeRustAssets() {
+        if (busy) return;
+        File game = CarlInstances.gameDir(this);
+        if (!game.isDirectory() || !new File(game, "assets").isDirectory()) {
+            message("Importe primeiro os arquivos do Vintage Story nesta instância Rust.");
+            return;
+        }
+        ProgressDialog progress = new ProgressDialog(this);
+        progress.setTitle("Analisador Rust");
+        progress.setMessage("Examinando arquivos e classificando os assets...");
+        progress.setIndeterminate(true);
+        progress.setCancelable(false);
+        progress.show();
+        new Thread(() -> {
+            String report;
+            try {
+                report = CarlRustAnalyzer.analyze(game);
+            } catch (Exception e) {
+                report = "Falha ao analisar assets: " + e.getMessage();
+            }
+            final String result = report;
+            runOnUiThread(() -> {
+                if (progress.isShowing()) progress.dismiss();
+                if (isFinishing()) return;
+                new AlertDialog.Builder(this).setTitle("Diagnóstico Rust • assets")
+                        .setMessage(result).setPositiveButton("FECHAR", null).show();
+            });
+        }, "CarlRustAssetAnalysis").start();
     }
     private void deleteInstance() {
         if (busy) return;
