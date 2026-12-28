@@ -1,3 +1,18 @@
+# CARL Shadows 0.6.53 — nuvens procedurais clássicas e volumétricas
+
+## Substituto independente para as nuvens nativas
+
+- Adiciona **nuvens clássicas procedurais 2D** e **nuvens volumétricas 3D simplificadas**, renderizadas pelo próprio CARL Shadows.
+- A opção fica no configurador **F7 / SOMBRAS**, em **NUVENS ALTERNATIVAS DO CARL**. O botão **ALTERAR MODO** alterna entre **CLÁSSICAS → VOLUMÉTRICAS → DESATIVADAS**.
+- **Clássicas** é o padrão, por ser a opção mais leve para Android. O modo volumétrico faz 8 amostras por pixel e exige mais GPU.
+- O renderizador é independente dos passes cloudmap, clouds e cloudvolumetric do Vintage Story. Ele desenha depois do céu/sol/lua e antes do terreno opaco; assim o terreno e as entidades continuam aparecendo à frente das nuvens.
+- Não usa as texturas de profundidade do motor, não altera os shaders nativos de nuvens e não modifica o sistema de sombras Native/DDA.
+- **Teste no aparelho:** entre no mundo, abra F7 e confira primeiro CLÁSSICAS; depois compare VOLUMÉTRICAS. Procure [CARL Shadows][CLOUDS] no log. O resultado visual e o desempenho ainda precisam ser confirmados no dispositivo.
+
+Não altera o APK nem os saves do mundo.
+
+---
+
 # CARL Shadows 0.6.52 — correção da interface IRenderer
 
 - Corrige o erro Android `CS0535`: `CarlShadowsNativeSkyRecoveryRenderer` agora implementa explicitamente `IDisposable.Dispose()`, exigido por `IRenderer` na API do Vintage Story.
