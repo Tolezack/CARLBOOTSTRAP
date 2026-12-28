@@ -135,14 +135,14 @@ public final class CarlGamepad {
 
     public static String defaultUsbFor(String physical) {
         switch (physical) {
-            case "USB_B0": return "K100"; // Triangle
-            case "USB_B1": return "K97";  // Circle
-            case "USB_B2": return "K96";  // Cross
-            case "USB_B3": return "K99";  // Square
-            case "USB_B4": return "K102"; // L1
-            case "USB_B5": return "K103"; // R1
-            case "USB_B6": return "K104"; // L2
-            case "USB_B7": return "K105"; // R2
+            case "USB_B0": return "K73";  // Triangle / inventory
+            case "USB_B1": return "K256"; // Circle / pause
+            case "USB_B2": return "K32";  // Cross / jump
+            case "USB_B3": return "K69";  // Square / interact
+            case "USB_B4": return "K340"; // L1 / crouch
+            case "USB_B5": return "K341"; // R1 / sprint
+            case "USB_B6": return "M0";   // L2 / attack
+            case "USB_B7": return "M1";   // R2 / use
             case "USB_B8": return "K77";  // Select / map
             case "USB_B9": return "K256"; // Start / menu
             case "USB_B10": return "K340"; // L3
