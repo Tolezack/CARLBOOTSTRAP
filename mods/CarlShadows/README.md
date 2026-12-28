@@ -1,3 +1,30 @@
+# CARL Shadows 0.6.46 — teste sem compensação de origem da câmera
+
+## O que mudou neste teste
+
+Foi removida somente a compensação que reconstruía a posição usada para consultar a textura de sombra a partir da câmera salva na última captura (`receiverShadowOrigin`).
+
+Agora o shader receptor calcula a posição da sombra usando `viewPosition`, isto é, a posição relativa à câmera atual. A posição da câmera salva junto com o mapa continua sendo registrada no diagnóstico e usada pela opção separada de sincronização/recaptura.
+
+**Objetivo:** verificar se o ajuste entre a câmera da captura e a câmera atual estava provocando o deslocamento/flicker observado.
+
+O teste mantém:
+- F6 com quatro modos de captura/receptor.
+- Opção para incluir/excluir somente a sombra do jogador local.
+- Sombras Native de mobs, outros jogadores e blocos.
+- F7 / botão SOMBRAS, salvamento de configuração e fallback DDA.
+
+## Como comparar
+
+1. Mantenha as mesmas opções da versão anterior.
+2. Fique parado e gire apenas a câmera.
+3. Compare se a sombra continua alternando de posição ou se fica no lugar.
+4. Para uma comparação limpa, teste primeiro com **Sincronizar com a câmera** desligado e não altere as outras opções.
+
+Essa alteração é experimental: se a projeção piorar, significa que a compensação anterior estava corrigindo uma diferença real entre as origens e precisaremos revisar a matriz/posição, não simplesmente manter essa versão.
+
+Não altera o APK nem os saves do mundo.
+
 # CARL Shadows 0.6.45 — isolamento da sombra do jogador
 
 ## Teste principal: desligar somente a sombra do seu personagem

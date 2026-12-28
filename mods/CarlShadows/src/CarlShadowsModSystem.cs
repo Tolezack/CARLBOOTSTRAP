@@ -1337,8 +1337,7 @@ uniform mat4 projectionMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 modelMatrix;
 uniform mat4 lightViewProjection;
-// Reconstruct capture-relative coordinates; do not use the live camera for the lookup.
-uniform vec3 receiverShadowOrigin;
+// Diagnostic mode: project the receiver from the current camera-relative position.
 uniform float normalBias;
 
 out vec4 shadowPosition;
@@ -1347,12 +1346,10 @@ out float receiverAlpha;
 void main()
 {
     vec4 viewPosition = modelMatrix * vec4(vertexPosition, 1.0);
-    // Rebuild the receiver point in the exact camera-relative coordinate frame
-    // used by the active shadow capture. Live camera interpolation/offsets must
-    // not change which point is sampled in the depth texture.
-    vec3 captureRelativePosition = receiverShadowOrigin + vertexPosition;
+    // Deliberately bypass the saved capture-camera correction for this test.
+    // The shadow lookup follows the receiver's current camera-relative position.
     shadowPosition = lightViewProjection
-        * vec4(captureRelativePosition + vec3(0.0, normalBias, 0.0), 1.0);
+        * vec4(viewPosition.xyz + vec3(0.0, normalBias, 0.0), 1.0);
     receiverAlpha = vertexColor.a;
     gl_Position = projectionMatrix * viewMatrix * viewPosition;
 }";
@@ -2179,13 +2176,9 @@ void main()
                 model[14] = (float)(_meshOriginZ - currentCamera.Z);
                 program.UniformMatrix("modelMatrix", model);
                 program.UniformMatrix("lightViewProjection", _lastLightViewProjection);
-                // The map was rasterized relative to _shadowMapCamera. Reconstruct
-                // each receiver point relative to that same saved origin in double
-                // precision on the CPU; the live camera no longer moves the lookup.
-                program.Uniform("receiverShadowOrigin",
-                    (float)(_meshOriginX - _shadowMapCameraX),
-                    (float)(_meshOriginY - _shadowMapCameraY),
-                    (float)(_meshOriginZ - _shadowMapCameraZ));
+                // Diagnostic test: do not compensate the receiver lookup with the
+                // camera origin saved by the last capture. The vertex shader uses
+                // viewPosition, which follows the current camera-relative model matrix.
                 program.Uniform("shadowOpacity", Math.Min(0.80f, _shadowOpacity * 1.35f));
                 program.Uniform("shadowTexelSize",
                     1f / ShadowMapResolution, 1f / ShadowMapResolution);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.45 local-player caster isolation and F6 diagnostics."""
+"""Validate CARL Shadows 0.6.46 live-camera receiver projection diagnostic."""
 from pathlib import Path
 import ast
 import json
@@ -19,10 +19,11 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.45"
+    assert info["version"] == "0.6.46"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
-    assert "exact camera origin saved with the active depth map" in info["description"].lower()
+    assert "camera-origin compensation isolation test" in info["description"].lower()
+    assert "current camera-relative receiver vertex" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
     assert "10 hz default" in info["description"].lower()
 
@@ -143,13 +144,10 @@ def main() -> None:
         "_shadowMapCameraZ = camera.Z",
         "private Vec3d _nativeShadowGridAnchor;",
         "SnapLightViewTranslationToTexelGrid(\n                    lightView, camera, _nativeShadowGridAnchor)",
-        "uniform vec3 receiverShadowOrigin",
-        "receiverShadowOrigin + vertexPosition",
-        "_meshOriginX - _shadowMapCameraX",
-        "_meshOriginY - _shadowMapCameraY",
-        "_meshOriginZ - _shadowMapCameraZ",
-        "captureRelativePosition",
-        "the live camera no longer moves the lookup",
+        "shadowPosition = lightViewProjection",
+        "viewPosition.xyz + vec3(0.0, normalBias, 0.0)",
+        "Deliberately bypass the saved capture-camera correction",
+        "current camera-relative position",
         "CameraTestHotkeyCode",
         "GlKeys.F6",
         "ToggleCameraDiagnosticFreeze",
@@ -170,7 +168,9 @@ def main() -> None:
         "cameraBasis",
 
     ):
-        assert token in source, f"missing camera-origin compensation: {token}"
+        assert token in source, f"missing live-camera receiver diagnostic: {token}"
+    assert "receiverShadowOrigin" not in source
+    assert 'program.Uniform("receiverShadowOrigin"' not in source
 
     # The renderer's preparation pass uses the chunk shader for attachments;
     # the skinned body pass uses the animated entity shader.
@@ -290,7 +290,7 @@ def main() -> None:
     assert "nativeRefreshElapsed >= NativeCaptureMinimumIntervalMs" in source
     assert "if (previousNativeRefresh != _nativeShadowRefreshMs || previousSync != _syncNativeShadowToCamera)" not in source
     assert "build.SurfaceHeights[index]\n                        + SilhouetteReceiverHeightOffset" in source
-    print("PASS: CARL Shadows 0.6.45 local-player caster isolation, runtime GUI/config update, F6 independent capture/receiver freeze modes and mobile safety")
+    print("PASS: CARL Shadows 0.6.46 live-camera receiver projection, local-player caster isolation, F6 independent freeze modes and mobile safety")
 
 
 if __name__ == "__main__":
