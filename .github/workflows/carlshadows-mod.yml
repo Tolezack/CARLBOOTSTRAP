@@ -105,7 +105,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "CARL Shadows 0.6.38 adds the in-game F7/SOMBRAS settings GUI to the tested 0.6.37 Native renderer. Native silhouettes and Voxel/DDA fallback can be toggled independently; opacity, Native capture interval, terrain/DDA refresh interval and optional per-frame camera synchronization apply immediately and can be saved to carlshadows.json. The GUI is composed lazily and avoids the Android Cairo title-bar blur path. Native shadow capture, its shaders, GLSL compatibility files, APK and world saves are not changed.",
+              "notes": "CARL Shadows 0.6.39 fixes Native camera synchronization: it no longer forces entity rasterization every render frame. The configured 16-250 ms capture interval remains active, while camera sync can request an early refresh after 0.5 block of camera-origin displacement. The F7/SOMBRAS GUI, independent Native and Voxel/DDA toggles, immediate settings and carlshadows.json persistence remain. No APK or world-save changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
