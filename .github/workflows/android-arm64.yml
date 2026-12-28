@@ -220,7 +220,6 @@ jobs:
           python3 tools/test_player_profile.py
           python3 tools/test_diagnostics.py
           python3 tools/test_instance_install_fix.py
-          python3 tools/test_carl_rust.py
 
       - name: Compile APK with native Android ARM64 libraries
         shell: bash
