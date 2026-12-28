@@ -21,7 +21,7 @@ namespace CarlShadows
         public bool UseNativeSilhouetteShadows = true;
         public bool UseVoxelTerrainShadows = true;
         public bool EnableInGameGui = true;
-        public int NativeShadowRefreshMs = 33;
+        public int NativeShadowRefreshMs = 100;
         public bool SyncNativeShadowToCamera = false;
         public int TerrainRefreshMs = 500;
     }
@@ -141,7 +141,7 @@ namespace CarlShadows
             if (float.IsNaN(config.ShadowOpacity) || float.IsInfinity(config.ShadowOpacity))
                 config.ShadowOpacity = 0.40f;
             config.ShadowOpacity = Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
-            config.NativeShadowRefreshMs = Math.Max(16, Math.Min(250, config.NativeShadowRefreshMs));
+            config.NativeShadowRefreshMs = Math.Max(100, Math.Min(500, config.NativeShadowRefreshMs));
             config.TerrainRefreshMs = Math.Max(250, Math.Min(5000, config.TerrainRefreshMs));
         }
 
@@ -149,15 +149,31 @@ namespace CarlShadows
         {
             if (_api == null || _config == null) return;
 
-            if (_settingsDialog == null)
+            try
             {
-                _settingsDialog = new CarlShadowsSettingsDialog(
-                    _api, _config, OnSettingsChanged, _configWritable);
-                _api.Gui.RegisterDialog(_settingsDialog);
-                _api.Logger.Notification("[CARL Shadows] Settings dialog composed on demand.");
-            }
+                if (_settingsDialog == null)
+                {
+                    CarlShadowsSettingsDialog dialog = new CarlShadowsSettingsDialog(
+                        _api, _config, OnSettingsChanged, _configWritable);
+                    _api.Gui.RegisterDialog(dialog);
+                    _settingsDialog = dialog;
+                    _api.Logger.Notification(
+                        "[CARL Shadows] Lightweight settings dialog composed on demand.");
+                }
 
-            _settingsDialog.TryOpen();
+                _api.Logger.Notification("[CARL Shadows] Opening settings dialog.");
+                _settingsDialog.TryOpen();
+                _api.Logger.Notification("[CARL Shadows] Settings dialog opened.");
+            }
+            catch (Exception exception)
+            {
+                _api.Logger.Error(
+                    "[CARL Shadows] Could not open the settings dialog safely: {0}",
+                    exception);
+                try { _settingsDialog?.TryClose(); } catch { }
+                try { _settingsDialog?.Dispose(); } catch { }
+                _settingsDialog = null;
+            }
         }
 
         private bool OnSettingsHotkey(KeyCombination keyCombination)
@@ -309,9 +325,8 @@ namespace CarlShadows
             ElementBounds backgroundBounds = ElementBounds.Fill.WithFixedPadding(8);
 
             SingleComposer = capi.Gui.CreateCompo("carlshadows-settings", dialogBounds)
-                .AddShadedDialogBG(backgroundBounds, true)
-                // Do not use AddDialogTitleBar here: its Cairo GaussianBlur crashes
-                // the Android native runtime on the Galaxy A16.
+                // The plain background avoids the extra shaded/Cairo path on Android.
+                .AddDialogBG(backgroundBounds, true, 0.94f)
                 .AddStaticText(
                     "CARL Shadows - configurações",
                     CairoFont.WhiteDetailText(),
@@ -376,7 +391,7 @@ namespace CarlShadows
                     ElementBounds.Fixed(18, 284, 42, 28),
                     "syncNative")
                 .AddStaticText(
-                    "Reposicionar o mapa quando a câmera se afastar 4 blocos",
+                    "Atualizar após 4 blocos de deslocamento (mínimo 100 ms)",
                     CairoFont.WhiteDetailText(),
                     ElementBounds.Fixed(70, 286, 520, 24))
                 .AddDynamicText(
@@ -425,7 +440,7 @@ namespace CarlShadows
             SingleComposer.GetSlider("opacity").SetValues(
                 Clamp((int)Math.Round(_config.ShadowOpacity * 100f), 5, 80), 5, 80, 1, "%");
             SingleComposer.GetSlider("nativeRefresh").SetValues(
-                Clamp(_config.NativeShadowRefreshMs, 16, 250), 16, 250, 1, "ms");
+                Clamp(_config.NativeShadowRefreshMs, 100, 500), 100, 500, 10, "ms");
             SingleComposer.GetSlider("terrainRefresh").SetValues(
                 Clamp(_config.TerrainRefreshMs, 250, 5000), 250, 5000, 100, "ms");
             SingleComposer.GetSlider("nativeRefresh").Enabled = true;
@@ -488,7 +503,7 @@ namespace CarlShadows
             SingleComposer.GetSlider("nativeRefresh").Enabled = true;
             SingleComposer.GetDynamicText("nativeSyncInfo").SetNewText(
                 enabled
-                    ? "ATIVO: a projeção fica presa à grade de texels; a captura é antecipada após 4 blocos de deslocamento."
+                    ? "ATIVO: grade fixa no mundo; captura antecipada após 4 blocos, respeitando 100 ms mínimos."
                     : "Normal: atualiza pelo intervalo escolhido. A origem da câmera é compensada no shader receptor.");
             MarkChanged();
         }
@@ -526,7 +541,7 @@ namespace CarlShadows
             _config.UseNativeSilhouetteShadows = true;
             _config.UseVoxelTerrainShadows = true;
             _config.EnableInGameGui = true;
-            _config.NativeShadowRefreshMs = 33;
+            _config.NativeShadowRefreshMs = 100;
             _config.SyncNativeShadowToCamera = false;
             _config.TerrainRefreshMs = 500;
 
@@ -554,7 +569,9 @@ namespace CarlShadows
         private const float TerrainSunDirectionThresholdSquared = 0.00002f;
         private const float MaxPlayerDrift = 7.5f;
         private const int TerrainRowsPerFrame = 1;
-        private const float EntityRefreshIntervalMs = 33f;
+        private const float EntityRefreshIntervalMs = 100f;
+        private const int NativeCaptureMinimumIntervalMs = 100;
+        private const double NativeShadowGridAnchorRebaseDistance = 24.0;
         // The 31-block light-space map covers the 36x36 receiver grid with a small
         // margin. Recenter after four blocks, not every half-block camera movement.
         // The projection itself is texel-locked to player.Pos to avoid sub-texel crawl.
@@ -660,6 +677,7 @@ void main()
         private MeshRef _silhouetteReceiverMesh;
         private readonly List<BlockShadowCaster> _blockShadowCasters =
             new List<BlockShadowCaster>(MaxBlockShadowCasters);
+        private readonly List<Entity> _nativeEntityCandidates = new List<Entity>(64);
         private readonly Dictionary<int, MultiTextureMeshRef> _blockShadowMeshes =
             new Dictionary<int, MultiTextureMeshRef>(32);
         private readonly float[] _lastLightViewProjection = IdentityMatrix();
@@ -669,6 +687,8 @@ void main()
         private double _shadowMapCameraX;
         private double _shadowMapCameraY;
         private double _shadowMapCameraZ;
+        private Vec3d _nativeShadowGridAnchor;
+        private bool _hasNativeShadowGridAnchor;
         private TerrainBuildState _terrainBuild;
         private readonly Dictionary<long, int> _entityGroundHeightCache =
             new Dictionary<long, int>(2048);
@@ -735,7 +755,7 @@ void main()
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, shadowOpacity));
             _useNativeSilhouetteShadows = useNativeSilhouetteShadows;
             _useVoxelTerrainShadows = useVoxelTerrainShadows;
-            _nativeShadowRefreshMs = Math.Max(16, Math.Min(250, nativeShadowRefreshMs));
+            _nativeShadowRefreshMs = Math.Max(100, Math.Min(500, nativeShadowRefreshMs));
             _syncNativeShadowToCamera = syncNativeShadowToCamera;
             _terrainRefreshMs = Math.Max(250, Math.Min(5000, terrainRefreshMs));
             if (_useVoxelTerrainShadows) CreateShader();
@@ -807,7 +827,7 @@ void main()
             _shadowOpacity = Math.Max(0.05f, Math.Min(0.80f, config.ShadowOpacity));
             _useNativeSilhouetteShadows = config.UseNativeSilhouetteShadows;
             _useVoxelTerrainShadows = config.UseVoxelTerrainShadows;
-            _nativeShadowRefreshMs = Math.Max(16, Math.Min(250, config.NativeShadowRefreshMs));
+            _nativeShadowRefreshMs = Math.Max(100, Math.Min(500, config.NativeShadowRefreshMs));
             _syncNativeShadowToCamera = config.SyncNativeShadowToCamera;
             _terrainRefreshMs = Math.Max(250, Math.Min(5000, config.TerrainRefreshMs));
 
@@ -815,6 +835,8 @@ void main()
             {
                 _nativeShadowMapUnavailable = false;
                 _nativeShadowMapValid = false;
+                _hasNativeShadowGridAnchor = false;
+                _nativeShadowGridAnchor = null;
                 _lastNativeShadowRefreshMs = 0;
                 if (_silhouetteReceiverProgram == null)
                 {
@@ -825,6 +847,8 @@ void main()
             else if (!_useNativeSilhouetteShadows && previousNative)
             {
                 _nativeShadowMapValid = false;
+                _hasNativeShadowGridAnchor = false;
+                _nativeShadowGridAnchor = null;
             }
 
             if (_useVoxelTerrainShadows && !previousVoxel && _program == null)
@@ -982,6 +1006,8 @@ void main()
                 // The height-map APIs used by this prototype describe the main world only.
                 if (player.Pos.Dimension != 0)
                 {
+                    _hasNativeShadowGridAnchor = false;
+                    _nativeShadowGridAnchor = null;
                     _terrainBuild = null;
                     DeleteTerrainMesh();
                     DeleteEntityShadowMesh();
@@ -1070,8 +1096,11 @@ void main()
 
                 if (_terrainBuild != null) ProcessTerrainShadowBuild();
 
+                long nativeRefreshElapsed = now - _lastNativeShadowRefreshMs;
                 bool nativeRefreshIntervalElapsed =
-                    now - _lastNativeShadowRefreshMs >= _nativeShadowRefreshMs;
+                    nativeRefreshElapsed >= _nativeShadowRefreshMs;
+                bool nativeCaptureCooldownElapsed =
+                    nativeRefreshElapsed >= NativeCaptureMinimumIntervalMs;
                 bool cameraMovedBeyondSyncThreshold = false;
                 if (_useNativeSilhouetteShadows && _syncNativeShadowToCamera
                     && _nativeShadowMapValid)
@@ -1086,8 +1115,10 @@ void main()
                         >= NativeCameraSyncDistance * NativeCameraSyncDistance;
                 }
 
+                bool cameraSyncRefreshReady =
+                    cameraMovedBeyondSyncThreshold && nativeCaptureCooldownElapsed;
                 if (_useNativeSilhouetteShadows
-                    && (nativeRefreshIntervalElapsed || cameraMovedBeyondSyncThreshold))
+                    && (nativeRefreshIntervalElapsed || cameraSyncRefreshReady))
                 {
                     RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now);
                 }
@@ -1587,6 +1618,28 @@ void main()
             try
             {
                 Vec3d camera = player.CameraPos;
+                double anchorDeltaX = _hasNativeShadowGridAnchor
+                    ? player.Pos.X - _nativeShadowGridAnchor.X : 0.0;
+                double anchorDeltaY = _hasNativeShadowGridAnchor
+                    ? player.Pos.Y - _nativeShadowGridAnchor.Y : 0.0;
+                double anchorDeltaZ = _hasNativeShadowGridAnchor
+                    ? player.Pos.Z - _nativeShadowGridAnchor.Z : 0.0;
+                bool rebaseShadowGridAnchor = !_hasNativeShadowGridAnchor
+                    || anchorDeltaX * anchorDeltaX
+                        + anchorDeltaY * anchorDeltaY
+                        + anchorDeltaZ * anchorDeltaZ
+                        >= NativeShadowGridAnchorRebaseDistance
+                            * NativeShadowGridAnchorRebaseDistance;
+                if (rebaseShadowGridAnchor)
+                {
+                    _nativeShadowGridAnchor = new Vec3d(
+                        player.Pos.X, player.Pos.Y, player.Pos.Z);
+                    _hasNativeShadowGridAnchor = true;
+                    _api.Logger.Notification(
+                        "[CARL Shadows] Native world texel anchor rebased after {0:F1} blocks of displacement.",
+                        NativeShadowGridAnchorRebaseDistance);
+                }
+
                 FrameBufferRef buildFramebuffer = _silhouetteFramebufferBuild;
                 float[] lightView = Mat4f.Create();
                 float[] lightProjection = Mat4f.Create();
@@ -1597,18 +1650,16 @@ void main()
                     ? new float[] { 0f, 0f, 1f }
                     : new float[] { 0f, 1f, 0f };
 
-                // EntityRenderer.ModelMat is camera-relative. The light camera must
-                // use the same world-axis-relative origin, not an absolute world origin.
-                // EntityPos is copied to Vec3d explicitly for the stable world anchor.
-                Vec3d stableShadowAnchor = new Vec3d(
-                    player.Pos.X, player.Pos.Y, player.Pos.Z);
+                // EntityRenderer.ModelMat is camera-relative. Keep CameraPos as the
+                // render origin but use the persistent world anchor so player movement
+                // does not move the texel grid on every capture.
                 Mat4f.LookAt(lightView, eye, target, up);
                 float worldUnitsPerTexel = SnapLightViewTranslationToTexelGrid(
-                    lightView, camera, stableShadowAnchor);
+                    lightView, camera, _nativeShadowGridAnchor);
                 if (!_loggedNativeProjectionMode)
                 {
                     _api.Logger.Notification(
-                        "[CARL Shadows] Native projection texel-lock active: {0:F6} blocks/texel; stable anchor=player.Pos, render origin=CameraPos.",
+                        "[CARL Shadows] Native projection texel-lock active: {0:F6} blocks/texel; persistent world anchor, render origin=CameraPos.",
                         worldUnitsPerTexel);
                     _loggedNativeProjectionMode = true;
                 }
@@ -1809,8 +1860,8 @@ void main()
                 (float)searchRadius,
                 48f);
 
-            List<Entity> candidates = new List<Entity>(
-                (nearby == null ? 0 : nearby.Length) + 1);
+            List<Entity> candidates = _nativeEntityCandidates;
+            candidates.Clear();
             candidates.Add(localPlayer);
             if (nearby != null)
             {
@@ -1912,6 +1963,7 @@ void main()
                 }
             }
 
+            candidates.Clear();
             return rendered;
         }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate CARL Shadows 0.6.40 texel-stable projection and native silhouette compatibility."""
+"""Validate CARL Shadows 0.6.41 persistent texel anchor, throttled captures and GUI safety."""
 from pathlib import Path
 import ast
 import json
@@ -19,11 +19,11 @@ def main() -> None:
     assert info["type"].lower() == "code"
     assert info["modid"] == "carlshadows"
     assert info["side"].lower() == "client"
-    assert info["version"] == "0.6.40"
+    assert info["version"] == "0.6.41"
     assert info["dependencies"]["game"] == "1.22.8"
     assert "camera-stable" in info["description"].lower()
     assert "chunkshadowmap uniform" in info["description"].lower()
-    assert "30 hz refresh" in info["description"].lower()
+    assert "10 hz default" in info["description"].lower()
 
     for token in (
         "RegisterRenderer", "EnumRenderStage.Opaque", "RegisterMemoryShaderProgram",
@@ -72,7 +72,11 @@ def main() -> None:
         "GetDefaultBlockMesh(caster.Block)",
         'BindTexture2D("shadowMap", _silhouetteFramebuffer.DepthTextureId, 0)',
         "storedDepth", "shadowTexelSize", "depthBias",
-        "depthBias = 0.00008f", "EntityRefreshIntervalMs = 33f",
+        "depthBias = 0.00008f", "EntityRefreshIntervalMs = 100f",
+        "NativeCaptureMinimumIntervalMs = 100",
+        "NativeShadowGridAnchorRebaseDistance = 24.0",
+        "private readonly List<Entity> _nativeEntityCandidates",
+        ".AddDialogBG(backgroundBounds, true, 0.94f)",
         "EnumDrawType.Cross", "EnumDrawType.CrossAndSnowlayer",
         "EnumBlockMaterial.Leaves", "EnumBlockMaterial.Plant",
         "IsMeshSilhouetteBlock(block)", "CollectBlockShadowCasters",
@@ -107,15 +111,19 @@ def main() -> None:
         "vec3(0.0, normalBias, 0.0)",
         "float depthBias = 0.00008f + (1f - clampedSunY) * 0.00006f;",
         "float normalBias = 0.004f + (1f - clampedSunY) * 0.012f;", "cameraMovedBeyondSyncThreshold",
-        "nativeRefreshIntervalElapsed || cameraMovedBeyondSyncThreshold",
+        "cameraMovedBeyondSyncThreshold && nativeCaptureCooldownElapsed",
+        "Native world texel anchor rebased after",
+        "candidates.Clear();",
         'SingleComposer.GetSlider("nativeRefresh").Enabled = true;',
-        "a captura é antecipada após 4 blocos de deslocamento",
+        "captura antecipada após 4 blocos, respeitando 100 ms mínimos",
         "now - _lastRefreshMs >= _terrainRefreshMs",
         "now - _lastNativeShadowRefreshMs >= _nativeShadowRefreshMs",
         "ClearComposers()", "carlshadows.json",
     ):
         assert token in source, f"missing in-game settings feature: {token}"
     assert ".AddDialogTitleBar(" not in source
+    assert ".AddShadedDialogBG(" not in source
+    assert ".AddDialogBG(backgroundBounds, true, 0.94f)" in source
     assert "(_syncNativeShadowToCamera\n                        || now - _lastNativeShadowRefreshMs" not in source
     assert "_nativeShadowMapValid = false;" in source
 
@@ -125,8 +133,8 @@ def main() -> None:
         "_shadowMapCameraX = camera.X",
         "_shadowMapCameraY = camera.Y",
         "_shadowMapCameraZ = camera.Z",
-        "Vec3d stableShadowAnchor = new Vec3d(\n                    player.Pos.X, player.Pos.Y, player.Pos.Z);",
-        "SnapLightViewTranslationToTexelGrid(\n                    lightView, camera, stableShadowAnchor)",
+        "private Vec3d _nativeShadowGridAnchor;",
+        "SnapLightViewTranslationToTexelGrid(\n                    lightView, camera, _nativeShadowGridAnchor)",
         "uniform vec3 shadowOriginOffset",
         "worldPosition.xyz + shadowOriginOffset",
         "player.CameraPos.X - _shadowMapCameraX",
@@ -250,9 +258,10 @@ def main() -> None:
     assert smooth_call < fallback_start < native_call
     assert " > 0.0008f" not in source
     assert "if (previousNativeRefresh != _nativeShadowRefreshMs)" in source
+    assert "nativeRefreshElapsed >= NativeCaptureMinimumIntervalMs" in source
     assert "if (previousNativeRefresh != _nativeShadowRefreshMs || previousSync != _syncNativeShadowToCamera)" not in source
     assert "build.SurfaceHeights[index]\n                        + SilhouetteReceiverHeightOffset" in source
-    print("PASS: CARL Shadows 0.6.40 texel-locked Native projection, stable player anchor, attached receiver bias, camera-sync recenter and GLES depth preference")
+    print("PASS: CARL Shadows 0.6.41 persistent world texel anchor, 10 Hz capture throttle, reusable entity buffer, plain GUI background and GLES depth preference")
 
 
 if __name__ == "__main__":

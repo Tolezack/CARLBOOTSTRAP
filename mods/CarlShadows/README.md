@@ -1,4 +1,14 @@
-# CARL Shadows 0.6.40 — projeção estável e sombras presas ao terreno
+# CARL Shadows 0.6.41 — grade mundial fixa e captura mobile segura
+
+## 0.6.41 — Corrige a âncora móvel, reduz pressão de memória e simplifica o menu
+
+- A grade de texels agora usa uma âncora persistente no mundo. Ela não acompanha cada passo do jogador; só é recalibrada quando ele se desloca 24 blocos da âncora anterior. Isso evita que o arredondamento da projeção acompanhe continuamente o movimento e provoque saltos.
+- A captura Native passa de 30 Hz para 10 Hz por padrão (100 ms) e o intervalo configurável passa a 100–500 ms. A sincronização da câmera nunca ultrapassa o limite mínimo de 100 ms.
+- Reutiliza a lista de entidades em vez de criar uma nova lista a cada captura, reduzindo alocações e pressão no coletor de lixo.
+- O configurador usa fundo simples em vez do fundo sombreado/Cairo e registra separadamente a composição e a abertura. O crash anterior, porém, apontou para CreativeTab.CreateSearchCache, não para uma chamada da GUI CARL Shadows.
+- Mantém as sombras nativas animadas, silhuetas de blocos com alpha, mapa 1024×1024 e fallback DDA. Nenhuma alteração no APK ou nos saves.
+
+## CARL Shadows 0.6.40 — projeção estável e sombras presas ao terreno
 
 ## 0.6.40 — Estabiliza a projeção e reduz sombras descoladas
 

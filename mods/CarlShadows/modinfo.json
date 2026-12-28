@@ -2,11 +2,11 @@
   "type": "code",
   "modid": "carlshadows",
   "name": "CARL Shadows",
-  "description": "CARL Shadows 0.6.40 is camera-stable: Native light-space texel snapping is anchored to player.Pos (camera bob excluded), with a lower receiver offset and reduced depth bias to keep shadows attached to terrain. Camera sync only requests an early recenter after 4 blocks; the configured Native refresh interval keeps a 30 Hz refresh cadence by default. Keeps Chunkshadowmap uniform compatibility, engine animated-entity and alpha-tested block silhouette passes, double-buffered 1024x1024 depth maps, GLES depth-format fallback, independent Native/Voxel-DDA layers and the F7/SOMBRAS settings GUI. No APK or world-save changes.",
+  "description": "CARL Shadows 0.6.41 stabilizes the Native texel grid with a persistent world anchor that does not follow every player step, reducing projection flicker. Native capture is throttled to a 100 ms minimum (10 Hz default), with a reusable entity buffer to reduce allocation churn; camera sync cannot bypass the cooldown. The settings dialog uses a plain background path instead of the shaded Cairo background. Keeps real animated-entity and alpha-tested block silhouettes, double-buffered 1024x1024 depth maps, GLES fallback, independent Native/Voxel-DDA layers and F7/SOMBRAS. No APK or world-save changes.",
   "authors": [
     "CARLBOOTSTRAP"
   ],
-  "version": "0.6.40",
+  "version": "0.6.41",
   "side": "Client",
   "dependencies": {
     "game": "1.22.8"

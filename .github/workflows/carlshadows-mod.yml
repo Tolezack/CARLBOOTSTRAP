@@ -105,7 +105,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "CARL Shadows 0.6.40 stabilizes the Native light-space projection with 1024x1024 texel snapping anchored to player.Pos (camera bob excluded). It lowers the receiver offset and depth bias to keep shadows attached to terrain; camera sync requests an early recenter after 4 blocks instead of 0.5 and no longer forces an immediate capture when toggled. The configured 16-250 ms interval, F7/SOMBRAS GUI, independent Native and Voxel/DDA toggles, and carlshadows.json persistence remain. No APK or world-save changes.",
+              "notes": "CARL Shadows 0.6.41 uses a persistent world texel anchor that does not follow each player step, and rebases only after 24 blocks. Native capture is 100 ms minimum (10 Hz default), camera sync cannot bypass that cooldown, and entity candidates reuse a persistent list to reduce allocations. The settings dialog switches to a plain background path to avoid shaded Cairo work. The configured 100-500 ms interval, F7/SOMBRAS GUI, independent Native and Voxel/DDA toggles, and carlshadows.json persistence remain. No APK or world-save changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -115,7 +115,7 @@ jobs:
               "Extraia o ZIP e, no CARLBOOTSTRAP, abra Arquivos > IMPORTAR PASTA MODIFICADA.\n"
               "Selecione a pasta Mods extraída (ela contém CarlShadows) e reinicie o jogo.\n"
               "Abra o configurador com F7 ou pelo botão SOMBRAS no canto superior direito. Os ajustes entram em vigor imediatamente; use SALVAR CONFIGURAÇÕES para persistir.\n"
-              "A projeção Native usa texel snapping ancorado ao jogador; a sincronização antecipa o reposicionamento após 4 blocos, sem forçar captura por quadro.\n"
+              "A projeção Native usa uma âncora mundial persistente, recalibrada somente após 24 blocos; a captura ocorre no máximo a cada 100 ms e não aumenta por quadro.\n"
               "Não é necessário instalar um APK novo.\n",
               encoding="utf-8",
           )
