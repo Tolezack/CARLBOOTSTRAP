@@ -951,10 +951,14 @@ public final class CarlShaderPatcherTest {
 
             String focusedParticlesVertex = get(assets, "game/shaders/particlesquad.vsh");
             String focusedParticlesFragment = get(assets, "game/shaders/particlesquad.fsh");
-            notContains(focusedParticlesVertex, "out vec4 rgbaFog;",
-                    "particlesquad must use the shared fog include as its only vertex output");
-            notContains(focusedParticlesFragment, "in vec4 rgbaFog;",
-                    "particlesquad must use the shared fog include as its only fragment input");
+            contains(focusedParticlesVertex, "out vec4 rgbaFog;",
+                    "particlesquad must retain a root vertex fog varying fallback");
+            contains(focusedParticlesFragment, "in vec4 rgbaFog;",
+                    "particlesquad must retain a root fragment fog varying fallback");
+            contains(focusedParticlesVertex, "CARLBOOTSTRAP_RGBAFOG_OUT_DEFINED",
+                    "particlesquad root vertex fog declaration must share the include guard");
+            contains(focusedParticlesFragment, "CARLBOOTSTRAP_RGBAFOG_IN_DEFINED",
+                    "particlesquad root fragment fog declaration must share the include guard");
             contains(focusedParticlesVertex, "rgbaFog = rgbaFogIn;",
                     "particlesquad must preserve the original fog assignment");
             contains(focusedParticlesVertex, "precision highp float;",
@@ -992,8 +996,10 @@ public final class CarlShaderPatcherTest {
             if (!originalParticlesVertex.equals(get(assets, "game/shaders/particlesquad.vsh"))
                     || !originalParticlesFragment.equals(get(assets, "game/shaders/particlesquad.fsh"))
                     || !originalParticles2dVertex.equals(get(assets, "game/shaders/particlesquad2d.vsh"))
-                    || !originalParticles2dFragment.equals(get(assets, "game/shaders/particlesquad2d.fsh"))) {
-                throw new AssertionError("particle-only fix did not restore every original shader byte-for-byte");
+                    || !originalParticles2dFragment.equals(get(assets, "game/shaders/particlesquad2d.fsh"))
+                    || !originalFogVertexInclude.equals(get(assets, "game/shaderincludes/fogandlight.vsh"))
+                    || !originalFogFragmentInclude.equals(get(assets, "game/shaderincludes/fogandlight.fsh"))) {
+                throw new AssertionError("particle-only fix did not restore original particle shaders and fog includes byte-for-byte");
             }
             if (backup.exists()) {
                 throw new AssertionError("particle shader backup was not removed after restoration");
