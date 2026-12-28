@@ -88,7 +88,7 @@ def main() -> None:
         "LogNativeShadowCascadeDiagnostics(_api.Render)",
         "private void LogNativeShadowCascadeDiagnostics(IRenderAPI render)",
         "EnumFrameBuffer.ShadowmapFar", "EnumFrameBuffer.ShadowmapNear",
-        'GetProperty("FrameBuffers"', "GetNativeShadowFramebufferCollection",
+        '"FrameBuffers", BindingFlags.Instance | BindingFlags.Public', "GetNativeShadowFramebufferCollection",
         "ReadNativeShadowCollectionMember", "GetNativeShadowCollectionCount",
         "GetNativeShadowCollectionItem", "ReadNativeShadowFramebufferInt",
         "ReadNativeShadowFramebufferBool", "DepthTextureId",
