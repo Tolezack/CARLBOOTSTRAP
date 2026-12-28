@@ -1,6 +1,14 @@
-# CARL Shadows 0.6.38 — interface de ajustes F7 / SOMBRAS
+# CARL Shadows 0.6.39 — GUI de ajustes F7 / SOMBRAS
 
-## 0.6.38 — GUI de ajustes em tempo real
+## 0.6.39 — Sincronização de câmera sem captura por quadro
+
+- Corrige o modo **Sincronizar com a câmera**: ele não força mais a rasterização de entidades em todos os quadros do renderizador.
+- O mapa Native continua respeitando o intervalo configurado (16–250 ms). Com a sincronização ativa, um deslocamento de pelo menos **0,5 bloco** em relação à origem da última captura solicita uma atualização antecipada.
+- O slider de intervalo permanece habilitado com a sincronização ativa, permitindo equilibrar fluidez e custo. O shader receptor continua compensando pequenos deslocamentos entre capturas.
+- Mantém Native Silhouette e fallback DDA independentes, salvamento em `Mods/CarlShadows/carlshadows.json`, F7 e botão tátil SOMBRAS.
+- A alteração evita chamar `DoRender3DOpaque` / `DoRender3DOpaqueBatched` dezenas de vezes por segundo em aparelhos que renderizam acima de 30 FPS. O teste visual no Galaxy A16 ainda é necessário.
+
+# CARL Shadows 0.6.38 — GUI de ajustes em tempo real
 
 - Adiciona janela de configurações dentro do Vintage Story, aberta com **F7** no teclado ou pelo botão tátil **SOMBRAS** no canto superior direito.
 - Permite ativar/desativar separadamente Native Silhouette e fallback de terreno DDA.
