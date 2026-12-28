@@ -6,3 +6,10 @@ Atualização CARLBOOTSTRAP — correções de diagnóstico e mods.
 - A opção CORREÇÃO GLSL continua manual e preserva a escolha atual. Ela não é ativada automaticamente nesta versão, pois os erros de compilação dos shaders do jogo ainda precisam ser testados com o patch ativado no aparelho.
 - Correção localizada dos shaders de partículas: mantém rgbaFog declarado no próprio particlesquad e protege a declaração contra duplicação no include; aplica precisão ESSL em particlesquad/particlesquad2d. Isso não ativa nem altera a opção ampla CORREÇÃO GLSL.
 - CARL Shadows e os arquivos de mundo não são alterados por esta atualização.
+
+
+### Instância Rust experimental — análise nativa ARM64
+- A criação de instâncias agora permite escolher o perfil padrão (.NET) ou Rust experimental, com marcador independente por instância. Instâncias antigas continuam sendo tratadas como .NET.
+- O APK inclui uma biblioteca Rust nativa ARM64 via JNI. O botão **ANALISAR ASSETS COM RUST** examina a instalação, classifica arquivos, mede volumes e sugere áreas que merecem profiling.
+- O scanner tem limites de profundidade/quantidade e não segue links simbólicos. O relatório fica salvo como .carlrust-analysis.json na pasta da instância.
+- **Limitação importante:** esta primeira etapa é um analisador nativo, não uma conversão do motor do Vintage Story. O jogo continua executando o motor .NET original e nenhum asset é regravado. Ganho de FPS só poderá ser avaliado após portar um componente real, integrá-lo ao motor e comparar medições no aparelho.
