@@ -376,11 +376,11 @@ namespace CarlShadows
                     ElementBounds.Fixed(18, 284, 42, 28),
                     "syncNative")
                 .AddStaticText(
-                    "Sincronizar com a câmera (capturar a cada quadro)",
+                    "Sincronizar com a câmera (deslocamento >= 0,5 bloco)",
                     CairoFont.WhiteDetailText(),
                     ElementBounds.Fixed(70, 286, 520, 24))
                 .AddDynamicText(
-                    "Normal: intervalo em ms. A sincronização por quadro aumenta bastante o custo no celular.",
+                    "Normal: atualiza pelo intervalo escolhido. A origem da câmera é compensada no shader receptor.",
                     CairoFont.WhiteDetailText(),
                     ElementBounds.Fixed(18, 318, 570, 38),
                     "nativeSyncInfo")
@@ -428,7 +428,7 @@ namespace CarlShadows
                 Clamp(_config.NativeShadowRefreshMs, 16, 250), 16, 250, 1, "ms");
             SingleComposer.GetSlider("terrainRefresh").SetValues(
                 Clamp(_config.TerrainRefreshMs, 250, 5000), 250, 5000, 100, "ms");
-            SingleComposer.GetSlider("nativeRefresh").Enabled = !_config.SyncNativeShadowToCamera;
+            SingleComposer.GetSlider("nativeRefresh").Enabled = true;
             SingleComposer.GetSwitch("syncNative").SetValue(_config.SyncNativeShadowToCamera);
         }
 
@@ -485,11 +485,11 @@ namespace CarlShadows
         private void OnSyncNativeChanged(bool enabled)
         {
             _config.SyncNativeShadowToCamera = enabled;
-            SingleComposer.GetSlider("nativeRefresh").Enabled = !enabled;
+            SingleComposer.GetSlider("nativeRefresh").Enabled = true;
             SingleComposer.GetDynamicText("nativeSyncInfo").SetNewText(
                 enabled
-                    ? "ATIVO: captura a cada quadro da câmera. Pode reduzir muito o FPS e aquecer o aparelho."
-                    : "Normal: intervalo em ms. A sincronização por quadro aumenta bastante o custo no celular.");
+                    ? "ATIVO: mantém o intervalo escolhido; deslocamento de 0,5 bloco força captura imediata."
+                    : "Normal: atualiza pelo intervalo escolhido. A origem da câmera é compensada no shader receptor.");
             MarkChanged();
         }
 
@@ -555,6 +555,9 @@ namespace CarlShadows
         private const float MaxPlayerDrift = 7.5f;
         private const int TerrainRowsPerFrame = 1;
         private const float EntityRefreshIntervalMs = 33f;
+        // Camera-relative receiver coordinates already compensate small movement.
+        // Only request an early native capture after a meaningful origin displacement.
+        private const double NativeCameraSyncDistance = 0.5;
         private const int MaxEntityShadows = 8;
         private const int MaxShapePartsPerEntity = 48;
         private const int MaxShadowPolygons = 320;
@@ -1054,9 +1057,24 @@ void main()
 
                 if (_terrainBuild != null) ProcessTerrainShadowBuild();
 
+                bool nativeRefreshIntervalElapsed =
+                    now - _lastNativeShadowRefreshMs >= _nativeShadowRefreshMs;
+                bool cameraMovedBeyondSyncThreshold = false;
+                if (_useNativeSilhouetteShadows && _syncNativeShadowToCamera
+                    && _nativeShadowMapValid)
+                {
+                    Vec3d currentCamera = player.CameraPos;
+                    double cameraDeltaX = currentCamera.X - _shadowMapCameraX;
+                    double cameraDeltaY = currentCamera.Y - _shadowMapCameraY;
+                    double cameraDeltaZ = currentCamera.Z - _shadowMapCameraZ;
+                    double cameraDeltaSquared = cameraDeltaX * cameraDeltaX
+                        + cameraDeltaY * cameraDeltaY + cameraDeltaZ * cameraDeltaZ;
+                    cameraMovedBeyondSyncThreshold = cameraDeltaSquared
+                        >= NativeCameraSyncDistance * NativeCameraSyncDistance;
+                }
+
                 if (_useNativeSilhouetteShadows
-                    && (_syncNativeShadowToCamera
-                        || now - _lastNativeShadowRefreshMs >= _nativeShadowRefreshMs))
+                    && (nativeRefreshIntervalElapsed || cameraMovedBeyondSyncThreshold))
                 {
                     RebuildNativeShadowMap(player, sunX, sunY, sunZ, deltaTime, now);
                 }
