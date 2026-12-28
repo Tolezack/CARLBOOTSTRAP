@@ -1,5 +1,5 @@
 Atualização CARLBOOTSTRAP — correções de diagnóstico e mods.
-
+- A instalação atualiza o APK pelo instalador do Android e preserva os dados existentes do launcher e da instância ativa.\n
 - Quarentena automática e reversível do arquivo legado CARLBOOTSTRAP_Shader_Profiler_Update.zip, identificado no log como inválido. O ZIP original é preservado fora das pastas pesquisadas pelo Vintage Story; nenhum outro mod ou save é removido.
 - O instalador agora valida o JSON/JSON5 de modinfo.json e exige um modid antes de aceitar um pacote ZIP.
 - A lista de mods identifica arquivos ZIP cujo modinfo.json está ausente ou inválido.
