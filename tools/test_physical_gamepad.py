@@ -71,7 +71,10 @@ public class MainActivity {
         assert controller_ui.index("private void addMicrontekMappings()") < controller_ui.index(
             "private void addCompatibilityOptions() {"), "Microntek helper methods must be class-level"
         assert 'case "USB_B2": return "K32"' in gamepad
-        assert 'case "USB_B6": return "M0"' in gamepad
+        assert 'case "USB_B4": return "M0"' in gamepad
+        assert 'case "USB_B5": return "M1"' in gamepad
+        assert 'case "USB_B6": return "K340"' in gamepad
+        assert 'case "USB_B7": return "K341"' in gamepad
         assert "carlInstallOverlayToggle();" in main
         usb_hid = (package / "CarlUsbHidGamepad.java").read_text(encoding="utf-8")
         for token in ("VENDOR_ID = 0x0079", "PRODUCT_ID = 0x0006",
