@@ -1,16 +1,17 @@
-# CARL Shadows 0.6.53 — nuvens procedurais clássicas e volumétricas
+# CARL Shadows 0.6.54 — seletor entre nuvens CARL e Vintage Story
 
-## Substituto independente para as nuvens nativas
+## Duas opções de nuvens
 
-- Adiciona **nuvens clássicas procedurais 2D** e **nuvens volumétricas 3D simplificadas**, renderizadas pelo próprio CARL Shadows.
-- A opção fica no configurador **F7 / SOMBRAS**, em **NUVENS ALTERNATIVAS DO CARL**. O botão **ALTERAR MODO** alterna entre **CLÁSSICAS → VOLUMÉTRICAS → DESATIVADAS**.
-- **Clássicas** é o padrão, por ser a opção mais leve para Android. O modo volumétrico faz 8 amostras por pixel e exige mais GPU.
-- O renderizador é independente dos passes cloudmap, clouds e cloudvolumetric do Vintage Story. Ele desenha depois do céu/sol/lua e antes do terreno opaco; assim o terreno e as entidades continuam aparecendo à frente das nuvens.
-- Não usa as texturas de profundidade do motor, não altera os shaders nativos de nuvens e não modifica o sistema de sombras Native/DDA.
-- **Teste no aparelho:** entre no mundo, abra F7 e confira primeiro CLÁSSICAS; depois compare VOLUMÉTRICAS. Procure [CARL Shadows][CLOUDS] no log. O resultado visual e o desempenho ainda precisam ser confirmados no dispositivo.
+- No configurador **F7 / SOMBRAS**, a seção **MODO DE NUVENS** tem somente duas escolhas: **CARL — NUVENS VOLUMÉTRICAS** ou **VINTAGE STORY — NUVENS NATIVAS**.
+- O botão **ALTERNAR NUVENS** alterna diretamente entre as nuvens volumétricas próprias do CARL e o renderizador original do Vintage Story.
+- **CARL** usa ray march 3D com 8 amostras por pixel, camada de nuvens animada e iluminação baseada na direção do sol. É a opção personalizada e fica ativada por padrão.
+- **VINTAGE STORY** desativa o passe de nuvens do CARL e deixa os passes originais do jogo/mods livres para desenhar. Não tenta substituir nem corrigir os shaders nativos.
+- O renderizador CARL é independente dos passes cloudmap, clouds e cloudvolumetric do Vintage Story. Ele desenha depois do céu/sol/lua e antes do terreno opaco; não usa as texturas de profundidade do motor e não modifica o sistema de sombras Native/DDA.
+- **Correção da nomenclatura:** a antiga opção chamada “clássicas” era uma camada 2D plana; ela não era volumétrica. A opção CARL desta versão usa somente o shader volumétrico 3D.
+
+**Teste no aparelho:** abra F7, alterne entre CARL e Vintage Story e confirme no log as mensagens [CARL Shadows][CLOUDS] Mode changed to carl-volumetric ou vintage-native. O funcionamento visual das nuvens nativas depende de os shaders originais do jogo compilarem no dispositivo.
 
 Não altera o APK nem os saves do mundo.
-
 ---
 
 # CARL Shadows 0.6.52 — correção da interface IRenderer
