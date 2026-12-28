@@ -105,7 +105,7 @@ jobs:
               "size": archive.stat().st_size,
               "sha256": digest,
               "commit": os.environ["GITHUB_SHA"],
-              "notes": "CARL Shadows 0.6.52 fixes CS0535 by implementing IRenderer.Dispose() on the sky recovery helper, which owns no GL resources, and retains optional vanilla-sky recovery only while Vintage Story shadowMapQuality is greater than zero. A dedicated Opaque renderer restores the primary framebuffer, viewport and pre-sky render state immediately before the vanilla skybox; it does not activate CARL Native shadows or touch the private silhouette framebuffer. Retains the Android CS0012 reflection fix for cascade diagnostics, Native pass, receiver, DDA fallback and configurable 16-500 ms interval (100 ms default). No APK or world-save changes.",
+              "notes": "CARL Shadows 0.6.53 adds an independent procedural cloud renderer with classic 2D cloud sheets (default) and lightweight 3D volumetric ray marching, selectable in F7. It renders after sky/sun/moon and before opaque terrain, does not depend on the failed native cloud shader passes, and does not sample engine depth buffers or modify Native/DDA shadows. Volumetric mode has higher GPU cost. Retains the 0.6.52 CS0535 fix, optional native-sky recovery, Android CS0012 reflection fix, Native pass, receiver, DDA fallback, F6 diagnostics and configurable 16-500 ms interval (100 ms default). No APK or world-save changes.",
           }
           (output / "update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
