@@ -177,6 +177,13 @@ namespace CarlShadows
             {
                 api.Event.ReloadShader -= OnReloadShader;
                 UnregisterSkyRecoveryRenderer();
+                if (_cloudRenderer != null && _cloudRendererRegistered)
+                {
+                    try { api.Event.UnregisterRenderer(_cloudRenderer, EnumRenderStage.Opaque); } catch { }
+                }
+                _cloudRendererRegistered = false;
+                try { _cloudRenderer?.Dispose(); } catch { }
+                _cloudRenderer = null;
                 api.Logger.Error("[CARL Shadows] Renderer could not be initialized: {0}", exception);
                 _renderer?.Dispose();
                 _renderer = null;
