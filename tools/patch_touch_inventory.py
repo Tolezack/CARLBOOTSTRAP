@@ -230,7 +230,7 @@ def patch_main_activity(java: Path) -> None:
 
     once(main,
         "import git.artdeell.dnbootstrap.glfw.GLFW;",
-        "import git.artdeell.dnbootstrap.glfw.GLFW;\\nimport git.artdeell.dnbootstrap.glfw.GrabListener;")
+        "import git.artdeell.dnbootstrap.glfw.GLFW;\nimport git.artdeell.dnbootstrap.glfw.GrabListener;")
 
     once(main,
         """    private android.widget.TextView carlOverlayToggle;""",
