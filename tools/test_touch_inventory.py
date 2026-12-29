@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Offline fixture for direct-finger inventory interaction and Ctrl modifier."""
+"""Offline fixture for direct finger input and MCPE-style tap/hold combat."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from patch_touch_inventory import patch
 
-TOOLS = Path(__file__).resolve().parent
 PACKAGE = Path("app/src/main/java/git/artdeell/dnbootstrap")
 
 
@@ -37,7 +36,6 @@ public class ControlLayout {
     public class DefaultConsumer {
         private boolean deltaReady = false;
         private float lastX, lastY;
-        private long touchDownTime = 0;
         private boolean isLongPress = false;
         private static final long LONG_PRESS_THRESHOLD = 200;
         private float touchDownX = 0f, touchDownY = 0f;
@@ -46,12 +44,8 @@ public class ControlLayout {
         @Override
         public void onTouchState(boolean isTouched) {
             if(isTouched) {
-                touchDownTime = System.currentTimeMillis();
-                isLongPress = false;
-                touchMovedTooFar = false;
                 deltaReady = false;
             } else {
-                long touchDuration = System.currentTimeMillis() - touchDownTime;
                 if(isLongPress) {
                     GLFW.sendMouseEvent(MouseCodes.GLFW_MOUSE_BUTTON_LEFT, KeyCodes.GLFW_RELEASE, 0);
                 }
@@ -62,7 +56,7 @@ public class ControlLayout {
         @Override
         public void onTouchPosition(float x, float y) {
             if(!deltaReady) {
-                lastX = x; lastY = y; touchDownX = x; touchDownY = y;
+                lastX = x; lastY = y;
                 deltaReady = true;
                 if(cursorToTouch && !GLFW.isGrabbing()) {
                     GLFW.cursorX = x / getWidth(); GLFW.cursorY = y / getHeight();
@@ -128,35 +122,8 @@ public class GLFWCursorView {
 }
 """)
     write(root, "MainActivity.java", """
-import git.artdeell.dnbootstrap.glfw.GLFW;
-import git.artdeell.dnbootstrap.glfw.KeyCodes;
 public class MainActivity {
     private android.widget.TextView carlOverlayToggle;
-    private TouchCharInput touchCharInput;
-    private CarlGamepad carlGamepad;
-    private ControlLayout controlLayout;
-    private View layoutEditor;
-    void onCreate() {
-        controlLayout = findViewById(R.id.control_layout);
-        carlInstallOverlayToggle();
-        carlGamepad = new CarlGamepad(this);
-        CarlTurbo.start(this);
-    }
-    private void carlInstallOverlayToggle() {}
-    public void openLayoutEditor() {
-        ViewGroup controlLayoutParent = (ViewGroup) controlLayout.getParent();
-        controlLayoutParent.removeView(controlLayout);
-        if (carlOverlayToggle != null) carlOverlayToggle.setVisibility(View.GONE);
-    }
-    public void exitLayoutEditor() {
-        ViewGroup editorParent = (ViewGroup) layoutEditor.getParent();
-        editorParent.addView(controlLayout);
-        if (carlOverlayToggle != null) carlOverlayToggle.setVisibility(View.VISIBLE);
-    }
-    protected void onPause() {
-        if (carlGamepad != null) carlGamepad.pause();
-        super.onPause();
-    }
 }
 """)
 
@@ -165,21 +132,23 @@ public class MainActivity {
     glfw = (root / PACKAGE / "glfw/GLFW.java").read_text(encoding="utf-8")
     cursor = (root / PACKAGE / "glfw/GLFWCursorView.java").read_text(encoding="utf-8")
     interface = (root / PACKAGE / "glfw/CursorImplementor.java").read_text(encoding="utf-8")
-    main = (root / PACKAGE / "MainActivity.java").read_text(encoding="utf-8")
 
-    for token in ("uiMousePressed = true", "GLFW.sendMouseEvent(MouseCodes.GLFW_MOUSE_BUTTON_LEFT, KeyCodes.GLFW_PRESS",
-                  "GLFW.sendMouseEvent(MouseCodes.GLFW_MOUSE_BUTTON_LEFT, KeyCodes.GLFW_RELEASE",
-                  "GLFW.setTouchInputActive(true)", "movePointerToFinger(x, y)",
-                  "MotionEvent.ACTION_CANCEL", "SOURCE_MOUSE"):
+    for token in (
+        "uiMousePressed = true",
+        "worldMousePressed = true",
+        "GLFW.sendMouseEvent(MouseCodes.GLFW_MOUSE_BUTTON_LEFT,",
+        "GLFW.setTouchInputActive(true)",
+        "movePointerToFinger(x, y)",
+        "MotionEvent.ACTION_CANCEL",
+        "SOURCE_MOUSE",
+    ):
         assert token in control, f"Missing direct touch handling: {token}"
+    assert control.count("MouseCodes.GLFW_MOUSE_BUTTON_RIGHT") == 0, \
+        "Short taps must attack with left click; place/use remains on its existing control button."
+    assert "if (isTouched)" in control and "worldMousePressed = true" in control
     assert "setTouchInputActive(boolean active)" in glfw
     assert "onTouchInputActive(boolean active)" in interface
     assert "touchInputActive" in cursor and "if(noDraw || touchInputActive) return;" in cursor
-    for token in ("CTRL ATIVO", "GLFW_KEY_LEFT_CONTROL", "carlInstallCtrlToggle();",
-                  "GLFW.addGrabListener(carlTouchGrabListener)", "carlSetCtrlHeld(false)",
-                  "carlCtrlToggle.setVisibility(View.GONE)",
-                  "carlCtrlToggle.setVisibility(View.VISIBLE)"):
-        assert token in main, f"Missing Ctrl touch modifier: {token}"
 
     try:
         patch(root)
@@ -192,4 +161,4 @@ workflow = (repo / ".github/workflows/android-arm64.yml").read_text(encoding="ut
 assert workflow.index("tools/patch_physical_gamepad.py upstream") < workflow.index(
     "tools/patch_touch_inventory.py upstream")
 assert "tools/test_touch_inventory.py" in workflow
-print("CARLBOOTSTRAP direct-finger inventory and Ctrl modifier: PASS")
+print("CARLBOOTSTRAP direct-finger inventory and tap/hold combat: PASS")

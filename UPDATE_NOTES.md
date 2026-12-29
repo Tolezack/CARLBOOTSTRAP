@@ -22,8 +22,9 @@ Atualização CARLBOOTSTRAP — correções de diagnóstico e mods.
 - A compatibilidade depende de o Android enumerar o dispositivo USB 0079:0006 e permitir que o app assuma a interface HID; precisa de teste físico no adaptador do usuário.
 
 
-### Inventário por toque direto e modificador Ctrl
+### Inventário e combate por toque direto
 - Nos menus e inventários com cursor liberado, o dedo posiciona diretamente o ponto de clique; pressionar e arrastar mantém o clique esquerdo ativo para mover itens entre slots.
 - O cursor gráfico virtual fica oculto durante a interação por toque e reaparece ao detectar movimento de mouse físico.
-- Adiciona um botão flutuante CTRL que mantém a tecla Ctrl pressionada para ações modificadas em cestos e inventários. Solta automaticamente ao retornar ao mundo ou ao pausar o aplicativo.
-- No mundo 3D, preserva os gestos anteriores: arrastar olha ao redor, toque curto usa/coloca e o gesto longo continua associado a quebrar.
+- No mundo 3D, toque rápido gera clique esquerdo curto para atacar; manter pressionado mantém o clique esquerdo ativo para quebrar blocos. O clique é sempre liberado ao soltar ou cancelar o toque.
+- O movimento do dedo continua controlando a câmera; botões virtuais já existentes continuam para uso/colocação.
+- Não é criado botão CTRL extra: o launcher preserva o controle Ctrl que já existe no layout do jogo.
