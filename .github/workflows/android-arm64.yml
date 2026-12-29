@@ -204,6 +204,12 @@ jobs:
           python3 tools/patch_physical_gamepad.py upstream
           python3 tools/test_physical_gamepad.py
 
+      - name: "CARLBOOTSTRAP: direct finger inventory input and Ctrl modifier"
+        shell: bash
+        run: |
+          python3 tools/patch_touch_inventory.py upstream
+          python3 tools/test_touch_inventory.py
+
       - name: "CARLBOOTSTRAP: safe shader compatibility before .NET game startup"
         shell: bash
         run: |

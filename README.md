@@ -20,6 +20,22 @@ Durante o jogo, use **OCULTAR** no canto superior direito para esconder os
 botões virtuais; toque em **MOSTRAR** para recuperá-los. Teclado, mouse e camada
 de toque original permanecem disponíveis.
 
+## Inventário com toque direto
+
+Ao abrir o inventário ou outro painel com cursor liberado, toque diretamente no
+slot e arraste o dedo para mover itens. O toque posiciona o ponto de interação na
+posição real do dedo e mantém o clique durante o arrasto; o cursor gráfico do
+mouse fica oculto enquanto o controle é feito pelo dedo. Movimentos de um mouse
+físico reativam o cursor normal.
+
+O botão flutuante **CTRL** ativa/desativa Ctrl para ações modificadas em
+inventários e cestos. Ele volta a desligar automaticamente quando o cursor do
+jogo é capturado ao retornar ao mundo ou quando o aplicativo perde o foco.
+
+O Vintage Story continua recebendo os eventos de clique pelo caminho de entrada
+GLFW do jogo; o launcher transforma a posição e o gesto da tela sensível ao toque
+em esses eventos. Isso evita depender de mover o cursor virtual separadamente.
+
 ---
 
 ## Correção de inicialização .NET 10 — 25/10/2026
